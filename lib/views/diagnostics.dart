@@ -49,6 +49,9 @@ class NodeSpec {
   final int? port;
   final bool usesTls;
   final String? sni;
+  final bool isReality;
+  final String? obfs;
+  final String? cipher;
 
   const NodeSpec({
     required this.name,
@@ -57,7 +60,26 @@ class NodeSpec {
     this.port,
     this.usesTls = false,
     this.sni,
+    this.isReality = false,
+    this.obfs,
+    this.cipher,
   });
+
+  String get protocolSummary {
+    final lowerType = type.toLowerCase();
+    if (isReality) {
+      return '${type.isNotEmpty ? type : 'vless'} (REALITY)';
+    }
+    if (lowerType == 'hysteria2' && obfs != null && obfs!.isNotEmpty) {
+      return 'hysteria2 ($obfs)';
+    }
+    if ((lowerType == 'ss' || lowerType == 'shadowsocks') &&
+        cipher != null &&
+        cipher!.toLowerCase().startsWith('2022-')) {
+      return 'ss-2022 ($cipher)';
+    }
+    return type;
+  }
 }
 
 class NodeDiagnostic {
@@ -223,19 +245,28 @@ class DiagnosticRunner {
       }
     }
 
-    // Fast TCP Ping mode stops here — skip the slower TLS/HTTP probes.
-    if (tcpOnly) {
+    // Fast TCP Ping mode stops here for TCP nodes — UDP/QUIC nodes skip TCP
+    // anyway, so run their core URLTest probe even in quick-check mode.
+    if (tcpOnly && !isUdpOnly) {
       final tlsIdx = idx('tls');
       if (tlsIdx >= 0) set(tlsIdx, DiagStatus.skip, l.detailSkippedFastPing);
       set(idx('http'), DiagStatus.skip, l.detailSkippedFastPing);
       return steps;
     }
 
-    // 3. TLS / HTTPS handshake (only for TLS-bearing TCP nodes)
+    // 3. TLS / HTTPS handshake (skip UDP/QUIC and REALITY)
     if (spec.usesTls) {
       set(idx('tls'), DiagStatus.running);
       if (isUdpOnly) {
         set(idx('tls'), DiagStatus.skip, 'UDP / QUIC (${spec.type})');
+      } else if (spec.isReality) {
+        set(
+          idx('tls'),
+          DiagStatus.skip,
+          'REALITY — verified via core proxy probe',
+        );
+      } else if (tcpOnly) {
+        set(idx('tls'), DiagStatus.skip, l.detailSkippedFastPing);
       } else if (server == null || server.isEmpty || port == null) {
         set(idx('tls'), DiagStatus.skip, l.detailNoHostPort);
       } else if (stepStatusOf(steps, 'tcp') == DiagStatus.fail) {
@@ -386,6 +417,9 @@ class _DiagnosticsViewState extends ConsumerState<DiagnosticsView> {
               int? port,
               bool usesTls,
               String? sni,
+              bool isReality,
+              String? obfs,
+              String? cipher,
             })>[];
         if (proxies is YamlList) {
           for (final p in proxies) {
@@ -395,6 +429,11 @@ class _DiagnosticsViewState extends ConsumerState<DiagnosticsView> {
             final portRaw = p['port'];
             final tls = p['tls'] == true || p['security']?.toString() == 'tls';
             final type = p['type']?.toString() ?? '';
+            final isReality =
+                p['reality-opts'] != null ||
+                p['security']?.toString().toLowerCase() == 'reality';
+            final obfs = p['obfs']?.toString();
+            final cipher = p['cipher']?.toString();
             result.add((
               name: name,
               type: type,
@@ -402,8 +441,11 @@ class _DiagnosticsViewState extends ConsumerState<DiagnosticsView> {
               port: portRaw is int
                   ? portRaw
                   : int.tryParse(portRaw?.toString() ?? ''),
-              usesTls: tls || type == 'trojan',
+              usesTls: tls || type == 'trojan' || isReality,
               sni: p['servername']?.toString() ?? p['sni']?.toString(),
+              isReality: isReality,
+              obfs: obfs,
+              cipher: cipher,
             ));
           }
         }
@@ -419,6 +461,9 @@ class _DiagnosticsViewState extends ConsumerState<DiagnosticsView> {
               port: p.port,
               usesTls: p.usesTls,
               sni: p.sni,
+              isReality: p.isReality,
+              obfs: p.obfs,
+              cipher: p.cipher,
             ),
           )
           .toList();
@@ -819,8 +864,10 @@ class _NodeCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${diagnostic.spec.type}'
-                    '${diagnostic.spec.server != null ? ' · ${diagnostic.spec.server}:${diagnostic.spec.port ?? '?'}' : ''}',
+                    diagnostic.spec.protocolSummary +
+                        (diagnostic.spec.server != null
+                            ? ' · ${diagnostic.spec.server}:${diagnostic.spec.port ?? '?'}'
+                            : ''),
                     style: theme.textTheme.bodySmall
                         ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),

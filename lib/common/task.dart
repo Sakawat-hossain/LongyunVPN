@@ -338,7 +338,7 @@ Future<VM2<String, String>> _makeRealProfileTask(
   if (data.proxyGroups.isNotEmpty) {
     rawConfig['proxy-groups'] = data.proxyGroups;
   }
-  _applyGroupHealthCheckDefaults(rawConfig['proxy-groups']);
+  applyProtocolAndFailoverDefaults(rawConfig);
   // Split tunnel (desktop only): prepend PROCESS-NAME rules so the selected
   // apps are routed around, or exclusively through, the VPN. These sit at the
   // top so they win over the profile's own rules. Process matching needs the
@@ -401,6 +401,123 @@ GeoXUrl _migrateGeoXUrl(GeoXUrl current) {
   );
 }
 
+const _builtInProxyNames = {
+  'DIRECT',
+  'REJECT',
+  'REJECT-DROP',
+  'PASS',
+  'COMPATIBLE',
+  'GLOBAL',
+};
+
+bool _isRealServerNodeName(String name) {
+  const infoMarkers = [
+    '剩余流量',
+    '套餐到期',
+    '距离下次',
+    '重置',
+    '到期',
+    '过期',
+    '官网',
+    '订阅',
+    'expire',
+    'expir',
+    'traffic',
+    'reset',
+    'remaining',
+    'official',
+    'subscribe',
+  ];
+  final lower = name.toLowerCase();
+  for (final marker in infoMarkers) {
+    if (lower.contains(marker)) return false;
+  }
+  return true;
+}
+
+/// Applies protocol hardening defaults (uTLS fingerprint for VLESS-REALITY,
+/// Cloudflare NTP for SS-2022 timestamp skew, smart-failover group defaults)
+/// to [rawConfig] before handing the generated YAML to Mihomo.
+void applyProtocolAndFailoverDefaults(Map<dynamic, dynamic> rawConfig) {
+  final fp = rawConfig['global-client-fingerprint'];
+  if (fp == null || (fp is String && fp.trim().isEmpty)) {
+    rawConfig['global-client-fingerprint'] = 'chrome';
+  }
+  rawConfig['ntp'] ??= {
+    'enable': true,
+    'server': 'time.cloudflare.com',
+    'port': 123,
+    'interval': 30,
+    'write-to-system': false,
+  };
+  _injectSmartFailoverGroupIfNeeded(rawConfig);
+  _applyGroupHealthCheckDefaults(rawConfig['proxy-groups']);
+}
+
+void _injectSmartFailoverGroupIfNeeded(Map<dynamic, dynamic> rawConfig) {
+  final rawGroups = rawConfig['proxy-groups'];
+  if (rawGroups is! List || rawGroups.isEmpty) return;
+
+  final hasAutoGroup = rawGroups.any(
+    (g) => g is Map && (g['type'] == 'fallback' || g['type'] == 'url-test'),
+  );
+  if (hasAutoGroup) return;
+
+  final rawProxies = rawConfig['proxies'];
+  if (rawProxies is! List) return;
+
+  final realServerNames = <String>[];
+  for (final proxy in rawProxies) {
+    if (proxy is! Map) continue;
+    final name = proxy['name']?.toString().trim() ?? '';
+    if (name.isEmpty ||
+        _builtInProxyNames.contains(name.toUpperCase()) ||
+        !_isRealServerNodeName(name)) {
+      continue;
+    }
+    realServerNames.add(name);
+  }
+  if (realServerNames.length < 2) return;
+
+  Map<dynamic, dynamic>? firstSelectGroup;
+  for (final group in rawGroups) {
+    if (group is Map &&
+        group['type'] == 'select' &&
+        group['proxies'] is List) {
+      firstSelectGroup = group;
+      break;
+    }
+  }
+  if (firstSelectGroup == null) return;
+
+  const failoverName = 'Smart Failover';
+  final updatedSelectProxies = List<dynamic>.from(
+    firstSelectGroup['proxies'] as List,
+  );
+  if (!updatedSelectProxies.contains(failoverName)) {
+    updatedSelectProxies.insert(0, failoverName);
+    firstSelectGroup['proxies'] = updatedSelectProxies;
+  }
+
+  final alreadyExists = rawGroups.any(
+    (g) => g is Map && g['name'] == failoverName,
+  );
+  if (!alreadyExists) {
+    final updatedGroups = List<dynamic>.from(rawGroups)
+      ..add(<String, dynamic>{
+        'name': failoverName,
+        'type': 'fallback',
+        'proxies': realServerNames,
+        'url': defaultTestUrl,
+        'interval': 180,
+        'timeout': 5000,
+        'max-failed-times': 3,
+        'lazy': true,
+      });
+    rawConfig['proxy-groups'] = updatedGroups;
+  }
+}
+
 /// Fills in health-check defaults on automatic proxy groups.
 ///
 /// The core already health-checks every group that isn't `select`/`relay`, but
@@ -421,9 +538,9 @@ void _applyGroupHealthCheckDefaults(dynamic proxyGroups) {
     if (type != 'url-test' && type != 'fallback' && type != 'load-balance') {
       continue;
     }
-    // Re-test every 5 minutes: responsive enough to route around a node that
-    // died, cheap enough not to matter for battery or the server.
-    group['interval'] ??= 300;
+    group['interval'] ??= 180;
+    group['timeout'] ??= 5000;
+    group['max-failed-times'] ??= 3;
     // Don't switch away for trivial latency noise (url-test only); without a
     // tolerance the group can flap between two similar nodes, which is itself
     // a source of unstable throughput.
@@ -432,14 +549,6 @@ void _applyGroupHealthCheckDefaults(dynamic proxyGroups) {
     }
     // `lazy` is left at the core's default (true), which only health-checks a
     // group while it is actually in use.
-    //
-    // Forcing it to false meant every automatic group probed every one of its
-    // nodes on every interval, in the background, forever. On a subscription
-    // with dozens of nodes across several groups that is a burst of connections
-    // every few minutes competing with the user's own traffic — it showed up as
-    // a tunnel that was connected but periodically slow or stalled. Fresh
-    // failover data is not worth that; the interval above already re-tests the
-    // group being used.
   }
 }
 

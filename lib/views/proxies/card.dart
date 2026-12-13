@@ -181,7 +181,7 @@ class ProxyCard extends StatelessWidget {
                           flex: 1,
                           child: Builder(
                             builder: (context) {
-                              final proto = shortProtocolLabel(proxy.type);
+                              final proto = protocolBadgeLabel(proxy);
                               final multiplier = parseNodeMultiplier(
                                 proxy.name,
                               );

@@ -251,6 +251,7 @@ enum ProxyQuickFilter {
   standardRate('≤1x Rate'),
   quic('QUIC'),
   vless('VLESS'),
+  shadowsocks('SS-2022 / SS'),
   streaming('Streaming / AI');
 
   final String label;
@@ -298,6 +299,16 @@ String shortProtocolLabel(String type) {
   return type.trim().toUpperCase();
 }
 
+String protocolBadgeLabel(Proxy proxy) {
+  final type = proxy.type.trim().toLowerCase();
+  final name = proxy.name.toLowerCase();
+  if (type == 'vless' && name.contains('reality')) return 'REALITY';
+  if ((type == 'shadowsocks' || type == 'ss') && name.contains('2022')) {
+    return 'SS-2022';
+  }
+  return shortProtocolLabel(proxy.type);
+}
+
 bool matchesProxyQuickFilter(Proxy proxy, ProxyQuickFilter filter) {
   if (filter == ProxyQuickFilter.all) return true;
   final name = proxy.name.toLowerCase();
@@ -313,11 +324,18 @@ bool matchesProxyQuickFilter(Proxy proxy, ProxyQuickFilter filter) {
           type.contains('tuic') ||
           type == 'hy2' ||
           name.contains('hy2') ||
+          name.contains('hysteria') ||
+          name.contains('salamander') ||
           name.contains('quic');
     case ProxyQuickFilter.vless:
       return type == 'vless' ||
           name.contains('vless') ||
           name.contains('reality');
+    case ProxyQuickFilter.shadowsocks:
+      return type == 'shadowsocks' ||
+          type == 'ss' ||
+          name.contains('ss-2022') ||
+          name.contains('ss2022');
     case ProxyQuickFilter.streaming:
       const keywords = [
         'netflix',
