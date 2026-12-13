@@ -1,3 +1,10 @@
+## v1.5.5
+
+- Upgraded Longyun Core to v1.0.2 (mihomo v1.19.30): post-quantum REALITY auto-fallback, QUIC blackhole failover, larger QUIC/UDP buffers, safe Geo/MMDB updates with CDN mirrors, NTP skew protection, VMess XUDP default, and per-node traffic counters
+- Hardened security and reliability: authenticated helper IPC, fail-closed TLS verification, offline auth grace period, atomic config writes, and automatic weekly Wi-Fi Geo database refresh
+- Expanded Xboard 2.0 & account features: in-app Account Center (invites, commissions, tickets, orders, subscription reset), captcha modal support, QR code sharing, and multi-platform streaming unlock probe
+- Migrated localization to Flutter `gen-l10n`, improved proxy list scrolling and responsiveness, and fixed desktop tray/window/WebView edge cases
+
 ## v1.3.7
 
 - Fixed the black screen after verifying your IP and reloading the in-app page
