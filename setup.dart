@@ -339,7 +339,7 @@ Future<int> _ensureLinuxDependencies(String arch) async {
   if (arch == 'amd64') {
     const appimagetool = '/usr/local/bin/appimagetool';
     const expectedSha256 =
-        'e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03';
+        'ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0';
     if (File(appimagetool).existsSync()) {
       final existingDigest =
           (await sha256.bind(File(appimagetool).openRead()).first).toString();
