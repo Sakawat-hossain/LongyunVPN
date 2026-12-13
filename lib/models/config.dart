@@ -101,14 +101,6 @@ abstract class AppSettingProps with _$AppSettingProps {
     // changes first runs and leaves everyone's existing choice alone.
     @Default(true) bool showLabel,
     @Default(false) bool disclaimerAccepted,
-    @Default(false) bool crashlyticsTip,
-    // Both default off. Crash reports and usage analytics leave the device, and
-    // a VPN client is the last place to turn either on for someone without
-    // asking. They are separate switches on purpose: agreeing to send a stack
-    // trace when the app dies is a different decision from agreeing to
-    // continuous behavioural reporting.
-    @Default(false) bool crashlytics,
-    @Default(false) bool analytics,
     @Default(true) bool minimizeOnExit,
     @Default(false) bool hidden,
     @Default(false) bool developerMode,
@@ -183,7 +175,7 @@ abstract class VpnProps with _$VpnProps {
     @Default(true) bool enable,
     @Default(true) bool systemProxy,
     @Default(false) bool ipv6,
-    @Default(true) bool allowBypass,
+    @Default(false) bool allowBypass,
     @Default(false) bool dnsHijacking,
     @Default(defaultAccessControlProps) AccessControlProps accessControlProps,
   }) = _VpnProps;
@@ -197,12 +189,11 @@ abstract class NetworkProps with _$NetworkProps {
   const factory NetworkProps({
     /// Whether connecting also points Windows/macOS/Linux at the VPN.
     ///
-    /// Off on a fresh install: changing the whole computer's proxy is the
-    /// user's decision to make, not something an install does for them. A
-    /// saved config keeps whatever it already had, so existing users see no
-    /// change. With this and TUN both off, connecting routes nothing - the
-    /// user turns one of them on from the dashboard.
-    @Default(false) bool systemProxy,
+    /// Enabled on a fresh install so first-time desktop users route traffic
+    /// immediately upon connecting. ProxyManager only activates the OS proxy
+    /// while connected (`isStart && systemProxy`). A saved config keeps whatever
+    /// the user previously chose.
+    @Default(true) bool systemProxy,
     @Default(defaultBypassDomain) List<String> bypassDomain,
     @Default(RouteMode.config) RouteMode routeMode,
     @Default(true) bool autoSetSystemDns,

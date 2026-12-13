@@ -29,6 +29,10 @@
   "ja": "Japanese",
   "ru": "Russian",
   "zh_CN": "Simplified Chinese",
+  "zh_TW": "Traditional Chinese",
+  "ko": "Korean",
+  "vi": "Vietnamese",
+  "bn": "Bengali",
   "theme": "Theme",
   "themeDesc": "Set dark mode,adjust the color",
   "overrideConfig": "Override",
@@ -325,7 +329,6 @@
   "developerModeEnableTip": "Developer mode is enabled.",
   "messageTest": "Message test",
   "messageTestTip": "This is a message.",
-  "crashTest": "Crash test",
   "clearData": "Clear Data",
   "textScale": "Text Scaling",
   "internet": "Internet",
@@ -381,12 +384,6 @@
   "dnsHijacking": "DNS hijacking",
   "coreStatus": "Core status",
   "coreStartFailed": "Couldn't start the VPN core. Please try again.",
-  "dataCollectionTip": "Data Collection Notice",
-  "dataCollectionContent": "LongyunVPN keeps a crash log on your device to help diagnose problems.\nThe log stays on your device — it is never uploaded, collected, or shared.\nYou can export or clear it, or turn this off, in settings.",
-  "crashlytics": "Crash Reporting",
-  "crashlyticsTip": "When on, crash reports are sent to the developer to help fix problems. Off by default. A copy is always kept on this device either way",
-  "analytics": "Usage Analytics",
-  "analyticsTip": "When on, anonymous usage data is sent to help improve the app. Off by default. This is separate from crash reporting and is never required",
   "appendSystemDns": "Append System DNS",
   "appendSystemDnsTip": "Forcefully append system DNS to the configuration",
   "editRule": "Edit rule",
@@ -399,7 +396,6 @@
   "goToConfigureScript": "Go to configure script",
   "editGlobalRules": "Edit global rules",
   "externalFetch": "External fetch",
-  "confirmForceCrashCore": "Are you sure you want to force crash the core?",
   "confirmClearAllData": "Are you sure you want to clear all data?",
   "loading": "Loading...",
   "loadTest": "Load test",
@@ -559,13 +555,21 @@
   "emailRequired": "Email is required.",
   "emailInvalid": "Enter a valid email address.",
   "emailDomainNotAllowed": "Email domain not allowed. Allowed: {domains}",
-  "@emailDomainNotAllowed": {"placeholders": {"domains": {}}},
+  "@emailDomainNotAllowed": {
+    "placeholders": {
+      "domains": {}
+    }
+  },
   "passwordRequired": "Password is required.",
   "passwordTooShort": "Password must be at least 8 characters.",
   "passwordsDoNotMatch": "Passwords do not match.",
   "verificationCodeRequired": "Verification code is required.",
   "signupConfigError": "Could not load signup requirements: {error}",
-  "@signupConfigError": {"placeholders": {"error": {}}},
+  "@signupConfigError": {
+    "placeholders": {
+      "error": {}
+    }
+  },
   "verificationCode": "Verification Code",
   "sendCode": "Send Code",
   "confirmPassword": "Confirm Password",
@@ -588,7 +592,11 @@
   "noSubscription": "No subscription",
   "lifetimePlan": "Lifetime plan",
   "expiresDate": "Expires {date}",
-  "@expiresDate": {"placeholders": {"date": {}}},
+  "@expiresDate": {
+    "placeholders": {
+      "date": {}
+    }
+  },
   "noActivePlanChoose": "No active plan — choose one below to get connected.",
   "waitingForPayment": "Waiting for payment. After you pay, tap below to activate.",
   "ivePaid": "I've paid",
@@ -637,42 +645,91 @@
   "exitIpChecking": "Checking real exit IP…",
   "exitIpUnavailable": "Exit IP unavailable — the active node can't reach the internet",
   "exitIpValue": "Exit IP: {value}",
-  "@exitIpValue": {"placeholders": {"value": {}}},
+  "@exitIpValue": {
+    "placeholders": {
+      "value": {}
+    }
+  },
   "nHealthy": "{count} healthy",
-  "@nHealthy": {"placeholders": {"count": {}}},
+  "@nHealthy": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "nFailing": "{count} failing",
-  "@nFailing": {"placeholders": {"count": {}}},
+  "@nFailing": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "nTotal": "{count} total",
-  "@nTotal": {"placeholders": {"count": {}}},
+  "@nTotal": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "tapToTest": "Tap ▶ to test",
   "noNodesFound": "No nodes found in the active profile.",
   "noActiveProfileImport": "No active profile. Import a subscription first.",
   "profileFileNotFound": "Profile file not found.",
   "failedToReadNodes": "Failed to read nodes: {error}",
-  "@failedToReadNodes": {"placeholders": {"error": {}}},
+  "@failedToReadNodes": {
+    "placeholders": {
+      "error": {}
+    }
+  },
   "reportCopied": "Diagnostic report copied to clipboard",
   "detailReachableMs": "Reachable — {ms} ms",
-  "@detailReachableMs": {"placeholders": {"ms": {}}},
+  "@detailReachableMs": {
+    "placeholders": {
+      "ms": {}
+    }
+  },
   "detailMsViaProxy": "{ms} ms through the proxy",
-  "@detailMsViaProxy": {"placeholders": {"ms": {}}},
+  "@detailMsViaProxy": {
+    "placeholders": {
+      "ms": {}
+    }
+  },
   "detailNoResponseProxy": "No response through the proxy",
   "detailSkippedFastPing": "Skipped (fast ping)",
   "detailNoServerAddress": "No server address (provider-based)",
   "detailDirectIp": "Direct IP ({server}) — no lookup needed",
-  "@detailDirectIp": {"placeholders": {"server": {}}},
+  "@detailDirectIp": {
+    "placeholders": {
+      "server": {}
+    }
+  },
   "detailNoAddressRecords": "No address records for {server}",
-  "@detailNoAddressRecords": {"placeholders": {"server": {}}},
+  "@detailNoAddressRecords": {
+    "placeholders": {
+      "server": {}
+    }
+  },
   "detailNoHostPort": "No host:port available",
   "detailTlsSkippedNoTcp": "Skipped — server didn't connect",
   "detailHandshakeOk": "Handshake OK",
   "detailHandshakeOkCert": "Handshake OK (cert: {cn})",
-  "@detailHandshakeOkCert": {"placeholders": {"cn": {}}},
+  "@detailHandshakeOkCert": {
+    "placeholders": {
+      "cn": {}
+    }
+  },
   "timedOut": "Timed out",
   "dataLabel": "Data",
   "usedOfTotal": "Used {used} of {total}",
-  "@usedOfTotal": {"placeholders": {"used": {}, "total": {}}},
+  "@usedOfTotal": {
+    "placeholders": {
+      "used": {},
+      "total": {}
+    }
+  },
   "amountLeft": "{amount} left",
-  "@amountLeft": {"placeholders": {"amount": {}}},
+  "@amountLeft": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
   "planLabel": "Plan",
   "expires": "Expires",
   "devices": "Devices",
@@ -680,7 +737,11 @@
   "noExpiry": "No expiry",
   "lifetime": "Lifetime",
   "nDaysLeft": "{count} days left",
-  "@nDaysLeft": {"placeholders": {"count": {}}},
+  "@nDaysLeft": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "daysLeftLabel": "days left",
   "statusActive": "Active",
   "statusExpiringSoon": "Expiring soon",
@@ -701,7 +762,12 @@
   "updateVerificationFailed": "Update verification failed. Opening the releases page instead.",
   "installPermissionRequired": "Allow LongyunVPN to install apps, then tap Update again.",
   "reconnecting": "Reconnecting… ({current}/{total})",
-  "@reconnecting": { "placeholders": { "current": {}, "total": {} } },
+  "@reconnecting": {
+    "placeholders": {
+      "current": {},
+      "total": {}
+    }
+  },
   "reconnectFailed": "Couldn't reconnect automatically. Tap to try again.",
   "noActiveSubscription": "No Active Subscription",
   "noSubscriptionServersMessage": "You don't have an active VPN package.\nPurchase a plan to access VPN servers.",
@@ -716,7 +782,6 @@
   "noNodesAvailable": "No Nodes Available",
   "noNodesFoundTitle": "No nodes found",
   "refreshSubscriptionHint": "Please refresh your subscription.",
-  "unknown": "Unknown",
   "unknownNodes": "Unknown Nodes",
   "lastUpdated": "Last Updated",
   "lastChecked": "Last checked",
@@ -726,8 +791,12 @@
   "checkingProgress": "Checking… ({done}/{total})",
   "@checkingProgress": {
     "placeholders": {
-      "done": { "type": "int" },
-      "total": { "type": "int" }
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "killSwitch": "Kill switch",
@@ -736,7 +805,11 @@
   "openSettings": "Open settings",
   "quickConnect": "Quick connect",
   "quickConnectedTo": "Connected to {name}",
-  "@quickConnectedTo": {"placeholders": {"name": {}}},
+  "@quickConnectedTo": {
+    "placeholders": {
+      "name": {}
+    }
+  },
   "quickConnectNoNode": "No node responded",
   "close": "Close",
   "whitelistYourIp": "Whitelist Your IP",
@@ -775,5 +848,53 @@
   "appTranslocatedTitle": "Move LongyunVPN to Applications",
   "appTranslocatedMessage": "LongyunVPN was opened straight from the download or the disk image, so macOS is running it from a temporary, read-only copy. From there, TUN mode cannot be turned on, and Launch at startup stops working after a restart.\n\nQuit, drag LongyunVPN into the Applications folder, and open it from there.",
   "quitAndMove": "Quit and move",
-  "notNow": "Not now"
+  "notNow": "Not now",
+  "desktopKillSwitchDesc": "Block any traffic that would leak outside the VPN tunnel (strict routing; requires TUN mode).",
+  "leakTestTitle": "Leak test",
+  "leakTestMenuDesc": "Check whether your traffic is really tunneled",
+  "leakTestIntro": "Checks whether your traffic is really going through the VPN by comparing your exit IP with direct IPv4/IPv6, WebRTC UDP STUN, and DNS probes.",
+  "leakTestRun": "Run test",
+  "leakTestRunning": "Testing…",
+  "leakTestNotConnected": "The VPN is not connected. Connect first, then run the test.",
+  "leakTestVerdictProtected": "Protected — your real IP is hidden",
+  "leakTestVerdictLeak": "Leak detected — your traffic is not going through the VPN",
+  "leakTestVerdictWarn": "Possible leak — review the details below",
+  "leakTestVerdictError": "Could not complete the test (network error)",
+  "leakTestRowExitIp": "Exit IP (through VPN)",
+  "leakTestRowRealIp": "Your real IP (direct)",
+  "leakTestRowIpv6": "IPv6 exposure",
+  "leakTestRowDns": "DNS path (Fake-IP / UDP:53)",
+  "leakTestRowStun": "WebRTC / UDP STUN",
+  "leakTestDnsTunCaptured": "Fake-IP active — system DNS is captured in-core",
+  "leakTestDnsMatchExit": "Direct UDP:53 blocked or matches VPN exit",
+  "leakTestDnsBypassWarn": "UDP:53 exposed outside HTTP proxy — enable TUN to tunnel DNS",
+  "leakTestStunBlocked": "Direct UDP blocked — no WebRTC STUN leak",
+  "leakTestStunTunneled": "STUN UDP egress matches VPN exit",
+  "leakTestStunLeak": "WebRTC STUN exposes your real IP over UDP — enable TUN mode",
+  "leakTestSameAsReal": "Same as your real IP",
+  "leakTestDiffersFromReal": "Different from your real IP",
+  "leakTestTunCapturesAll": "TUN tunnel captures all traffic (including direct probes)",
+  "leakTestIpv6None": "No public IPv6 exposed",
+  "leakTestIpv6Exposed": "Public IPv6 reachable — may bypass the tunnel",
+  "leakTestCouldNotDetermine": "Could not determine",
+  "leakTestUdp53Blocked": "UDP:53 blocked",
+  "leakTestUdpStunClosed": "UDP 19302 closed",
+  "leakTestFootnote": "Checks exit IP masking, direct IPv4/IPv6, Fake-IP/UDP:53 DNS path, and WebRTC STUN UDP reachability.",
+  "splitTunnelTitle": "Split tunnel",
+  "splitTunnelMenuDesc": "Choose which apps use the VPN",
+  "splitTunnelIntro": "Route specific apps around the VPN, or send only specific apps through it. Matches by process name and applies on desktop.",
+  "splitTunnelModeOff": "Off",
+  "splitTunnelModeExclude": "Exclude selected apps",
+  "splitTunnelModeInclude": "Only selected apps",
+  "splitTunnelModeOffDesc": "All traffic goes through the VPN.",
+  "splitTunnelModeExcludeDesc": "Listed apps bypass the VPN; everything else is tunneled.",
+  "splitTunnelModeIncludeDesc": "Only listed apps are tunneled; everything else goes direct.",
+  "splitTunnelAppsHeader": "Apps",
+  "splitTunnelAddTitle": "Add a process",
+  "splitTunnelAddHint": "Process name, e.g. chrome.exe",
+  "splitTunnelEmptyList": "No apps added yet.",
+  "splitTunnelFootnote": "Enter the exact process/executable name the system reports (for example “chrome.exe” on Windows, “Telegram” on macOS/Linux).",
+  "splitTunnelPickRunningApp": "Pick running app",
+  "splitTunnelFilterProcessesHint": "Filter running processes…",
+  "splitTunnelNoMatchingApps": "No matching running apps"
 }

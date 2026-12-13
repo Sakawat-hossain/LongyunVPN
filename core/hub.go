@@ -576,10 +576,6 @@ func handleGetConfig(path string) (*config.RawConfig, error) {
 	return prof, nil
 }
 
-func handleCrash() {
-	panic("handle invoke crash")
-}
-
 func handleUpdateConfig(bytes []byte) string {
 	var params = &UpdateParams{}
 	err := json.Unmarshal(bytes, params)

@@ -71,6 +71,16 @@ void main() {
       final result = AppSettingProps.safeFromJson({'invalid': 'data'});
       expect(result, isA<AppSettingProps>());
     });
+
+    test('legacy Firebase fields in saved JSON are ignored cleanly', () {
+      final restored = AppSettingProps.fromJson({
+        'crashlytics': true,
+        'analytics': true,
+        'crashlyticsTip': true,
+      });
+      expect(restored.locale, 'en');
+      expect(restored.minimizeOnExit, true);
+    });
   });
 
   group('WindowProps JSON round-trip', () {
@@ -115,7 +125,7 @@ void main() {
       expect(props.enable, true);
       expect(props.systemProxy, true);
       expect(props.ipv6, false);
-      expect(props.allowBypass, true);
+      expect(props.allowBypass, false);
       expect(props.dnsHijacking, false);
       expect(props.accessControlProps.enable, false);
     });
@@ -146,7 +156,7 @@ void main() {
   group('NetworkProps JSON round-trip', () {
     test('default values', () {
       const props = NetworkProps();
-      expect(props.systemProxy, false);
+      expect(props.systemProxy, true);
       expect(props.bypassDomain, defaultBypassDomain);
       expect(props.routeMode, RouteMode.config);
       expect(props.autoSetSystemDns, true);
@@ -246,7 +256,7 @@ void main() {
       final restored = roundTrip(() => config.toJson(), Config.fromJson);
       expect(restored.currentProfileId, null);
       expect(restored.overrideDns, false);
-      expect(restored.networkProps.systemProxy, false);
+      expect(restored.networkProps.systemProxy, true);
       expect(restored.vpnProps.enable, true);
       expect(restored.hotKeyActions, isEmpty);
     });
@@ -300,7 +310,16 @@ void _localeDefaults() {
     });
 
     test('a language the user chose is kept', () {
-      for (final locale in ['zh_CN', 'ja', 'ru', 'en']) {
+      for (final locale in [
+        'zh_CN',
+        'zh_TW',
+        'ja',
+        'ko',
+        'ru',
+        'vi',
+        'bn',
+        'en',
+      ]) {
         expect(
           AppSettingProps.fromJson({'locale': locale}).locale,
           locale,
@@ -311,7 +330,7 @@ void _localeDefaults() {
 
     test('English is the first supported locale, so it is the fallback', () {
       // Flutter resolves an unsupported system language to supportedLocales
-      // .first. Bengali, Hindi and Arabic are not shipped; they must land on
+      // .first. Hindi and Arabic are not shipped; they must land on
       // English rather than on whichever translation happens to sort first.
       expect(
         AppLocalizations.supportedLocales.first.languageCode,
@@ -323,15 +342,15 @@ void _localeDefaults() {
 
 /// The system proxy toggle on a fresh install.
 ///
-/// Pointing the whole computer at the VPN is the user's call, so a new install
-/// starts with it off and they switch it on from the dashboard. What must not
-/// happen is that an existing user who had it on finds it off after updating -
-/// so a saved value always wins over the default.
+/// Enabled on a fresh install so first-time desktop users route traffic as soon
+/// as they connect (ProxyManager only sets the OS proxy while connected). A saved
+/// value always wins over the default, so an existing user who turned it off
+/// keeps it off.
 void _systemProxyDefaults() {
   group('NetworkProps.systemProxy', () {
-    test('is off on a fresh install', () {
-      expect(const NetworkProps().systemProxy, isFalse);
-      expect(NetworkProps.fromJson(const {}).systemProxy, isFalse);
+    test('is on on a fresh install', () {
+      expect(const NetworkProps().systemProxy, isTrue);
+      expect(NetworkProps.fromJson(const {}).systemProxy, isTrue);
     });
 
     test('an existing user who had it on keeps it on', () {
@@ -346,8 +365,44 @@ void _systemProxyDefaults() {
     });
 
     test('the saved value survives a save and reload', () {
-      final saved = const NetworkProps().copyWith(systemProxy: true).toJson();
-      expect(NetworkProps.fromJson(saved).systemProxy, isTrue);
+      for (final enabled in [false, true]) {
+        final saved = const NetworkProps()
+            .copyWith(systemProxy: enabled)
+            .toJson();
+        expect(NetworkProps.fromJson(saved).systemProxy, enabled);
+      }
+    });
+  });
+
+  group('Dns privacy-first defaults', () {
+    test('uses Cloudflare and Quad9 DoH/DoT and excludes Mainland defaults', () {
+      const dns = Dns();
+      expect(dns.defaultNameserver, ['1.1.1.1', '9.9.9.9']);
+      expect(dns.nameserver, [
+        'https://1.1.1.1/dns-query',
+        'https://9.9.9.9/dns-query',
+      ]);
+      expect(dns.proxyServerNameserver, [
+        'https://1.1.1.1/dns-query',
+        'https://9.9.9.9/dns-query',
+      ]);
+      expect(dns.fallback, ['tls://1.1.1.1:853', 'tls://9.9.9.9:853']);
+      expect(dns.nameserverPolicy, {'geosite:cn': 'https://doh.pub/dns-query'});
+      expect(dns.respectRules, isTrue);
+
+      final combined = [
+        ...dns.defaultNameserver,
+        ...dns.nameserver,
+        ...dns.proxyServerNameserver,
+        ...dns.fallback,
+        ...dns.nameserverPolicy.keys,
+        ...dns.nameserverPolicy.values,
+      ].join(' ');
+      expect(combined, isNot(contains('223.5.5.5')));
+      expect(combined, isNot(contains('114.114.114.114')));
+      expect(combined, isNot(contains('dns.alidns.com')));
+      expect(combined, isNot(contains('www.baidu.com')));
+      expect(combined, isNot(contains('internal.crop.com')));
     });
   });
 }

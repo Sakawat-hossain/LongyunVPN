@@ -93,7 +93,7 @@ class SharedStateTest {
 
         assertEquals("LongyunVPN", defaults.currentProfileName)
         assertEquals("Stop", defaults.stopText)
-        assertEquals(true, defaults.crashlytics)
+        assertEquals(false, defaults.crashlytics)
         assertEquals(false, defaults.onlyStatisticsProxy)
         assertNull(defaults.vpnOptions)
         assertNull(defaults.setupParams)
@@ -109,7 +109,7 @@ class SharedStateTest {
         assertNotNull(state)
         assertEquals("Starting VPN...", state.startTip)
         assertEquals("LongyunVPN", state.currentProfileName)
-        assertEquals(true, state.crashlytics)
+        assertEquals(false, state.crashlytics)
         assertNull(state.vpnOptions)
         assertNull(state.setupParams)
     }

@@ -595,10 +595,9 @@ SharedState sharedState(Ref ref) {
       (state) => VM2(state?.label ?? '', state?.selectedMap ?? {}),
     ),
   );
-  final appSettingVM3 = ref.watch(
+  final appSettingVM2 = ref.watch(
     appSettingProvider.select(
-      (state) =>
-          VM3(state.onlyStatisticsProxy, state.crashlytics, state.testUrl),
+      (state) => VM2(state.onlyStatisticsProxy, state.testUrl),
     ),
   );
   final networkVM2 = ref.watch(
@@ -614,9 +613,8 @@ SharedState sharedState(Ref ref) {
   final vpnSetting = ref.watch(vpnSettingProvider);
   final currentProfileName = currentProfileVM2.a;
   final selectedMap = currentProfileVM2.b;
-  final onlyStatisticsProxy = appSettingVM3.a;
-  final crashlytics = appSettingVM3.b;
-  final testUrl = appSettingVM3.c;
+  final onlyStatisticsProxy = appSettingVM2.a;
+  final testUrl = appSettingVM2.b;
   final bypassDomain = networkVM2.a;
   final routeMode = networkVM2.b;
   final stack = clashConfigVM3.a;
@@ -628,7 +626,6 @@ SharedState sharedState(Ref ref) {
     currentProfileName: currentProfileName,
     onlyStatisticsProxy: onlyStatisticsProxy,
     stopText: currentAppLocalizations.stop,
-    crashlytics: crashlytics,
     stopTip: currentAppLocalizations.stopVpn,
     startTip: currentAppLocalizations.startVpn,
     setupParams: SetupParams(selectedMap: selectedMap, testUrl: testUrl),

@@ -104,13 +104,13 @@ fn start_core(arg: &str) -> HelperResponse {
         Err(e) => return HelperResponse::err(format!("failed to locate core: {e}")),
     };
 
-    if !cfg!(debug_assertions) {
+    let _core_lock: Option<File> = if !cfg!(debug_assertions) {
         if !is_valid_pipe_arg(arg) {
             return HelperResponse::err("The core may only be started with its IPC pipe address.");
         }
 
-        // Hold a shared-read-only handle while hashing so an unprivileged caller
-        // cannot swap the binary between verification and spawn.
+        // Hold a shared-read-only handle while hashing and across spawn() so an
+        // unprivileged caller cannot swap the binary between verification and CreateProcessW.
         #[cfg(windows)]
         let opened = {
             use std::os::windows::fs::OpenOptionsExt;
@@ -135,16 +135,19 @@ fn start_core(arg: &str) -> HelperResponse {
             // Never echo env!("TOKEN") in error replies.
             return HelperResponse::err("core binary digest verification failed");
         }
-        drop(file);
-    }
+        Some(file)
+    } else {
+        None
+    };
 
     stop_child();
     let mut process = PROCESS.lock().unwrap_or_else(|e| e.into_inner());
-    match Command::new(&core_path)
+    let spawn_result = Command::new(&core_path)
         .stderr(Stdio::piped())
         .arg(arg)
-        .spawn()
-    {
+        .spawn();
+    drop(_core_lock);
+    match spawn_result {
         Ok(mut child) => {
             if let Some(stderr) = child.stderr.take() {
                 let reader = io::BufReader::new(stderr);
@@ -456,5 +459,42 @@ mod tests {
         });
         assert!(!unknown.ok);
         assert_eq!(unknown.error, "unknown action");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn core_read_share_lock_blocks_writes_while_allowing_spawn() {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 0x0000_0001;
+
+        let current = std::env::current_exe().expect("current_exe");
+        let temp_exe = std::env::temp_dir().join(format!(
+            "longyun_helper_lock_test_{}.exe",
+            std::process::id()
+        ));
+        std::fs::copy(&current, &temp_exe).expect("copy test binary");
+
+        let _lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(&temp_exe)
+            .expect("open temp_exe with FILE_SHARE_READ");
+
+        let write_attempt = std::fs::OpenOptions::new().write(true).open(&temp_exe);
+        assert!(
+            write_attempt.is_err(),
+            "concurrent write must be rejected while FILE_SHARE_READ lock is held"
+        );
+
+        let status = Command::new(&temp_exe)
+            .arg("--list")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .expect("spawn must succeed while FILE_SHARE_READ lock is held");
+        assert!(status.success());
+
+        drop(_lock);
+        let _ = std::fs::remove_file(&temp_exe);
     }
 }

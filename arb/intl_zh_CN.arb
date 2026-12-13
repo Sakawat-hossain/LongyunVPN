@@ -29,6 +29,10 @@
   "ja": "日语",
   "ru": "俄语",
   "zh_CN": "中文简体",
+  "zh_TW": "繁体中文",
+  "ko": "韩语",
+  "vi": "越南语",
+  "bn": "孟加拉语",
   "theme": "主题",
   "themeDesc": "设置深色模式，调整色彩",
   "overrideConfig": "覆写",
@@ -325,7 +329,6 @@
   "developerModeEnableTip": "开发者模式已启用。",
   "messageTest": "消息测试",
   "messageTestTip": "这是一条消息。",
-  "crashTest": "崩溃测试",
   "clearData": "清除数据",
   "textScale": "文本缩放",
   "internet": "互联网",
@@ -381,12 +384,6 @@
   "dnsHijacking": "DNS劫持",
   "coreStatus": "核心状态",
   "coreStartFailed": "无法启动 VPN 内核，请重试。",
-  "dataCollectionTip": "数据收集说明",
-  "dataCollectionContent": "LongyunVPN 会在您的设备上保存崩溃日志以帮助排查问题。\n该日志仅保留在您的设备上——绝不会上传、收集或共享。\n您可以在设置中导出、清除或关闭此功能。",
-  "crashlytics": "崩溃报告",
-  "crashlyticsTip": "开启后，崩溃报告将发送给开发者以帮助修复问题。默认关闭。无论是否开启，本机始终保留一份副本",
-  "analytics": "使用情况分析",
-  "analyticsTip": "开启后，将发送匿名使用数据以帮助改进应用。默认关闭。此项与崩溃报告相互独立，并非必需",
   "appendSystemDns": "追加系统DNS",
   "appendSystemDnsTip": "强制为配置附加系统DNS",
   "editRule": "编辑规则",
@@ -399,7 +396,6 @@
   "goToConfigureScript": "前往配置脚本",
   "editGlobalRules": "编辑全局规则",
   "externalFetch": "外部获取",
-  "confirmForceCrashCore": "确定要强制崩溃核心？",
   "confirmClearAllData": "确定要清除所有数据？",
   "loading": "加载中...",
   "loadTest": "加载测试",
@@ -559,13 +555,21 @@
   "emailRequired": "请输入邮箱。",
   "emailInvalid": "请输入有效的邮箱地址。",
   "emailDomainNotAllowed": "不支持该邮箱域名。可用：{domains}",
-  "@emailDomainNotAllowed": {"placeholders": {"domains": {}}},
+  "@emailDomainNotAllowed": {
+    "placeholders": {
+      "domains": {}
+    }
+  },
   "passwordRequired": "请输入密码。",
   "passwordTooShort": "密码至少为 8 个字符。",
   "passwordsDoNotMatch": "两次输入的密码不一致。",
   "verificationCodeRequired": "请输入验证码。",
   "signupConfigError": "无法加载注册配置：{error}",
-  "@signupConfigError": {"placeholders": {"error": {}}},
+  "@signupConfigError": {
+    "placeholders": {
+      "error": {}
+    }
+  },
   "verificationCode": "验证码",
   "sendCode": "发送验证码",
   "confirmPassword": "确认密码",
@@ -588,7 +592,11 @@
   "noSubscription": "无订阅",
   "lifetimePlan": "永久套餐",
   "expiresDate": "到期：{date}",
-  "@expiresDate": {"placeholders": {"date": {}}},
+  "@expiresDate": {
+    "placeholders": {
+      "date": {}
+    }
+  },
   "noActivePlanChoose": "暂无有效套餐 — 请在下方选择一个以开始使用。",
   "waitingForPayment": "等待支付。支付完成后，点击下方激活。",
   "ivePaid": "我已支付",
@@ -637,42 +645,91 @@
   "exitIpChecking": "正在检测真实出口 IP…",
   "exitIpUnavailable": "无法获取出口 IP — 当前节点无法访问互联网",
   "exitIpValue": "出口 IP：{value}",
-  "@exitIpValue": {"placeholders": {"value": {}}},
+  "@exitIpValue": {
+    "placeholders": {
+      "value": {}
+    }
+  },
   "nHealthy": "{count} 个正常",
-  "@nHealthy": {"placeholders": {"count": {}}},
+  "@nHealthy": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "nFailing": "{count} 个异常",
-  "@nFailing": {"placeholders": {"count": {}}},
+  "@nFailing": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "nTotal": "共 {count} 个",
-  "@nTotal": {"placeholders": {"count": {}}},
+  "@nTotal": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "tapToTest": "点击 ▶ 开始测试",
   "noNodesFound": "当前配置中没有节点。",
   "noActiveProfileImport": "没有有效配置，请先导入订阅。",
   "profileFileNotFound": "未找到配置文件。",
   "failedToReadNodes": "读取节点失败：{error}",
-  "@failedToReadNodes": {"placeholders": {"error": {}}},
+  "@failedToReadNodes": {
+    "placeholders": {
+      "error": {}
+    }
+  },
   "reportCopied": "诊断报告已复制到剪贴板",
   "detailReachableMs": "可达 — {ms} 毫秒",
-  "@detailReachableMs": {"placeholders": {"ms": {}}},
+  "@detailReachableMs": {
+    "placeholders": {
+      "ms": {}
+    }
+  },
   "detailMsViaProxy": "经代理 {ms} 毫秒",
-  "@detailMsViaProxy": {"placeholders": {"ms": {}}},
+  "@detailMsViaProxy": {
+    "placeholders": {
+      "ms": {}
+    }
+  },
   "detailNoResponseProxy": "通过代理无响应",
   "detailSkippedFastPing": "已跳过（快速 Ping）",
   "detailNoServerAddress": "无服务器地址（基于订阅）",
   "detailDirectIp": "直连 IP（{server}）— 无需解析",
-  "@detailDirectIp": {"placeholders": {"server": {}}},
+  "@detailDirectIp": {
+    "placeholders": {
+      "server": {}
+    }
+  },
   "detailNoAddressRecords": "未找到 {server} 的地址记录",
-  "@detailNoAddressRecords": {"placeholders": {"server": {}}},
+  "@detailNoAddressRecords": {
+    "placeholders": {
+      "server": {}
+    }
+  },
   "detailNoHostPort": "无可用的 主机:端口",
   "detailTlsSkippedNoTcp": "已跳过 — 服务器未连接",
   "detailHandshakeOk": "握手成功",
   "detailHandshakeOkCert": "握手成功（证书：{cn}）",
-  "@detailHandshakeOkCert": {"placeholders": {"cn": {}}},
+  "@detailHandshakeOkCert": {
+    "placeholders": {
+      "cn": {}
+    }
+  },
   "timedOut": "已超时",
   "dataLabel": "流量",
   "usedOfTotal": "已用 {used} / {total}",
-  "@usedOfTotal": {"placeholders": {"used": {}, "total": {}}},
+  "@usedOfTotal": {
+    "placeholders": {
+      "used": {},
+      "total": {}
+    }
+  },
   "amountLeft": "剩余 {amount}",
-  "@amountLeft": {"placeholders": {"amount": {}}},
+  "@amountLeft": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
   "planLabel": "套餐",
   "expires": "到期",
   "devices": "设备",
@@ -680,7 +737,11 @@
   "noExpiry": "永不过期",
   "lifetime": "永久",
   "nDaysLeft": "剩余 {count} 天",
-  "@nDaysLeft": {"placeholders": {"count": {}}},
+  "@nDaysLeft": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "daysLeftLabel": "天",
   "statusActive": "有效",
   "statusExpiringSoon": "即将到期",
@@ -701,7 +762,12 @@
   "updateVerificationFailed": "更新校验失败，已改为打开发布页面。",
   "installPermissionRequired": "请允许 LongyunVPN 安装应用，然后重新点击更新。",
   "reconnecting": "正在重连… ({current}/{total})",
-  "@reconnecting": { "placeholders": { "current": {}, "total": {} } },
+  "@reconnecting": {
+    "placeholders": {
+      "current": {},
+      "total": {}
+    }
+  },
   "reconnectFailed": "自动重连失败，点击重试。",
   "noActiveSubscription": "无有效订阅",
   "noSubscriptionServersMessage": "您还没有有效的 VPN 套餐。\n购买套餐以访问 VPN 服务器。",
@@ -716,7 +782,6 @@
   "noNodesAvailable": "暂无可用节点",
   "noNodesFoundTitle": "未找到节点",
   "refreshSubscriptionHint": "请刷新您的订阅。",
-  "unknown": "未知",
   "unknownNodes": "未知节点",
   "lastUpdated": "最近更新",
   "lastChecked": "最近检测",
@@ -726,8 +791,12 @@
   "checkingProgress": "检测中…（{done}/{total}）",
   "@checkingProgress": {
     "placeholders": {
-      "done": { "type": "int" },
-      "total": { "type": "int" }
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "killSwitch": "断网保护",
@@ -736,7 +805,11 @@
   "openSettings": "打开设置",
   "quickConnect": "快速连接",
   "quickConnectedTo": "已连接到 {name}",
-  "@quickConnectedTo": {"placeholders": {"name": {}}},
+  "@quickConnectedTo": {
+    "placeholders": {
+      "name": {}
+    }
+  },
   "quickConnectNoNode": "没有节点响应",
   "close": "关闭",
   "whitelistYourIp": "将您的 IP 加入白名单",
@@ -775,5 +848,53 @@
   "appTranslocatedTitle": "请将 LongyunVPN 移到“应用程序”文件夹",
   "appTranslocatedMessage": "LongyunVPN 是直接从下载位置或磁盘映像打开的，因此 macOS 正在从一个临时的只读副本运行它。在这种情况下无法开启 TUN 模式，“开机启动”在重启后也会失效。\n\n请退出，将 LongyunVPN 拖入“应用程序”文件夹，然后从那里打开。",
   "quitAndMove": "退出并移动",
-  "notNow": "暂不"
+  "notNow": "暂不",
+  "desktopKillSwitchDesc": "开启后阻止任何绕过 VPN 隧道的流量（严格路由，需开启 TUN 模式）。",
+  "leakTestTitle": "泄漏检测",
+  "leakTestMenuDesc": "检查流量是否真正通过隧道",
+  "leakTestIntro": "通过比较出口 IP 与直连 IPv4/IPv6、WebRTC UDP STUN 及 DNS 路径，检查流量是否真正经过 VPN。",
+  "leakTestRun": "开始检测",
+  "leakTestRunning": "检测中…",
+  "leakTestNotConnected": "VPN 尚未连接。请先连接，然后再运行检测。",
+  "leakTestVerdictProtected": "已保护 —— 你的真实 IP 已被隐藏",
+  "leakTestVerdictLeak": "检测到泄漏 —— 你的流量没有经过 VPN",
+  "leakTestVerdictWarn": "可能存在泄漏 —— 请查看下方详情",
+  "leakTestVerdictError": "无法完成检测（网络错误）",
+  "leakTestRowExitIp": "出口 IP（经 VPN）",
+  "leakTestRowRealIp": "你的真实 IP（直连）",
+  "leakTestRowIpv6": "IPv6 暴露",
+  "leakTestRowDns": "DNS 路径（Fake-IP / UDP:53）",
+  "leakTestRowStun": "WebRTC / UDP STUN",
+  "leakTestDnsTunCaptured": "Fake-IP 已启用 —— 系统 DNS 由内核接管",
+  "leakTestDnsMatchExit": "直连 UDP:53 已拦截或与 VPN 出口一致",
+  "leakTestDnsBypassWarn": "UDP:53 绕过 HTTP 代理 —— 请开启 TUN 模式接管 DNS",
+  "leakTestStunBlocked": "直连 UDP 已拦截 —— 无 WebRTC STUN 泄漏",
+  "leakTestStunTunneled": "STUN UDP 出口与 VPN 一致",
+  "leakTestStunLeak": "WebRTC STUN 暴露真实 UDP IP —— 请开启 TUN 模式",
+  "leakTestSameAsReal": "与真实 IP 相同",
+  "leakTestDiffersFromReal": "与真实 IP 不同",
+  "leakTestTunCapturesAll": "TUN 隧道接管全部流量（包括直连探测）",
+  "leakTestIpv6None": "未暴露公网 IPv6",
+  "leakTestIpv6Exposed": "可访问公网 IPv6 —— 可能绕过隧道",
+  "leakTestCouldNotDetermine": "无法确定",
+  "leakTestUdp53Blocked": "UDP:53 已拦截",
+  "leakTestUdpStunClosed": "UDP 19302 已关闭",
+  "leakTestFootnote": "此检测涵盖出口 IP 遮蔽、直连 IPv4/IPv6、Fake-IP / UDP:53 DNS 与 WebRTC STUN。",
+  "splitTunnelTitle": "分应用代理",
+  "splitTunnelMenuDesc": "选择哪些应用走 VPN",
+  "splitTunnelIntro": "让特定应用绕过 VPN，或仅让特定应用走 VPN。按进程名匹配，仅在桌面端生效。",
+  "splitTunnelModeOff": "关闭",
+  "splitTunnelModeExclude": "排除所选应用",
+  "splitTunnelModeInclude": "仅所选应用",
+  "splitTunnelModeOffDesc": "所有流量都走 VPN。",
+  "splitTunnelModeExcludeDesc": "列表中的应用绕过 VPN，其余流量走 VPN。",
+  "splitTunnelModeIncludeDesc": "仅列表中的应用走 VPN，其余流量直连。",
+  "splitTunnelAppsHeader": "应用",
+  "splitTunnelAddTitle": "添加进程",
+  "splitTunnelAddHint": "进程名，例如 chrome.exe",
+  "splitTunnelEmptyList": "尚未添加应用。",
+  "splitTunnelFootnote": "请输入系统显示的准确进程/可执行文件名（例如 Windows 上的 “chrome.exe”，macOS/Linux 上的 “Telegram”）。",
+  "splitTunnelPickRunningApp": "选择运行中的应用",
+  "splitTunnelFilterProcessesHint": "筛选运行中的进程…",
+  "splitTunnelNoMatchingApps": "没有匹配的运行中应用"
 }

@@ -341,10 +341,11 @@ class _SplitTunnelItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.appLocalizations;
     return ListItem.open(
       leading: const Icon(Icons.call_split),
-      title: Text(splitTunnelTitle(context)),
-      subtitle: Text(splitTunnelMenuDesc(context)),
+      title: Text(l.splitTunnelTitle),
+      subtitle: Text(l.splitTunnelMenuDesc),
       delegate: const OpenDelegate(widget: SplitTunnelView()),
     );
   }
@@ -355,10 +356,11 @@ class _LeakTestItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.appLocalizations;
     return ListItem.open(
       leading: const Icon(Icons.security),
-      title: Text(leakTestTitle(context)),
-      subtitle: Text(leakTestMenuDesc(context)),
+      title: Text(l.leakTestTitle),
+      subtitle: Text(l.leakTestMenuDesc),
       delegate: const OpenDelegate(widget: LeakTestView()),
     );
   }

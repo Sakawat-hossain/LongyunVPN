@@ -6,7 +6,9 @@ import com.google.gson.annotations.SerializedName
 data class SharedState(
     val startTip: String = "Starting VPN...",
     val stopTip: String = "Stopping VPN...",
-    val crashlytics: Boolean = true,
+    // Legacy field kept as a permanent no-op after remote telemetry removal so older
+    // SharedPreferences payloads decode cleanly without breaking AIDL compatibility.
+    val crashlytics: Boolean = false,
     val currentProfileName: String = "LongyunVPN",
     val stopText: String = "Stop",
     val onlyStatisticsProxy: Boolean = false,

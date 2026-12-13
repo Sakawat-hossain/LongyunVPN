@@ -99,6 +99,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get zh_CN => '中文简体';
 
   @override
+  String get zh_TW => '繁体中文';
+
+  @override
+  String get ko => '韩语';
+
+  @override
+  String get vi => '越南语';
+
+  @override
+  String get bn => '孟加拉语';
+
+  @override
   String get theme => '主题';
 
   @override
@@ -991,9 +1003,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get messageTestTip => '这是一条消息。';
 
   @override
-  String get crashTest => '崩溃测试';
-
-  @override
   String get clearData => '清除数据';
 
   @override
@@ -1177,25 +1186,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get coreStartFailed => '无法启动 VPN 内核，请重试。';
 
   @override
-  String get dataCollectionTip => '数据收集说明';
-
-  @override
-  String get dataCollectionContent =>
-      'LongyunVPN 会在您的设备上保存崩溃日志以帮助排查问题。\n该日志仅保留在您的设备上——绝不会上传、收集或共享。\n您可以在设置中导出、清除或关闭此功能。';
-
-  @override
-  String get crashlytics => '崩溃报告';
-
-  @override
-  String get crashlyticsTip => '开启后，崩溃报告将发送给开发者以帮助修复问题。默认关闭。无论是否开启，本机始终保留一份副本';
-
-  @override
-  String get analytics => '使用情况分析';
-
-  @override
-  String get analyticsTip => '开启后，将发送匿名使用数据以帮助改进应用。默认关闭。此项与崩溃报告相互独立，并非必需';
-
-  @override
   String get appendSystemDns => '追加系统DNS';
 
   @override
@@ -1230,9 +1220,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get externalFetch => '外部获取';
-
-  @override
-  String get confirmForceCrashCore => '确定要强制崩溃核心？';
 
   @override
   String get confirmClearAllData => '确定要清除所有数据？';
@@ -2351,6 +2338,153 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notNow => '暂不';
+
+  @override
+  String get desktopKillSwitchDesc => '开启后阻止任何绕过 VPN 隧道的流量（严格路由，需开启 TUN 模式）。';
+
+  @override
+  String get leakTestTitle => '泄漏检测';
+
+  @override
+  String get leakTestMenuDesc => '检查流量是否真正通过隧道';
+
+  @override
+  String get leakTestIntro =>
+      '通过比较出口 IP 与直连 IPv4/IPv6、WebRTC UDP STUN 及 DNS 路径，检查流量是否真正经过 VPN。';
+
+  @override
+  String get leakTestRun => '开始检测';
+
+  @override
+  String get leakTestRunning => '检测中…';
+
+  @override
+  String get leakTestNotConnected => 'VPN 尚未连接。请先连接，然后再运行检测。';
+
+  @override
+  String get leakTestVerdictProtected => '已保护 —— 你的真实 IP 已被隐藏';
+
+  @override
+  String get leakTestVerdictLeak => '检测到泄漏 —— 你的流量没有经过 VPN';
+
+  @override
+  String get leakTestVerdictWarn => '可能存在泄漏 —— 请查看下方详情';
+
+  @override
+  String get leakTestVerdictError => '无法完成检测（网络错误）';
+
+  @override
+  String get leakTestRowExitIp => '出口 IP（经 VPN）';
+
+  @override
+  String get leakTestRowRealIp => '你的真实 IP（直连）';
+
+  @override
+  String get leakTestRowIpv6 => 'IPv6 暴露';
+
+  @override
+  String get leakTestRowDns => 'DNS 路径（Fake-IP / UDP:53）';
+
+  @override
+  String get leakTestRowStun => 'WebRTC / UDP STUN';
+
+  @override
+  String get leakTestDnsTunCaptured => 'Fake-IP 已启用 —— 系统 DNS 由内核接管';
+
+  @override
+  String get leakTestDnsMatchExit => '直连 UDP:53 已拦截或与 VPN 出口一致';
+
+  @override
+  String get leakTestDnsBypassWarn => 'UDP:53 绕过 HTTP 代理 —— 请开启 TUN 模式接管 DNS';
+
+  @override
+  String get leakTestStunBlocked => '直连 UDP 已拦截 —— 无 WebRTC STUN 泄漏';
+
+  @override
+  String get leakTestStunTunneled => 'STUN UDP 出口与 VPN 一致';
+
+  @override
+  String get leakTestStunLeak => 'WebRTC STUN 暴露真实 UDP IP —— 请开启 TUN 模式';
+
+  @override
+  String get leakTestSameAsReal => '与真实 IP 相同';
+
+  @override
+  String get leakTestDiffersFromReal => '与真实 IP 不同';
+
+  @override
+  String get leakTestTunCapturesAll => 'TUN 隧道接管全部流量（包括直连探测）';
+
+  @override
+  String get leakTestIpv6None => '未暴露公网 IPv6';
+
+  @override
+  String get leakTestIpv6Exposed => '可访问公网 IPv6 —— 可能绕过隧道';
+
+  @override
+  String get leakTestCouldNotDetermine => '无法确定';
+
+  @override
+  String get leakTestUdp53Blocked => 'UDP:53 已拦截';
+
+  @override
+  String get leakTestUdpStunClosed => 'UDP 19302 已关闭';
+
+  @override
+  String get leakTestFootnote =>
+      '此检测涵盖出口 IP 遮蔽、直连 IPv4/IPv6、Fake-IP / UDP:53 DNS 与 WebRTC STUN。';
+
+  @override
+  String get splitTunnelTitle => '分应用代理';
+
+  @override
+  String get splitTunnelMenuDesc => '选择哪些应用走 VPN';
+
+  @override
+  String get splitTunnelIntro => '让特定应用绕过 VPN，或仅让特定应用走 VPN。按进程名匹配，仅在桌面端生效。';
+
+  @override
+  String get splitTunnelModeOff => '关闭';
+
+  @override
+  String get splitTunnelModeExclude => '排除所选应用';
+
+  @override
+  String get splitTunnelModeInclude => '仅所选应用';
+
+  @override
+  String get splitTunnelModeOffDesc => '所有流量都走 VPN。';
+
+  @override
+  String get splitTunnelModeExcludeDesc => '列表中的应用绕过 VPN，其余流量走 VPN。';
+
+  @override
+  String get splitTunnelModeIncludeDesc => '仅列表中的应用走 VPN，其余流量直连。';
+
+  @override
+  String get splitTunnelAppsHeader => '应用';
+
+  @override
+  String get splitTunnelAddTitle => '添加进程';
+
+  @override
+  String get splitTunnelAddHint => '进程名，例如 chrome.exe';
+
+  @override
+  String get splitTunnelEmptyList => '尚未添加应用。';
+
+  @override
+  String get splitTunnelFootnote =>
+      '请输入系统显示的准确进程/可执行文件名（例如 Windows 上的 “chrome.exe”，macOS/Linux 上的 “Telegram”）。';
+
+  @override
+  String get splitTunnelPickRunningApp => '选择运行中的应用';
+
+  @override
+  String get splitTunnelFilterProcessesHint => '筛选运行中的进程…';
+
+  @override
+  String get splitTunnelNoMatchingApps => '没有匹配的运行中应用';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -2448,6 +2582,18 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get zh_CN => '中文简体';
 
   @override
+  String get zh_TW => '繁体中文';
+
+  @override
+  String get ko => '韩语';
+
+  @override
+  String get vi => '越南语';
+
+  @override
+  String get bn => '孟加拉语';
+
+  @override
   String get theme => '主题';
 
   @override
@@ -3340,9 +3486,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get messageTestTip => '这是一条消息。';
 
   @override
-  String get crashTest => '崩溃测试';
-
-  @override
   String get clearData => '清除数据';
 
   @override
@@ -3526,25 +3669,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get coreStartFailed => '无法启动 VPN 内核，请重试。';
 
   @override
-  String get dataCollectionTip => '数据收集说明';
-
-  @override
-  String get dataCollectionContent =>
-      'LongyunVPN 会在您的设备上保存崩溃日志以帮助排查问题。\n该日志仅保留在您的设备上——绝不会上传、收集或共享。\n您可以在设置中导出、清除或关闭此功能。';
-
-  @override
-  String get crashlytics => '崩溃报告';
-
-  @override
-  String get crashlyticsTip => '开启后，崩溃报告将发送给开发者以帮助修复问题。默认关闭。无论是否开启，本机始终保留一份副本';
-
-  @override
-  String get analytics => '使用情况分析';
-
-  @override
-  String get analyticsTip => '开启后，将发送匿名使用数据以帮助改进应用。默认关闭。此项与崩溃报告相互独立，并非必需';
-
-  @override
   String get appendSystemDns => '追加系统DNS';
 
   @override
@@ -3579,9 +3703,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get externalFetch => '外部获取';
-
-  @override
-  String get confirmForceCrashCore => '确定要强制崩溃核心？';
 
   @override
   String get confirmClearAllData => '确定要清除所有数据？';
@@ -4700,4 +4821,2668 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get notNow => '暂不';
+
+  @override
+  String get desktopKillSwitchDesc => '开启后阻止任何绕过 VPN 隧道的流量（严格路由，需开启 TUN 模式）。';
+
+  @override
+  String get leakTestTitle => '泄漏检测';
+
+  @override
+  String get leakTestMenuDesc => '检查流量是否真正通过隧道';
+
+  @override
+  String get leakTestIntro =>
+      '通过比较出口 IP 与直连 IPv4/IPv6、WebRTC UDP STUN 及 DNS 路径，检查流量是否真正经过 VPN。';
+
+  @override
+  String get leakTestRun => '开始检测';
+
+  @override
+  String get leakTestRunning => '检测中…';
+
+  @override
+  String get leakTestNotConnected => 'VPN 尚未连接。请先连接，然后再运行检测。';
+
+  @override
+  String get leakTestVerdictProtected => '已保护 —— 你的真实 IP 已被隐藏';
+
+  @override
+  String get leakTestVerdictLeak => '检测到泄漏 —— 你的流量没有经过 VPN';
+
+  @override
+  String get leakTestVerdictWarn => '可能存在泄漏 —— 请查看下方详情';
+
+  @override
+  String get leakTestVerdictError => '无法完成检测（网络错误）';
+
+  @override
+  String get leakTestRowExitIp => '出口 IP（经 VPN）';
+
+  @override
+  String get leakTestRowRealIp => '你的真实 IP（直连）';
+
+  @override
+  String get leakTestRowIpv6 => 'IPv6 暴露';
+
+  @override
+  String get leakTestRowDns => 'DNS 路径（Fake-IP / UDP:53）';
+
+  @override
+  String get leakTestRowStun => 'WebRTC / UDP STUN';
+
+  @override
+  String get leakTestDnsTunCaptured => 'Fake-IP 已启用 —— 系统 DNS 由内核接管';
+
+  @override
+  String get leakTestDnsMatchExit => '直连 UDP:53 已拦截或与 VPN 出口一致';
+
+  @override
+  String get leakTestDnsBypassWarn => 'UDP:53 绕过 HTTP 代理 —— 请开启 TUN 模式接管 DNS';
+
+  @override
+  String get leakTestStunBlocked => '直连 UDP 已拦截 —— 无 WebRTC STUN 泄漏';
+
+  @override
+  String get leakTestStunTunneled => 'STUN UDP 出口与 VPN 一致';
+
+  @override
+  String get leakTestStunLeak => 'WebRTC STUN 暴露真实 UDP IP —— 请开启 TUN 模式';
+
+  @override
+  String get leakTestSameAsReal => '与真实 IP 相同';
+
+  @override
+  String get leakTestDiffersFromReal => '与真实 IP 不同';
+
+  @override
+  String get leakTestTunCapturesAll => 'TUN 隧道接管全部流量（包括直连探测）';
+
+  @override
+  String get leakTestIpv6None => '未暴露公网 IPv6';
+
+  @override
+  String get leakTestIpv6Exposed => '可访问公网 IPv6 —— 可能绕过隧道';
+
+  @override
+  String get leakTestCouldNotDetermine => '无法确定';
+
+  @override
+  String get leakTestUdp53Blocked => 'UDP:53 已拦截';
+
+  @override
+  String get leakTestUdpStunClosed => 'UDP 19302 已关闭';
+
+  @override
+  String get leakTestFootnote =>
+      '此检测涵盖出口 IP 遮蔽、直连 IPv4/IPv6、Fake-IP / UDP:53 DNS 与 WebRTC STUN。';
+
+  @override
+  String get splitTunnelTitle => '分应用代理';
+
+  @override
+  String get splitTunnelMenuDesc => '选择哪些应用走 VPN';
+
+  @override
+  String get splitTunnelIntro => '让特定应用绕过 VPN，或仅让特定应用走 VPN。按进程名匹配，仅在桌面端生效。';
+
+  @override
+  String get splitTunnelModeOff => '关闭';
+
+  @override
+  String get splitTunnelModeExclude => '排除所选应用';
+
+  @override
+  String get splitTunnelModeInclude => '仅所选应用';
+
+  @override
+  String get splitTunnelModeOffDesc => '所有流量都走 VPN。';
+
+  @override
+  String get splitTunnelModeExcludeDesc => '列表中的应用绕过 VPN，其余流量走 VPN。';
+
+  @override
+  String get splitTunnelModeIncludeDesc => '仅列表中的应用走 VPN，其余流量直连。';
+
+  @override
+  String get splitTunnelAppsHeader => '应用';
+
+  @override
+  String get splitTunnelAddTitle => '添加进程';
+
+  @override
+  String get splitTunnelAddHint => '进程名，例如 chrome.exe';
+
+  @override
+  String get splitTunnelEmptyList => '尚未添加应用。';
+
+  @override
+  String get splitTunnelFootnote =>
+      '请输入系统显示的准确进程/可执行文件名（例如 Windows 上的 “chrome.exe”，macOS/Linux 上的 “Telegram”）。';
+
+  @override
+  String get splitTunnelPickRunningApp => '选择运行中的应用';
+
+  @override
+  String get splitTunnelFilterProcessesHint => '筛选运行中的进程…';
+
+  @override
+  String get splitTunnelNoMatchingApps => '没有匹配的运行中应用';
+}
+
+/// The translations for Chinese, as used in Taiwan (`zh_TW`).
+class AppLocalizationsZhTw extends AppLocalizationsZh {
+  AppLocalizationsZhTw() : super('zh_TW');
+
+  @override
+  String get rule => '規則';
+
+  @override
+  String get global => '全域';
+
+  @override
+  String get direct => '直連';
+
+  @override
+  String get dashboard => '儀表板';
+
+  @override
+  String get proxies => '伺服器';
+
+  @override
+  String get premium => '會員';
+
+  @override
+  String get profile => '設定檔';
+
+  @override
+  String get profiles => '設定檔';
+
+  @override
+  String get tools => '工具';
+
+  @override
+  String get logs => '日誌';
+
+  @override
+  String get logsDesc => '日誌擷取紀錄';
+
+  @override
+  String get resources => '資源';
+
+  @override
+  String get resourcesDesc => '外部資源相關資訊';
+
+  @override
+  String get trafficUsage => '流量統計';
+
+  @override
+  String get networkSpeed => '網路速度';
+
+  @override
+  String get outboundMode => '出站模式';
+
+  @override
+  String get networkDetection => '網路偵測';
+
+  @override
+  String get upload => '上傳';
+
+  @override
+  String get download => '下載';
+
+  @override
+  String get nullProfileDesc => '尚無設定檔，請先新增設定檔';
+
+  @override
+  String get settings => '設定';
+
+  @override
+  String get language => '語言';
+
+  @override
+  String get defaultText => '預設';
+
+  @override
+  String get more => '更多';
+
+  @override
+  String get other => '其他';
+
+  @override
+  String get about => '關於';
+
+  @override
+  String get en => '英文';
+
+  @override
+  String get ja => '日文';
+
+  @override
+  String get ru => '俄文';
+
+  @override
+  String get zh_CN => '簡體中文';
+
+  @override
+  String get zh_TW => '繁體中文';
+
+  @override
+  String get ko => '韓文';
+
+  @override
+  String get vi => '越南文';
+
+  @override
+  String get bn => '孟加拉文';
+
+  @override
+  String get theme => '主題';
+
+  @override
+  String get themeDesc => '設定深色模式、調整色彩';
+
+  @override
+  String get overrideConfig => '覆寫';
+
+  @override
+  String get allowLan => '區域網路代理';
+
+  @override
+  String get allowLanDesc => '允許透過區域網路存取代理';
+
+  @override
+  String get tun => '虛擬網卡';
+
+  @override
+  String get tunDesc => '僅在系統管理員模式下生效';
+
+  @override
+  String get minimizeOnExit => '結束時最小化';
+
+  @override
+  String get minimizeOnExitDesc => '修改系統預設結束事件';
+
+  @override
+  String get autoLaunch => '開機自動啟動';
+
+  @override
+  String get autoLaunchDesc => '隨系統開機自動啟動';
+
+  @override
+  String get silentLaunch => '靜默啟動';
+
+  @override
+  String get silentLaunchDesc => '在背景啟動';
+
+  @override
+  String get autoRun => '自動執行';
+
+  @override
+  String get autoRunDesc => '開啟應用程式時自動執行';
+
+  @override
+  String get logcat => '日誌擷取';
+
+  @override
+  String get logcatDesc => '停用將會隱藏日誌入口';
+
+  @override
+  String get autoCheckUpdate => '自動檢查更新';
+
+  @override
+  String get autoCheckUpdateDesc => '應用程式啟動時自動檢查更新';
+
+  @override
+  String get accessControl => '存取控制';
+
+  @override
+  String get accessControlDesc => '設定應用程式存取代理';
+
+  @override
+  String get application => '應用程式';
+
+  @override
+  String get applicationDesc => '修改應用程式相關設定';
+
+  @override
+  String get edit => '編輯';
+
+  @override
+  String get confirm => '確定';
+
+  @override
+  String get update => '更新';
+
+  @override
+  String get add => '新增';
+
+  @override
+  String get save => '儲存';
+
+  @override
+  String get delete => '刪除';
+
+  @override
+  String get seconds => '秒';
+
+  @override
+  String get qrcode => 'QR Code';
+
+  @override
+  String get qrcodeDesc => '掃描 QR Code 取得設定檔';
+
+  @override
+  String get url => 'URL';
+
+  @override
+  String get urlDesc => '透過 URL 取得設定檔';
+
+  @override
+  String get file => '檔案';
+
+  @override
+  String get fileDesc => '直接上傳設定檔';
+
+  @override
+  String get name => '名稱';
+
+  @override
+  String get profileNameNullValidationDesc => '請輸入設定檔名稱';
+
+  @override
+  String get profileUrlNullValidationDesc => '請輸入設定檔 URL';
+
+  @override
+  String get profileUrlInvalidValidationDesc => '請輸入有效的設定檔 URL';
+
+  @override
+  String get autoUpdate => '自動更新';
+
+  @override
+  String get autoUpdateInterval => '自動更新間隔（分鐘）';
+
+  @override
+  String get profileAutoUpdateIntervalNullValidationDesc => '請輸入自動更新間隔時間';
+
+  @override
+  String get profileAutoUpdateIntervalInvalidValidationDesc => '請輸入有效的間隔時間格式';
+
+  @override
+  String get themeMode => '主題模式';
+
+  @override
+  String get themeColor => '主題色彩';
+
+  @override
+  String get preview => '預覽';
+
+  @override
+  String get auto => '自動';
+
+  @override
+  String get light => '淺色';
+
+  @override
+  String get dark => '深色';
+
+  @override
+  String get importFromURL => '從 URL 匯入';
+
+  @override
+  String get submit => '送出';
+
+  @override
+  String get doYouWantToPass => '是否要通過';
+
+  @override
+  String get create => '建立';
+
+  @override
+  String get pleaseUploadValidQrcode => '請上傳有效的 QR Code';
+
+  @override
+  String get blacklistMode => '黑名單模式';
+
+  @override
+  String get whitelistMode => '白名單模式';
+
+  @override
+  String get selectAll => '全選';
+
+  @override
+  String get cancelSelectAll => '取消全選';
+
+  @override
+  String get appAccessControl => '應用程式存取控制';
+
+  @override
+  String get accessControlAllowDesc => '僅允許選取的應用程式使用 VPN';
+
+  @override
+  String get accessControlNotAllowDesc => '選取的應用程式將會被排除在 VPN 之外';
+
+  @override
+  String get selected => '已選取';
+
+  @override
+  String get proxyPort => '代理連接埠';
+
+  @override
+  String get port => '連接埠';
+
+  @override
+  String get logLevel => '日誌等級';
+
+  @override
+  String get show => '顯示';
+
+  @override
+  String get hide => '隱藏';
+
+  @override
+  String get exit => '結束';
+
+  @override
+  String get systemProxy => '系統代理';
+
+  @override
+  String get project => '專案';
+
+  @override
+  String get core => '核心';
+
+  @override
+  String get tabAnimation => '分頁動畫';
+
+  @override
+  String get desc =>
+      'LongyunVPN 提供快速、安全、可靠的 VPN 服務，保護您的線上隱私並提升上網體驗。憑藉最佳化的伺服器與現代安全技術，我們協助使用者在任何地方都能安全連線、自由存取網際網路。\n\n我們的目標是提供簡單、穩定、值得信賴的 VPN 解決方案，並持續改進，帶來更優質的上網體驗。';
+
+  @override
+  String get startVpn => '正在啟動 VPN...';
+
+  @override
+  String get stopVpn => '正在停止 VPN...';
+
+  @override
+  String get compatible => '相容模式';
+
+  @override
+  String get notSelectedTip => '目前的代理群組無法選取。';
+
+  @override
+  String get tip => '提示';
+
+  @override
+  String get account => '帳號';
+
+  @override
+  String get backup => '備份';
+
+  @override
+  String get backupSuccess => '備份成功';
+
+  @override
+  String get noInfo => '尚無資訊';
+
+  @override
+  String get pleaseBindWebDAV => '請綁定 WebDAV';
+
+  @override
+  String get bind => '綁定';
+
+  @override
+  String get connectivity => '連線能力：';
+
+  @override
+  String get webDAVConfiguration => 'WebDAV 設定';
+
+  @override
+  String get address => '位址';
+
+  @override
+  String get addressHelp => 'WebDAV 伺服器位址';
+
+  @override
+  String get addressTip => '請輸入有效的 WebDAV 位址';
+
+  @override
+  String get password => '密碼';
+
+  @override
+  String get checkUpdate => '檢查更新';
+
+  @override
+  String get discoverNewVersion => '發現新版本';
+
+  @override
+  String get checkUpdateError => '目前的應用程式已是最新版本';
+
+  @override
+  String get checkUpdateFailed => '無法檢查更新';
+
+  @override
+  String get pruneCacheDone => '快取已清理';
+
+  @override
+  String get logsTestDone => '已新增測試日誌';
+
+  @override
+  String get goDownload => '前往下載';
+
+  @override
+  String get unknown => '未知';
+
+  @override
+  String get country => '地區';
+
+  @override
+  String get search => '搜尋';
+
+  @override
+  String get allowBypass => '允許應用程式繞過 VPN';
+
+  @override
+  String get allowBypassDesc => '開啟後部分應用程式可繞過 VPN';
+
+  @override
+  String get externalController => '外部控制器';
+
+  @override
+  String get externalControllerDesc => '開啟後將可透過 9090 連接埠控制 Clash 核心';
+
+  @override
+  String get ipv6Desc => '開啟後將可接收 IPv6 流量';
+
+  @override
+  String get app => '應用程式';
+
+  @override
+  String get general => '一般';
+
+  @override
+  String get systemProxyDesc => '設定系統代理';
+
+  @override
+  String get unifiedDelay => '統一延遲';
+
+  @override
+  String get unifiedDelayDesc => '移除交握等額外延遲';
+
+  @override
+  String get tcpConcurrent => 'TCP 併發';
+
+  @override
+  String get tcpConcurrentDesc => '開啟後允許 TCP 併發';
+
+  @override
+  String get geodataLoader => 'Geo 低記憶體模式';
+
+  @override
+  String get geodataLoaderDesc => '開啟後將使用 Geo 低記憶體載入器';
+
+  @override
+  String get requests => '請求';
+
+  @override
+  String get requestsDesc => '檢視最近的請求紀錄';
+
+  @override
+  String get findProcessMode => '尋找處理程序';
+
+  @override
+  String get init => '初始化';
+
+  @override
+  String get infiniteTime => '長期有效';
+
+  @override
+  String get connections => '連線';
+
+  @override
+  String get connectionsDesc => '檢視目前連線資料';
+
+  @override
+  String get intranetIP => '內網 IP';
+
+  @override
+  String get view => '檢視';
+
+  @override
+  String get cut => '剪下';
+
+  @override
+  String get copy => '複製';
+
+  @override
+  String get paste => '貼上';
+
+  @override
+  String get testUrl => '測速連結';
+
+  @override
+  String get sync => '同步';
+
+  @override
+  String get exclude => '從最近工作中隱藏';
+
+  @override
+  String get excludeDesc => '應用程式在背景執行時，從最近使用清單中隱藏';
+
+  @override
+  String get expand => '標準';
+
+  @override
+  String get shrink => '精簡';
+
+  @override
+  String get min => '最小';
+
+  @override
+  String get tab => '分頁';
+
+  @override
+  String get list => '清單';
+
+  @override
+  String get delay => '延遲';
+
+  @override
+  String get style => '樣式';
+
+  @override
+  String get size => '大小';
+
+  @override
+  String get sort => '排序';
+
+  @override
+  String get columns => '欄數';
+
+  @override
+  String get proxyGroup => '代理群組';
+
+  @override
+  String get go => '前往';
+
+  @override
+  String get externalLink => '外部連結';
+
+  @override
+  String get otherContributors => '其他貢獻者';
+
+  @override
+  String get autoCloseConnections => '自動關閉連線';
+
+  @override
+  String get autoCloseConnectionsDesc => '切換節點後自動關閉連線';
+
+  @override
+  String get onlyStatisticsProxy => '僅統計代理流量';
+
+  @override
+  String get onlyStatisticsProxyDesc => '開啟後，僅統計代理流量';
+
+  @override
+  String get pureBlackMode => '純黑模式';
+
+  @override
+  String get keepAliveIntervalDesc => 'TCP 保持連線間隔';
+
+  @override
+  String get entries => ' 個項目';
+
+  @override
+  String get local => '本機';
+
+  @override
+  String get remote => '遠端';
+
+  @override
+  String get remoteBackupDesc => '將本機資料備份至 WebDAV';
+
+  @override
+  String get localBackupDesc => '將本機資料備份至本機';
+
+  @override
+  String get mode => '模式';
+
+  @override
+  String get time => '時間';
+
+  @override
+  String get source => '來源';
+
+  @override
+  String get action => '操作';
+
+  @override
+  String get intelligentSelected => '智慧選取';
+
+  @override
+  String get clipboardImport => '剪貼簿匯入';
+
+  @override
+  String get clipboardExport => '匯出至剪貼簿';
+
+  @override
+  String get layout => '版面配置';
+
+  @override
+  String get tight => '緊湊';
+
+  @override
+  String get standard => '標準';
+
+  @override
+  String get loose => '寬鬆';
+
+  @override
+  String get profilesSort => '設定檔排序';
+
+  @override
+  String get start => '啟動';
+
+  @override
+  String get stop => '停止';
+
+  @override
+  String get dnsDesc => '更新 DNS 相關設定';
+
+  @override
+  String get key => '鍵';
+
+  @override
+  String get value => '值';
+
+  @override
+  String get hostsDesc => '新增 Hosts';
+
+  @override
+  String get vpnTip => '重新啟動 VPN 後變更生效';
+
+  @override
+  String get vpnEnableDesc => '透過 VpnService 自動路由所有系統流量';
+
+  @override
+  String get options => '選項';
+
+  @override
+  String get loopback => '迴環解鎖工具';
+
+  @override
+  String get loopbackDesc => '用於 UWP 迴環解鎖';
+
+  @override
+  String get providers => '提供者';
+
+  @override
+  String get proxyProviders => '代理集';
+
+  @override
+  String get ruleProviders => '規則集';
+
+  @override
+  String get overrideDns => '覆寫 DNS';
+
+  @override
+  String get overrideDnsDesc => '開啟後將覆寫設定檔中的 DNS 選項';
+
+  @override
+  String get status => '狀態';
+
+  @override
+  String get statusDesc => '關閉後將使用系統 DNS';
+
+  @override
+  String get preferH3Desc => '優先使用 DoH 的 HTTP/3';
+
+  @override
+  String get respectRules => '遵循規則';
+
+  @override
+  String get respectRulesDesc => 'DNS 連線遵循規則，需設定 proxy-server-nameserver';
+
+  @override
+  String get dnsMode => 'DNS 模式';
+
+  @override
+  String get fakeipRange => 'Fake-IP 範圍';
+
+  @override
+  String get fakeipFilter => 'Fake-IP 過濾';
+
+  @override
+  String get defaultNameserver => '預設網域名稱伺服器';
+
+  @override
+  String get defaultNameserverDesc => '用於解析 DNS 伺服器';
+
+  @override
+  String get nameserver => '網域名稱伺服器';
+
+  @override
+  String get nameserverDesc => '用於解析網域';
+
+  @override
+  String get useHosts => '使用 Hosts';
+
+  @override
+  String get useSystemHosts => '使用系統 Hosts';
+
+  @override
+  String get nameserverPolicy => '網域名稱伺服器策略';
+
+  @override
+  String get nameserverPolicyDesc => '指定對應的網域名稱伺服器策略';
+
+  @override
+  String get proxyNameserver => '代理網域名稱伺服器';
+
+  @override
+  String get proxyNameserverDesc => '用於解析代理節點的網域';
+
+  @override
+  String get fallback => 'Fallback';
+
+  @override
+  String get fallbackDesc => '一般情況下使用境外 DNS';
+
+  @override
+  String get fallbackFilter => 'Fallback 過濾';
+
+  @override
+  String get geoipCode => 'GeoIP 代碼';
+
+  @override
+  String get ipcidr => 'IP/遮罩';
+
+  @override
+  String get domain => '網域';
+
+  @override
+  String get reset => '重設';
+
+  @override
+  String get action_view => '顯示/隱藏';
+
+  @override
+  String get action_start => '啟動/停止';
+
+  @override
+  String get action_mode => '切換模式';
+
+  @override
+  String get action_proxy => '系統代理';
+
+  @override
+  String get action_tun => '虛擬網卡';
+
+  @override
+  String get disclaimer => '免責聲明';
+
+  @override
+  String get disclaimerDesc =>
+      'LongyunVPN 是一項旨在為使用者提供安全、私密且可靠的網際網路存取之 VPN 服務。本服務僅供合法用途使用，包括隱私保護、安全瀏覽以及改善網路連線品質。\n\n使用者在使用 LongyunVPN 時，須自行遵守所在國家或地區的法律法規。LongyunVPN 不鼓勵也不支援任何違法活動、濫用行為或違反適用法律的行為。\n\n對於使用者濫用本服務的行為，以及透過 VPN 連線所進行活動產生的任何後果，LongyunVPN 概不負責。使用本服務即表示使用者同意遵守服務條款並負責任地使用 VPN。';
+
+  @override
+  String get agree => '同意';
+
+  @override
+  String get hotkeyManagement => '快捷鍵管理';
+
+  @override
+  String get hotkeyManagementDesc => '使用鍵盤控制應用程式';
+
+  @override
+  String get pressKeyboard => '請按下按鍵';
+
+  @override
+  String get inputCorrectHotkey => '請輸入正確的快捷鍵';
+
+  @override
+  String get hotkeyConflict => '快捷鍵衝突';
+
+  @override
+  String get remove => '移除';
+
+  @override
+  String get noHotKey => '尚無快捷鍵';
+
+  @override
+  String get noNetwork => '無網路';
+
+  @override
+  String get ipv6InboundDesc => '允許 IPv6 入站';
+
+  @override
+  String get exportLogs => '匯出日誌';
+
+  @override
+  String get copyEffectiveConfig => '複製生效設定';
+
+  @override
+  String get exportEffectiveConfig => '匯出生效設定';
+
+  @override
+  String get exportCrashLog => '匯出當機日誌';
+
+  @override
+  String get noCrashLog => '尚無當機日誌';
+
+  @override
+  String get exportSuccess => '匯出成功';
+
+  @override
+  String get iconStyle => '圖示樣式';
+
+  @override
+  String get onlyIcon => '僅圖示';
+
+  @override
+  String get stackMode => '堆疊模式';
+
+  @override
+  String get network => '網路';
+
+  @override
+  String get networkDesc => '修改網路相關設定';
+
+  @override
+  String get bypassDomain => '排除網域';
+
+  @override
+  String get bypassDomainDesc => '僅在系統代理啟用時生效';
+
+  @override
+  String get resetTip => '確定要重設嗎？';
+
+  @override
+  String get icon => '圖示';
+
+  @override
+  String get noData => '尚無資料';
+
+  @override
+  String get fontFamily => '字型';
+
+  @override
+  String get toggle => '切換';
+
+  @override
+  String get system => '系統';
+
+  @override
+  String get routeMode => '路由模式';
+
+  @override
+  String get routeMode_bypassPrivate => '繞過私有路由位址';
+
+  @override
+  String get routeMode_config => '使用設定';
+
+  @override
+  String get routeAddress => '路由位址';
+
+  @override
+  String get routeAddressDesc => '設定監聽路由位址';
+
+  @override
+  String get pleaseInputAdminPassword => '請輸入系統管理員密碼';
+
+  @override
+  String get copyEnvVar => '複製環境變數';
+
+  @override
+  String get memoryInfo => '記憶體資訊';
+
+  @override
+  String get cancel => '取消';
+
+  @override
+  String get fileIsUpdate => '檔案已修改，是否儲存變更？';
+
+  @override
+  String get profileHasUpdate => '設定檔已修改，是否停用自動更新？';
+
+  @override
+  String get hasCacheChange => '是否快取變更？';
+
+  @override
+  String get copySuccess => '複製成功';
+
+  @override
+  String get copyLink => '複製連結';
+
+  @override
+  String get exportFile => '匯出檔案';
+
+  @override
+  String get cacheCorrupt => '快取已損毀，是否清除？';
+
+  @override
+  String get detectionTip => '依賴第三方 API，僅供參考';
+
+  @override
+  String get listen => '監聽';
+
+  @override
+  String get undo => '復原';
+
+  @override
+  String get redo => '重做';
+
+  @override
+  String get none => '無';
+
+  @override
+  String get basicConfig => '基本設定';
+
+  @override
+  String get basicConfigDesc => '全域修改基本設定';
+
+  @override
+  String get advancedConfig => '進階設定';
+
+  @override
+  String get advancedConfigDesc => '提供多樣化的設定選項';
+
+  @override
+  String selectedCountTitle(Object count) {
+    return '已選取 $count 個項目';
+  }
+
+  @override
+  String get addRule => '新增規則';
+
+  @override
+  String get ruleName => '規則名稱';
+
+  @override
+  String get content => '內容';
+
+  @override
+  String get subRule => '子規則';
+
+  @override
+  String get ruleTarget => '規則目標';
+
+  @override
+  String get sourceIp => '來源 IP';
+
+  @override
+  String get noResolve => '不解析 IP';
+
+  @override
+  String get saveChanges => '是否儲存變更？';
+
+  @override
+  String get findProcessModeDesc => '開啟後會產生一定的效能損耗';
+
+  @override
+  String get tabAnimationDesc => '僅在行動裝置檢視中有效';
+
+  @override
+  String get colorSchemes => '配色方案';
+
+  @override
+  String get palette => '調色盤';
+
+  @override
+  String get tonalSpotScheme => '色調點綴';
+
+  @override
+  String get fidelityScheme => '高傳真';
+
+  @override
+  String get monochromeScheme => '單色';
+
+  @override
+  String get neutralScheme => '中性';
+
+  @override
+  String get vibrantScheme => '鮮明';
+
+  @override
+  String get expressiveScheme => '表現力';
+
+  @override
+  String get contentScheme => '內容主題';
+
+  @override
+  String get rainbowScheme => '彩虹';
+
+  @override
+  String get fruitSaladScheme => '水果沙拉';
+
+  @override
+  String get developerMode => '開發人員模式';
+
+  @override
+  String get developerModeEnableTip => '開發人員模式已啟用。';
+
+  @override
+  String get messageTest => '訊息測試';
+
+  @override
+  String get messageTestTip => '這是一則測試訊息。';
+
+  @override
+  String get clearData => '清除資料';
+
+  @override
+  String get textScale => '文字縮放';
+
+  @override
+  String get internet => '網際網路';
+
+  @override
+  String get systemApp => '系統應用程式';
+
+  @override
+  String get noNetworkApp => '無網路應用程式';
+
+  @override
+  String get restoreStrategy => '還原策略';
+
+  @override
+  String get restoreStrategy_override => '覆寫';
+
+  @override
+  String get restoreStrategy_compatible => '相容';
+
+  @override
+  String get logsTest => '日誌測試';
+
+  @override
+  String emptyTip(Object label) {
+    return '$label不可為空';
+  }
+
+  @override
+  String urlTip(Object label) {
+    return '$label必須為 URL';
+  }
+
+  @override
+  String numberTip(Object label) {
+    return '$label必須為數字';
+  }
+
+  @override
+  String get interval => '間隔';
+
+  @override
+  String existsTip(Object label) {
+    return '目前的$label已存在';
+  }
+
+  @override
+  String deleteTip(Object label) {
+    return '確定要刪除目前的$label嗎？';
+  }
+
+  @override
+  String deleteMultipTip(Object label) {
+    return '確定要刪除選取的$label嗎？';
+  }
+
+  @override
+  String nullTip(Object label) {
+    return '尚無$label';
+  }
+
+  @override
+  String get script => '腳本';
+
+  @override
+  String get color => '顏色';
+
+  @override
+  String get rename => '重新命名';
+
+  @override
+  String get unnamed => '未命名';
+
+  @override
+  String get pleaseEnterScriptName => '請輸入腳本名稱';
+
+  @override
+  String get mixedPort => '混合連接埠';
+
+  @override
+  String get socksPort => 'Socks 連接埠';
+
+  @override
+  String get redirPort => 'Redir 連接埠';
+
+  @override
+  String get tproxyPort => 'Tproxy 連接埠';
+
+  @override
+  String portTip(Object label) {
+    return '$label 必須介於 1024 到 49151 之間';
+  }
+
+  @override
+  String get portConflictTip => '請輸入不同的連接埠';
+
+  @override
+  String get import => '匯入';
+
+  @override
+  String get importFile => '從檔案匯入';
+
+  @override
+  String get importUrl => '從 URL 匯入';
+
+  @override
+  String get autoSetSystemDns => '自動設定系統 DNS';
+
+  @override
+  String details(Object label) {
+    return '$label詳情';
+  }
+
+  @override
+  String get creationTime => '建立時間';
+
+  @override
+  String get process => '處理程序';
+
+  @override
+  String get host => '主機';
+
+  @override
+  String get destination => '目標位址';
+
+  @override
+  String get destinationGeoIP => '目標 GeoIP';
+
+  @override
+  String get destinationIPASN => '目標 IP ASN';
+
+  @override
+  String get specialProxy => '特殊代理';
+
+  @override
+  String get specialRules => '特殊規則';
+
+  @override
+  String get remoteDestination => '遠端目標';
+
+  @override
+  String get networkType => '網路類型';
+
+  @override
+  String get proxyChains => '代理鏈';
+
+  @override
+  String get log => '日誌';
+
+  @override
+  String get connection => '連線';
+
+  @override
+  String get request => '請求';
+
+  @override
+  String get connected => '已連線';
+
+  @override
+  String get disconnected => '已中斷連線';
+
+  @override
+  String get connecting => '正在連線...';
+
+  @override
+  String get restartCoreTip => '確定要重新啟動核心嗎？';
+
+  @override
+  String get forceRestartCoreTip => '確定要強制重新啟動核心嗎？';
+
+  @override
+  String get dnsHijacking => 'DNS 劫持';
+
+  @override
+  String get coreStatus => '核心狀態';
+
+  @override
+  String get coreStartFailed => '無法啟動 VPN 核心，請再試一次。';
+
+  @override
+  String get appendSystemDns => '附加系統 DNS';
+
+  @override
+  String get appendSystemDnsTip => '強制為設定附加系統 DNS';
+
+  @override
+  String get editRule => '編輯規則';
+
+  @override
+  String get overrideMode => '覆寫模式';
+
+  @override
+  String get standardModeDesc => '標準模式，覆寫基本設定，提供簡易的新增規則功能';
+
+  @override
+  String get scriptModeDesc => '腳本模式，使用外部擴充腳本，提供一鍵覆寫設定功能';
+
+  @override
+  String get addedRules => '附加規則';
+
+  @override
+  String get controlGlobalAddedRules => '控制全域附加規則';
+
+  @override
+  String get overrideScript => '覆寫腳本';
+
+  @override
+  String get goToConfigureScript => '前往設定腳本';
+
+  @override
+  String get editGlobalRules => '編輯全域規則';
+
+  @override
+  String get externalFetch => '外部取得';
+
+  @override
+  String get confirmClearAllData => '確定要清除所有資料嗎？';
+
+  @override
+  String get loading => '載入中...';
+
+  @override
+  String get loadTest => '載入測試';
+
+  @override
+  String yearsAgo(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 年前',
+      one: '1 年前',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String monthsAgo(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個月前',
+      one: '1 個月前',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String daysAgo(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 天前',
+      one: '1 天前',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hoursAgo(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 小時前',
+      one: '1 小時前',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String minutesAgo(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 分鐘前',
+      one: '1 分鐘前',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get justNow => '剛剛';
+
+  @override
+  String get noLongerRemind => '不再提醒';
+
+  @override
+  String get skipThisVersion => '略過此版本';
+
+  @override
+  String get accessControlSettings => '存取控制設定';
+
+  @override
+  String get turnOn => '開啟';
+
+  @override
+  String get turnOff => '關閉';
+
+  @override
+  String get vpnConfigChangeDetected => '偵測到 VPN 設定變更';
+
+  @override
+  String get restart => '重新啟動';
+
+  @override
+  String get speedStatistics => '網速統計';
+
+  @override
+  String get resetPageChangesTip => '目前頁面有未儲存的變更，確定要重設嗎？';
+
+  @override
+  String get overwriteTypeCustom => '自訂';
+
+  @override
+  String get overwriteTypeCustomDesc => '自訂模式，支援完全自訂修改代理群組與規則';
+
+  @override
+  String get unknownNetworkError => '未知的網路錯誤';
+
+  @override
+  String get restoreException => '還原異常';
+
+  @override
+  String get networkException => '網路異常，請檢查連線後重試';
+
+  @override
+  String get invalidBackupFile => '無效的備份檔案';
+
+  @override
+  String get pruneCache => '清理快取';
+
+  @override
+  String get backupAndRestore => '備份與還原';
+
+  @override
+  String get backupAndRestoreDesc => '透過 WebDAV 或檔案同步資料';
+
+  @override
+  String get restore => '還原';
+
+  @override
+  String get restoreSuccess => '還原成功';
+
+  @override
+  String get restoreFromWebDAVDesc => '透過 WebDAV 還原資料';
+
+  @override
+  String get restoreFromFileDesc => '透過檔案還原資料';
+
+  @override
+  String get restoreOnlyConfig => '僅還原設定檔';
+
+  @override
+  String get restoreAllData => '還原所有資料';
+
+  @override
+  String get addProfile => '新增設定檔';
+
+  @override
+  String get delayTest => '延遲測試';
+
+  @override
+  String get proxyGroupEmpty => '代理群組為空';
+
+  @override
+  String get proxyGroupNameEmpty => '代理群組名稱不可為空';
+
+  @override
+  String get proxyGroupNameDuplicate => '代理群組名稱重複';
+
+  @override
+  String get confirmExitWindow => '確定要關閉目前視窗嗎？';
+
+  @override
+  String get dataChangedSave => '偵測到資料有變更，是否儲存？';
+
+  @override
+  String get selectProxyProviders => '選擇代理集';
+
+  @override
+  String get proxyFilter => '節點篩選器';
+
+  @override
+  String get optional => '選填';
+
+  @override
+  String get maxFailedTimes => '最大失敗次數';
+
+  @override
+  String get testInterval => '測試間隔';
+
+  @override
+  String get excludeProxyFilter => '排除節點篩選器';
+
+  @override
+  String get excludeType => '排除類型';
+
+  @override
+  String get expectedStatus => '預期狀態';
+
+  @override
+  String get selectProxies => '選擇代理';
+
+  @override
+  String get inputProxyGroupName => '輸入代理群組名稱';
+
+  @override
+  String get hideFromList => '從清單中隱藏';
+
+  @override
+  String get testWhenUsed => '使用時測試';
+
+  @override
+  String get disableUDP => '停用 UDP';
+
+  @override
+  String get confirmDeleteProxyGroup => '確定要刪除目前的代理群組嗎？';
+
+  @override
+  String get ruleEmpty => '規則為空';
+
+  @override
+  String get inputRuleContent => '輸入規則內容';
+
+  @override
+  String get ruleSet => '規則集';
+
+  @override
+  String get selectRuleSet => '請選擇規則集';
+
+  @override
+  String get splitStrategy => '分流策略';
+
+  @override
+  String get selectSplitStrategy => '請選擇分流策略';
+
+  @override
+  String get selectSubRule => '請選擇子規則';
+
+  @override
+  String get noResolveHostname => '不解析主機名稱';
+
+  @override
+  String get matchSourceIp => '比對來源 IP';
+
+  @override
+  String get basicInfo => '基本資訊';
+
+  @override
+  String get additionalParameters => '附加參數';
+
+  @override
+  String get proxyType => '代理類型';
+
+  @override
+  String get basicStrategy => '基本策略';
+
+  @override
+  String get editProxy => '編輯代理';
+
+  @override
+  String get includeAllProxyProviders => '包含所有代理集';
+
+  @override
+  String get includeAllProxyProvidersTip => '開啟後將覆寫匯入的代理集';
+
+  @override
+  String get addProxyProviders => '新增代理集';
+
+  @override
+  String get includeAllProxies => '包含所有代理';
+
+  @override
+  String get includeAllProxiesTip => '匯入不包含代理群組的所有代理，可在下方額外新增代理群組';
+
+  @override
+  String get proxiesEmpty => '代理為空';
+
+  @override
+  String get addProxies => '新增代理';
+
+  @override
+  String get addProxyGroup => '新增代理群組';
+
+  @override
+  String get editProxyGroup => '編輯代理群組';
+
+  @override
+  String get confirmOverwriteTip => '確認後將會覆寫現有資料';
+
+  @override
+  String get configDataDetected => '偵測到設定中已有資料';
+
+  @override
+  String get quickFill => '一鍵填入';
+
+  @override
+  String get iconUrl => '圖示 URL';
+
+  @override
+  String get iconRecords => '圖示紀錄';
+
+  @override
+  String get noRecords => '尚無紀錄';
+
+  @override
+  String get custom => '自訂';
+
+  @override
+  String get ruleActionDomainDesc => '比對完整網域';
+
+  @override
+  String get ruleActionDomainSuffixDesc => '比對網域字尾';
+
+  @override
+  String get ruleActionDomainKeywordDesc => '比對網域關鍵字';
+
+  @override
+  String get ruleActionDomainRegexDesc => '萬用字元比對，僅支援 * 與 ? 萬用字元';
+
+  @override
+  String get ruleActionGeositeDesc => '比對 GeoSite 內的網域';
+
+  @override
+  String get ruleActionIpCidrDesc => '比對 IP 位址範圍';
+
+  @override
+  String get ruleActionIpCidr6Desc => '比對 IP 位址範圍，IP-CIDR6 僅為別名';
+
+  @override
+  String get ruleActionIpSuffixDesc => '比對 IP 字尾範圍';
+
+  @override
+  String get ruleActionIpAsnDesc => '比對 IP 所屬 ASN';
+
+  @override
+  String get ruleActionGeoipDesc => '比對 IP 所屬國家代碼';
+
+  @override
+  String get ruleActionSrcGeoipDesc => '比對來源 IP 所屬國家代碼';
+
+  @override
+  String get ruleActionSrcIpAsnDesc => '比對來源 IP 所屬 ASN';
+
+  @override
+  String get ruleActionSrcIpCidrDesc => '比對來源 IP 位址範圍';
+
+  @override
+  String get ruleActionSrcIpSuffixDesc => '比對來源 IP 字尾範圍';
+
+  @override
+  String get ruleActionDstPortDesc => '比對請求目標連接埠範圍';
+
+  @override
+  String get ruleActionSrcPortDesc => '比對請求來源連接埠範圍';
+
+  @override
+  String get ruleActionInPortDesc => '比對入站連接埠';
+
+  @override
+  String get ruleActionInTypeDesc => '比對入站類型';
+
+  @override
+  String get ruleActionInUserDesc => '比對入站使用者名稱，支援使用 / 分隔多個使用者名稱';
+
+  @override
+  String get ruleActionInNameDesc => '比對入站名稱';
+
+  @override
+  String get ruleActionProcessPathDesc => '使用完整處理程序路徑比對';
+
+  @override
+  String get ruleActionProcessPathRegexDesc => '使用處理程序路徑正規表示式比對';
+
+  @override
+  String get ruleActionProcessNameDesc => '使用處理程序名稱比對，在 Android 平台可比對套件名稱';
+
+  @override
+  String get ruleActionProcessNameRegexDesc =>
+      '使用處理程序名稱正規表示式比對，在 Android 平台可比對套件名稱';
+
+  @override
+  String get ruleActionUidDesc => '比對 Linux USER ID';
+
+  @override
+  String get ruleActionNetworkDesc => '比對 TCP 或 UDP';
+
+  @override
+  String get ruleActionDscpDesc => '比對 DSCP 標記（僅限 tproxy udp 入站）';
+
+  @override
+  String get ruleActionRuleSetDesc => '引用規則集，需設定 rule-providers';
+
+  @override
+  String get ruleActionAndDesc => '邏輯規則 AND';
+
+  @override
+  String get ruleActionOrDesc => '邏輯規則 OR';
+
+  @override
+  String get ruleActionNotDesc => '邏輯規則 NOT';
+
+  @override
+  String get ruleActionSubRuleDesc => '比對至子規則，請注意括號的使用';
+
+  @override
+  String get ruleActionMatchDesc => '比對所有請求，無需條件';
+
+  @override
+  String get subRuleEmpty => '子規則為空';
+
+  @override
+  String get proxyProvidersNotEmpty => '代理集不可為空';
+
+  @override
+  String get contentNotEmpty => '內容不可為空';
+
+  @override
+  String get subRuleNotEmpty => '子規則不可為空';
+
+  @override
+  String get splitStrategyNotEmpty => '分流策略不可為空';
+
+  @override
+  String get proxyProvidersEmpty => '代理集為空';
+
+  @override
+  String get timeout => '逾時';
+
+  @override
+  String invalidSubRule(Object subRule) {
+    return '$subRule 是無效的 SUB_RULE';
+  }
+
+  @override
+  String invalidPolicy(Object target) {
+    return '$target 是無效的策略';
+  }
+
+  @override
+  String invalidProxyProvider(Object providerName) {
+    return '$providerName 是無效的代理集';
+  }
+
+  @override
+  String invalidProxy(Object proxyName) {
+    return '$proxyName 是無效的代理';
+  }
+
+  @override
+  String get proxyGroupDetectedAbnormal => '偵測到目前的代理群組異常';
+
+  @override
+  String get proxyProviderDetectedAbnormal => '偵測到選取的代理集異常';
+
+  @override
+  String get proxyDetectedAbnormal => '偵測到選取的代理異常';
+
+  @override
+  String get createProfile => '建立設定檔';
+
+  @override
+  String get locationPermissionRequired => '需要位置權限';
+
+  @override
+  String locationPermissionGuide(Object appName) {
+    return '1. 開啟 系統設定 > 隱私權與安全性\n2. 選擇 定位服務\n3. 在右側清單中找到並勾選 $appName\n\n完成設定後，返回應用程式即可正常使用。感謝您的配合。';
+  }
+
+  @override
+  String get prerequisites => '前置條件';
+
+  @override
+  String get ignoreBatteryOptimization => '忽略電池最佳化';
+
+  @override
+  String get batteryOptimizationDesc => '為確保背景正常執行，請關閉本應用程式的電池最佳化。點擊前往設定。';
+
+  @override
+  String get batteryOptimizationStatusTip => '受系統影響，此狀態不一定完全準確。';
+
+  @override
+  String get locationPermission => '位置權限';
+
+  @override
+  String get locationPermissionDesc => '依據系統要求，取得 Wi-Fi 名稱需要您授予位置權限。';
+
+  @override
+  String get excludeSsids => '排除 SSID';
+
+  @override
+  String get excludeSsidsDesc => '連線至已排除的 SSID Wi-Fi 時，將會自動切換應用程式執行狀態';
+
+  @override
+  String get ssidsEmpty => 'SSID 為空';
+
+  @override
+  String get onDemand => '按需連線';
+
+  @override
+  String get onDemandDesc => '設定應用程式在特定情境下的執行狀態';
+
+  @override
+  String get locationPermissionDeniedMessage =>
+      '位置權限已被拒絕，無法取得目前的 Wi-Fi 名稱。請前往系統設定手動開啟位置權限。';
+
+  @override
+  String get addSsid => '新增 SSID';
+
+  @override
+  String get editSsid => '編輯 SSID';
+
+  @override
+  String get authorized => '已授權';
+
+  @override
+  String get tapToAuthorize => '點擊授權';
+
+  @override
+  String get suspended => '已暫停...';
+
+  @override
+  String get signIn => '登入';
+
+  @override
+  String get email => '電子郵件';
+
+  @override
+  String get logIn => '登入';
+
+  @override
+  String get noAccountSignUp => '還沒有帳號？註冊';
+
+  @override
+  String get signUp => '註冊';
+
+  @override
+  String get emailRequired => '請輸入電子郵件。';
+
+  @override
+  String get emailInvalid => '請輸入有效的電子郵件地址。';
+
+  @override
+  String emailDomainNotAllowed(Object domains) {
+    return '不支援此電子郵件網域。可用網域：$domains';
+  }
+
+  @override
+  String get passwordRequired => '請輸入密碼。';
+
+  @override
+  String get passwordTooShort => '密碼至少須為 8 個字元。';
+
+  @override
+  String get passwordsDoNotMatch => '兩次輸入的密碼不相符。';
+
+  @override
+  String get verificationCodeRequired => '請輸入驗證碼。';
+
+  @override
+  String signupConfigError(Object error) {
+    return '無法載入註冊設定：$error';
+  }
+
+  @override
+  String get verificationCode => '驗證碼';
+
+  @override
+  String get sendCode => '傳送驗證碼';
+
+  @override
+  String get confirmPassword => '確認密碼';
+
+  @override
+  String get invitationCodeRequired => '請輸入邀請碼。';
+
+  @override
+  String get invitationCode => '邀請碼';
+
+  @override
+  String get invitationCodeOptional => '邀請碼（選填）';
+
+  @override
+  String get alreadyHaveAccountSignIn => '已有帳號？登入';
+
+  @override
+  String get refresh => '重新整理';
+
+  @override
+  String get retry => '重試';
+
+  @override
+  String get buy => '購買';
+
+  @override
+  String get renew => '續訂';
+
+  @override
+  String get currentPlan => '目前方案';
+
+  @override
+  String get resetTraffic => '重設流量';
+
+  @override
+  String get noPlansAvailable => '尚無可用方案。';
+
+  @override
+  String get noPaymentMethods => '目前沒有可用的付款方式。';
+
+  @override
+  String get completePaymentInBrowser => '請在瀏覽器中完成付款，然後點擊「我已付款」。';
+
+  @override
+  String get noActiveSubscriptionYet => '尚未偵測到有效訂閱，請稍後再試。';
+
+  @override
+  String get subscriptionActiveImported => '訂閱已啟用，設定檔已匯入。';
+
+  @override
+  String get subscriptionActive => '訂閱有效';
+
+  @override
+  String get noSubscription => '無訂閱';
+
+  @override
+  String get lifetimePlan => '終身方案';
+
+  @override
+  String expiresDate(Object date) {
+    return '到期日：$date';
+  }
+
+  @override
+  String get noActivePlanChoose => '尚無有效方案 — 請在下方選擇一個方案以開始連線。';
+
+  @override
+  String get waitingForPayment => '等待付款中。付款完成後，請點擊下方按鈕啟用。';
+
+  @override
+  String get ivePaid => '我已付款';
+
+  @override
+  String get checkout => '結帳';
+
+  @override
+  String get paymentMethod => '付款方式';
+
+  @override
+  String get couponCodeOptional => '優惠碼（選填）';
+
+  @override
+  String get continueToPayment => '繼續付款';
+
+  @override
+  String get periodMonthly => '月繳';
+
+  @override
+  String get periodQuarterly => '季繳';
+
+  @override
+  String get periodHalfYearly => '半年繳';
+
+  @override
+  String get periodYearly => '年繳';
+
+  @override
+  String get periodTwoYears => '兩年繳';
+
+  @override
+  String get periodThreeYears => '三年繳';
+
+  @override
+  String get periodOneTime => '單次購買';
+
+  @override
+  String get diagnostics => '診斷';
+
+  @override
+  String get diagnosticsDesc => '逐節點的 TCP、DNS 與代理延遲測試';
+
+  @override
+  String get copyReport => '複製報告';
+
+  @override
+  String get fastTcpPing => '快速 TCP Ping（本機 → 節點）';
+
+  @override
+  String get runFullTests => '執行完整測試';
+
+  @override
+  String get runTest => '執行';
+
+  @override
+  String get recheckExitIp => '重新檢測出口 IP';
+
+  @override
+  String get stepDnsLookup => 'DNS 解析';
+
+  @override
+  String get stepTcpConnectivity => 'TCP 連線';
+
+  @override
+  String get stepTlsHandshake => 'TLS / HTTPS 交握';
+
+  @override
+  String get stepHttpDelay => 'HTTP 延遲（經代理）';
+
+  @override
+  String get verdictTesting => '測試中…';
+
+  @override
+  String get verdictNotTested => '尚未測試';
+
+  @override
+  String get verdictDnsFailed => '網域名稱解析失敗';
+
+  @override
+  String get verdictServerNotResponding => '伺服器無回應';
+
+  @override
+  String get verdictTlsFailed => '安全交握失敗';
+
+  @override
+  String get verdictCantPassTraffic => '無法傳輸流量';
+
+  @override
+  String get verdictHealthy => '正常';
+
+  @override
+  String get verdictIncomplete => '未完成';
+
+  @override
+  String get adviceDnsExplanation => '無法解析此伺服器的位址。這幾乎都是您的網路或 DNS 的問題，而非伺服器本身。';
+
+  @override
+  String get adviceDnsFix => '請檢查您的網路連線，然後重新整理訂閱。';
+
+  @override
+  String get adviceTcpExplanation => '此伺服器在您的網路中沒有回應。它可能暫時離線，或被您的 ISP／防火牆阻擋。';
+
+  @override
+  String get adviceTcpFix => '請切換至其他節點。若多個節點皆失敗，請檢查您的網路或聯絡客服。';
+
+  @override
+  String get adviceTlsExplanation =>
+      '伺服器可連線，但安全（TLS/Reality）交握失敗。您訂閱中的伺服器金鑰可能已過期。';
+
+  @override
+  String get adviceTlsFix => '請重新整理訂閱。若仍然失敗，請切換節點或聯絡客服。';
+
+  @override
+  String get adviceHttpExplanation =>
+      '此節點可連線，但無法透過它存取網際網路 — 通常是該節點暫時的伺服器端路由問題。';
+
+  @override
+  String get adviceHttpFix => '請切換至其他節點。若所有節點皆如此，請聯絡客服。';
+
+  @override
+  String get adviceHealthyExplanation => '此節點可連線且可正常傳輸流量。';
+
+  @override
+  String get adviceHealthyFix => '一切就緒 — 選擇此節點即可連線。';
+
+  @override
+  String get adviceIncompleteExplanation => '測試未完成。';
+
+  @override
+  String get adviceIncompleteFix => '請再試一次。';
+
+  @override
+  String get exitIpChecking => '正在檢測真實出口 IP…';
+
+  @override
+  String get exitIpUnavailable => '無法取得出口 IP — 目前節點無法連線至網際網路';
+
+  @override
+  String exitIpValue(Object value) {
+    return '出口 IP：$value';
+  }
+
+  @override
+  String nHealthy(Object count) {
+    return '$count 個正常';
+  }
+
+  @override
+  String nFailing(Object count) {
+    return '$count 個異常';
+  }
+
+  @override
+  String nTotal(Object count) {
+    return '共 $count 個';
+  }
+
+  @override
+  String get tapToTest => '點擊 ▶ 開始測試';
+
+  @override
+  String get noNodesFound => '目前的設定檔中找不到任何節點。';
+
+  @override
+  String get noActiveProfileImport => '尚無啟用的設定檔，請先匯入訂閱。';
+
+  @override
+  String get profileFileNotFound => '找不到設定檔。';
+
+  @override
+  String failedToReadNodes(Object error) {
+    return '讀取節點失敗：$error';
+  }
+
+  @override
+  String get reportCopied => '診斷報告已複製到剪貼簿';
+
+  @override
+  String detailReachableMs(Object ms) {
+    return '可連線 — $ms 毫秒';
+  }
+
+  @override
+  String detailMsViaProxy(Object ms) {
+    return '經代理 $ms 毫秒';
+  }
+
+  @override
+  String get detailNoResponseProxy => '經代理無回應';
+
+  @override
+  String get detailSkippedFastPing => '已略過（快速 Ping）';
+
+  @override
+  String get detailNoServerAddress => '無伺服器位址（由提供者提供）';
+
+  @override
+  String detailDirectIp(Object server) {
+    return '直連 IP（$server）— 無需解析';
+  }
+
+  @override
+  String detailNoAddressRecords(Object server) {
+    return '找不到 $server 的位址紀錄';
+  }
+
+  @override
+  String get detailNoHostPort => '無可用的 主機:連接埠';
+
+  @override
+  String get detailTlsSkippedNoTcp => '已略過 — 伺服器未連線';
+
+  @override
+  String get detailHandshakeOk => '交握成功';
+
+  @override
+  String detailHandshakeOkCert(Object cn) {
+    return '交握成功（憑證：$cn）';
+  }
+
+  @override
+  String get timedOut => '連線逾時';
+
+  @override
+  String get dataLabel => '流量';
+
+  @override
+  String usedOfTotal(Object used, Object total) {
+    return '已使用 $used / $total';
+  }
+
+  @override
+  String amountLeft(Object amount) {
+    return '剩餘 $amount';
+  }
+
+  @override
+  String get planLabel => '方案';
+
+  @override
+  String get expires => '到期時間';
+
+  @override
+  String get devices => '裝置數';
+
+  @override
+  String get balance => '餘額';
+
+  @override
+  String get noExpiry => '永不到期';
+
+  @override
+  String get lifetime => '終身';
+
+  @override
+  String nDaysLeft(Object count) {
+    return '剩餘 $count 天';
+  }
+
+  @override
+  String get daysLeftLabel => '天';
+
+  @override
+  String get statusActive => '使用中';
+
+  @override
+  String get statusExpiringSoon => '即將到期';
+
+  @override
+  String get statusExpired => '已過期';
+
+  @override
+  String get statusInactive => '未啟用';
+
+  @override
+  String get renewUpgrade => '續訂 / 升級';
+
+  @override
+  String get getAPlan => '選購方案';
+
+  @override
+  String get logOut => '登出';
+
+  @override
+  String get renewNow => '立即續訂';
+
+  @override
+  String get managePlan => '管理方案';
+
+  @override
+  String get resetData => '重設流量';
+
+  @override
+  String get currentVersion => '目前版本';
+
+  @override
+  String get latestVersion => '最新版本';
+
+  @override
+  String get updateNow => '立即更新';
+
+  @override
+  String get downloadingUpdate => '正在下載更新…';
+
+  @override
+  String get installerLaunched => '正在更新 LongyunVPN — 應用程式將自動關閉並重新開啟。';
+
+  @override
+  String get updateDownloadFailed => '下載失敗，改為開啟發佈頁面。';
+
+  @override
+  String get updateVerificationFailed => '更新驗證失敗，改為開啟發佈頁面。';
+
+  @override
+  String get installPermissionRequired => '請允許 LongyunVPN 安裝應用程式，然後再次點擊更新。';
+
+  @override
+  String reconnecting(Object current, Object total) {
+    return '正在重新連線… ($current/$total)';
+  }
+
+  @override
+  String get reconnectFailed => '無法自動重新連線，點擊以重試。';
+
+  @override
+  String get noActiveSubscription => '尚無有效訂閱';
+
+  @override
+  String get noSubscriptionServersMessage =>
+      '您目前沒有有效的 VPN 方案。\n購買方案即可存取 VPN 伺服器。';
+
+  @override
+  String get buyPremium => '購買會員';
+
+  @override
+  String get nodeStatus => '節點狀態';
+
+  @override
+  String get refreshStatus => '重新整理狀態';
+
+  @override
+  String get totalNodes => '節點總數';
+
+  @override
+  String get onlineNodes => '線上節點';
+
+  @override
+  String get offlineNodes => '離線節點';
+
+  @override
+  String get online => '線上';
+
+  @override
+  String get offline => '離線';
+
+  @override
+  String get noNodesAvailable => '尚無可用節點';
+
+  @override
+  String get noNodesFoundTitle => '找不到節點';
+
+  @override
+  String get refreshSubscriptionHint => '請重新整理您的訂閱。';
+
+  @override
+  String get unknownNodes => '未知節點';
+
+  @override
+  String get lastUpdated => '最後更新';
+
+  @override
+  String get lastChecked => '最後檢查';
+
+  @override
+  String get never => '從未';
+
+  @override
+  String get refreshing => '正在重新整理…';
+
+  @override
+  String get completed => '已完成';
+
+  @override
+  String checkingProgress(int done, int total) {
+    return '檢查中…（$done/$total）';
+  }
+
+  @override
+  String get killSwitch => '斷線保護';
+
+  @override
+  String get killSwitchDesc => 'VPN 斷線時阻斷網路連線（永遠開啟 VPN）';
+
+  @override
+  String get killSwitchGuide =>
+      '請在系統設定中為 LongyunVPN 開啟「永遠開啟的 VPN」與「封鎖未使用 VPN 的連線」。這樣在 VPN 未連線時會阻斷所有流量，防止資料洩漏。';
+
+  @override
+  String get openSettings => '開啟設定';
+
+  @override
+  String get quickConnect => '快速連線';
+
+  @override
+  String quickConnectedTo(Object name) {
+    return '已連線至 $name';
+  }
+
+  @override
+  String get quickConnectNoNode => '沒有節點回應';
+
+  @override
+  String get close => '關閉';
+
+  @override
+  String get whitelistYourIp => '將您的 IP 加入白名單';
+
+  @override
+  String get whitelistWhyTitle => '為什麼需要驗證我的 IP？';
+
+  @override
+  String get whitelistInfo =>
+      '基於安全性與網路最佳化考量，在存取伺服器之前，必須將您目前的 IP 位址加入白名單。\n\n驗證完成後：\n✓ 伺服器延遲與狀態將正確顯示\n✓ 所有伺服器皆可正常存取\n✓ 連線速度與穩定性將獲得提升\n\n如果您的網路 IP 發生變更，需要重新驗證以將新的 IP 位址加入白名單。這並非錯誤——每次更換網路或 IP 時只需驗證一次即可。';
+
+  @override
+  String get reload => '重新載入';
+
+  @override
+  String get openInBrowser => '在瀏覽器中開啟';
+
+  @override
+  String get openInApp => '在 LongyunVPN 中開啟';
+
+  @override
+  String get resetSubscribeUrl => '重設訂閱連結';
+
+  @override
+  String get resetSubscribeUrlTip =>
+      '這將產生新的訂閱連結與新的節點憑證。在您於其他裝置匯入新連結之前，這些裝置將無法連線。是否繼續？';
+
+  @override
+  String get resetSubscribeUrlSuccess => '訂閱連結已重設並重新匯入';
+
+  @override
+  String get connectAction => '連線';
+
+  @override
+  String get disconnectAction => '中斷連線';
+
+  @override
+  String get orderHistory => '訂單紀錄';
+
+  @override
+  String get noOrders => '尚無訂單';
+
+  @override
+  String get orderPending => '待付款';
+
+  @override
+  String get orderProcessing => '處理中';
+
+  @override
+  String get orderCancelled => '已取消';
+
+  @override
+  String get orderCompleted => '已完成';
+
+  @override
+  String get orderDiscounted => '已折抵';
+
+  @override
+  String get cancelOrder => '取消訂單';
+
+  @override
+  String get orderCancelled_success => '訂單已取消';
+
+  @override
+  String get payNow => '立即付款';
+
+  @override
+  String get orderNotPaidYet => '此訂單尚未付款，完成付款後即可啟用。';
+
+  @override
+  String get orderProcessingHint => '已收到款項，正在啟用您的方案 — 通常只需片刻。';
+
+  @override
+  String get orderWasCancelled => '此訂單已取消。';
+
+  @override
+  String get visitWebsite => '造訪官網';
+
+  @override
+  String get forgotPassword => '忘記密碼？';
+
+  @override
+  String get resetPassword => '重設密碼';
+
+  @override
+  String get resetPasswordSubtitle => '我們會寄送驗證碼至您的電子郵件。';
+
+  @override
+  String get newPassword => '新密碼';
+
+  @override
+  String get resetPasswordSuccess => '密碼已變更，現在可以登入了。';
+
+  @override
+  String get backToSignIn => '返回登入';
+
+  @override
+  String get rememberMe => '記住我';
+
+  @override
+  String get subscriptionDownloadFailed => '無法下載訂閱，請檢查網路連線後再試一次。';
+
+  @override
+  String get appTranslocatedTitle => '請將 LongyunVPN 移至「應用程式」資料夾';
+
+  @override
+  String get appTranslocatedMessage =>
+      'LongyunVPN 是直接從下載位置或磁碟映像檔開啟的，因此 macOS 正在從暫時的唯讀副本執行它。在此狀態下無法開啟 TUN 模式，「開機自動啟動」在重新開機後也會失效。\n\n請先結束程式，將 LongyunVPN 拖曳至「應用程式」資料夾，再從該處開啟。';
+
+  @override
+  String get quitAndMove => '結束並移動';
+
+  @override
+  String get notNow => '稍後再說';
+
+  @override
+  String get desktopKillSwitchDesc => '阻斷任何會繞過 VPN 通道的流量（嚴格路由，需開啟 TUN 模式）。';
+
+  @override
+  String get leakTestTitle => '洩漏檢測';
+
+  @override
+  String get leakTestMenuDesc => '檢查您的流量是否真正經過 VPN 通道';
+
+  @override
+  String get leakTestIntro =>
+      '透過比對出口 IP 與直連 IPv4/IPv6、WebRTC UDP STUN 及 DNS 探測結果，檢查您的流量是否真正經過 VPN。';
+
+  @override
+  String get leakTestRun => '開始檢測';
+
+  @override
+  String get leakTestRunning => '檢測中…';
+
+  @override
+  String get leakTestNotConnected => 'VPN 尚未連線。請先連線後再執行檢測。';
+
+  @override
+  String get leakTestVerdictProtected => '已受保護 — 您的真實 IP 已隱藏';
+
+  @override
+  String get leakTestVerdictLeak => '偵測到洩漏 — 您的流量未經過 VPN';
+
+  @override
+  String get leakTestVerdictWarn => '可能存在洩漏 — 請檢視下方詳情';
+
+  @override
+  String get leakTestVerdictError => '無法完成檢測（網路錯誤）';
+
+  @override
+  String get leakTestRowExitIp => '出口 IP（經 VPN）';
+
+  @override
+  String get leakTestRowRealIp => '您的真實 IP（直連）';
+
+  @override
+  String get leakTestRowIpv6 => 'IPv6 暴露';
+
+  @override
+  String get leakTestRowDns => 'DNS 路徑（Fake-IP / UDP:53）';
+
+  @override
+  String get leakTestRowStun => 'WebRTC / UDP STUN';
+
+  @override
+  String get leakTestDnsTunCaptured => 'Fake-IP 已啟用 — 系統 DNS 已由核心接管';
+
+  @override
+  String get leakTestDnsMatchExit => '直連 UDP:53 已阻擋或與 VPN 出口一致';
+
+  @override
+  String get leakTestDnsBypassWarn =>
+      'UDP:53 暴露在 HTTP 代理之外 — 請啟用 TUN 模式以接管 DNS';
+
+  @override
+  String get leakTestStunBlocked => '直連 UDP 已阻擋 — 無 WebRTC STUN 洩漏';
+
+  @override
+  String get leakTestStunTunneled => 'STUN UDP 出口與 VPN 一致';
+
+  @override
+  String get leakTestStunLeak => 'WebRTC STUN 透過 UDP 暴露了您的真實 IP — 請啟用 TUN 模式';
+
+  @override
+  String get leakTestSameAsReal => '與您的真實 IP 相同';
+
+  @override
+  String get leakTestDiffersFromReal => '與您的真實 IP 不同';
+
+  @override
+  String get leakTestTunCapturesAll => 'TUN 通道接管所有流量（含直連探測）';
+
+  @override
+  String get leakTestIpv6None => '未暴露公開 IPv6';
+
+  @override
+  String get leakTestIpv6Exposed => '公開 IPv6 可連線 — 可能繞過 VPN 通道';
+
+  @override
+  String get leakTestCouldNotDetermine => '無法判斷';
+
+  @override
+  String get leakTestUdp53Blocked => 'UDP:53 已阻擋';
+
+  @override
+  String get leakTestUdpStunClosed => 'UDP 19302 已關閉';
+
+  @override
+  String get leakTestFootnote =>
+      '檢查項目包含出口 IP 遮蔽、直連 IPv4/IPv6、Fake-IP／UDP:53 DNS 路徑及 WebRTC STUN UDP 可達性。';
+
+  @override
+  String get splitTunnelTitle => '分割通道';
+
+  @override
+  String get splitTunnelMenuDesc => '選擇哪些應用程式使用 VPN';
+
+  @override
+  String get splitTunnelIntro =>
+      '讓特定應用程式繞過 VPN，或僅讓特定應用程式透過 VPN 連線。依處理程序名稱比對，僅適用於桌面版。';
+
+  @override
+  String get splitTunnelModeOff => '關閉';
+
+  @override
+  String get splitTunnelModeExclude => '排除選取的應用程式';
+
+  @override
+  String get splitTunnelModeInclude => '僅限選取的應用程式';
+
+  @override
+  String get splitTunnelModeOffDesc => '所有流量皆透過 VPN 傳輸。';
+
+  @override
+  String get splitTunnelModeExcludeDesc => '清單中的應用程式繞過 VPN，其餘流量皆透過通道傳輸。';
+
+  @override
+  String get splitTunnelModeIncludeDesc => '僅清單中的應用程式透過通道傳輸，其餘流量皆為直連。';
+
+  @override
+  String get splitTunnelAppsHeader => '應用程式';
+
+  @override
+  String get splitTunnelAddTitle => '新增處理程序';
+
+  @override
+  String get splitTunnelAddHint => '處理程序名稱，例如 chrome.exe';
+
+  @override
+  String get splitTunnelEmptyList => '尚未新增任何應用程式。';
+
+  @override
+  String get splitTunnelFootnote =>
+      '請輸入系統回報的準確處理程序／執行檔名稱（例如 Windows 上的「chrome.exe」，macOS／Linux 上的「Telegram」）。';
+
+  @override
+  String get splitTunnelPickRunningApp => '選取執行中的應用程式';
+
+  @override
+  String get splitTunnelFilterProcessesHint => '篩選執行中的處理程序…';
+
+  @override
+  String get splitTunnelNoMatchingApps => '找不到符合的執行中應用程式';
 }

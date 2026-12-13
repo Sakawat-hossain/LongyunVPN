@@ -87,8 +87,7 @@ pub fn restart_ipc_server(
         .unwrap_or(None);
     if let Some(handle) = old_handle {
         ipc_debug!("[IPC] restart_ipc_server: joining old thread...");
-        cancel_windows_thread_io(&handle);
-        let _ = handle.join();
+        join_io_thread(handle);
         ipc_debug!("[IPC] restart_ipc_server: old thread joined");
     }
 
@@ -146,6 +145,21 @@ fn cancel_windows_thread_io<T>(handle: &thread::JoinHandle<T>) {
 #[cfg(not(windows))]
 fn cancel_windows_thread_io<T>(_handle: &thread::JoinHandle<T>) {}
 
+fn join_io_thread(handle: thread::JoinHandle<()>) {
+    cancel_windows_thread_io(&handle);
+    #[cfg(windows)]
+    {
+        for _ in 0..50 {
+            if handle.is_finished() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(10));
+            cancel_windows_thread_io(&handle);
+        }
+    }
+    let _ = handle.join();
+}
+
 #[cfg(not(unix))]
 fn shutdown_old_fd() {}
 
@@ -163,14 +177,18 @@ pub fn stop_ipc_server() -> Result<(), String> {
     CONNECTED.store(false, Ordering::SeqCst);
     shutdown_old_fd();
 
-    if let Ok(mut guard) = STATE.lock() {
-        guard.tx = None;
-        if let Some(handle) = guard.handle.take() {
-            ipc_debug!("[IPC] stop_ipc_server: joining old thread...");
-            cancel_windows_thread_io(&handle);
-            let _ = handle.join();
-            ipc_debug!("[IPC] stop_ipc_server: old thread joined");
-        }
+    // Drop the mutex guard before joining so io_loop can lock STATE cleanly on exit.
+    let old_handle = STATE
+        .lock()
+        .map(|mut guard| {
+            guard.tx = None;
+            guard.handle.take()
+        })
+        .unwrap_or(None);
+    if let Some(handle) = old_handle {
+        ipc_debug!("[IPC] stop_ipc_server: joining old thread...");
+        join_io_thread(handle);
+        ipc_debug!("[IPC] stop_ipc_server: old thread joined");
     }
     Ok(())
 }
@@ -326,6 +344,10 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>, gen: u64) {
             }
         };
 
+        if !RUNNING.load(Ordering::SeqCst) {
+            break;
+        }
+
         if let Err(e) = stream.set_nonblocking(false) {
             ipc_debug!("[IPC] io_loop[{gen}]: set_nonblocking(false) error: {e}");
             let _ = sink.add(
@@ -373,6 +395,9 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>, gen: u64) {
 
         let mut receiver = recv_half;
         loop {
+            if !RUNNING.load(Ordering::SeqCst) {
+                break;
+            }
             match read_frame(&mut receiver) {
                 Ok(data) => {
                     if sink.add(make_frame(TYPE_DATA, &data)).is_err() {
@@ -438,5 +463,41 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>, gen: u64) {
             "[IPC] io_loop[{gen}]: stale gen (current={}), skipping cleanup",
             GENERATION.load(Ordering::SeqCst)
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stop_ipc_server_drops_state_lock_before_joining_thread() {
+        let (done_tx, done_rx) = mpsc::channel();
+        RUNNING.store(true, Ordering::SeqCst);
+        let worker = thread::spawn(move || {
+            while RUNNING.load(Ordering::SeqCst) {
+                thread::sleep(Duration::from_millis(5));
+            }
+            // Mirrors io_loop exit cleanup: must not deadlock with stop_ipc_server.
+            if let Ok(mut guard) = STATE.lock() {
+                guard.tx = None;
+                guard.handle = None;
+            }
+        });
+        {
+            let mut guard = STATE.lock().expect("lock state");
+            guard.handle = Some(worker);
+        }
+
+        thread::spawn(move || {
+            let res = stop_ipc_server();
+            let _ = done_tx.send(res);
+        });
+
+        let res = done_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("stop_ipc_server timed out (possible STATE lock deadlock)");
+        assert!(res.is_ok(), "unexpected error: {res:?}");
+        assert!(!RUNNING.load(Ordering::SeqCst));
     }
 }

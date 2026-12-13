@@ -69,8 +69,6 @@ mixin CoreInterface {
 
   FutureOr<void> stopRequests();
 
-  Future<bool> crash();
-
   FutureOr<String> getConnections();
 
   FutureOr<bool> closeConnection(String id);
@@ -180,11 +178,6 @@ abstract class CoreHandlerInterface with CoreInterface {
           data: json.encode(setupParams),
         ) ??
         'Core unavailable';
-  }
-
-  @override
-  Future<bool> crash() async {
-    return await _invoke<bool>(method: ActionMethod.crash) ?? false;
   }
 
   @override

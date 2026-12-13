@@ -5,9 +5,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
+import 'l10n_bn.dart';
 import 'l10n_en.dart';
 import 'l10n_ja.dart';
+import 'l10n_ko.dart';
 import 'l10n_ru.dart';
+import 'l10n_vi.dart';
 import 'l10n_zh.dart';
 
 // ignore_for_file: type=lint
@@ -97,10 +100,14 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
+    Locale('bn'),
     Locale('ja'),
+    Locale('ko'),
     Locale('ru'),
+    Locale('vi'),
     Locale('zh'),
     Locale('zh', 'CN'),
+    Locale('zh', 'TW'),
   ];
 
   /// No description provided for @rule.
@@ -282,6 +289,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Simplified Chinese'**
   String get zh_CN;
+
+  /// No description provided for @zh_TW.
+  ///
+  /// In en, this message translates to:
+  /// **'Traditional Chinese'**
+  String get zh_TW;
+
+  /// No description provided for @ko.
+  ///
+  /// In en, this message translates to:
+  /// **'Korean'**
+  String get ko;
+
+  /// No description provided for @vi.
+  ///
+  /// In en, this message translates to:
+  /// **'Vietnamese'**
+  String get vi;
+
+  /// No description provided for @bn.
+  ///
+  /// In en, this message translates to:
+  /// **'Bengali'**
+  String get bn;
 
   /// No description provided for @theme.
   ///
@@ -2059,12 +2090,6 @@ abstract class AppLocalizations {
   /// **'This is a message.'**
   String get messageTestTip;
 
-  /// No description provided for @crashTest.
-  ///
-  /// In en, this message translates to:
-  /// **'Crash test'**
-  String get crashTest;
-
   /// No description provided for @clearData.
   ///
   /// In en, this message translates to:
@@ -2395,42 +2420,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t start the VPN core. Please try again.'**
   String get coreStartFailed;
 
-  /// No description provided for @dataCollectionTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Data Collection Notice'**
-  String get dataCollectionTip;
-
-  /// No description provided for @dataCollectionContent.
-  ///
-  /// In en, this message translates to:
-  /// **'LongyunVPN keeps a crash log on your device to help diagnose problems.\nThe log stays on your device — it is never uploaded, collected, or shared.\nYou can export or clear it, or turn this off, in settings.'**
-  String get dataCollectionContent;
-
-  /// No description provided for @crashlytics.
-  ///
-  /// In en, this message translates to:
-  /// **'Crash Reporting'**
-  String get crashlytics;
-
-  /// No description provided for @crashlyticsTip.
-  ///
-  /// In en, this message translates to:
-  /// **'When on, crash reports are sent to the developer to help fix problems. Off by default. A copy is always kept on this device either way'**
-  String get crashlyticsTip;
-
-  /// No description provided for @analytics.
-  ///
-  /// In en, this message translates to:
-  /// **'Usage Analytics'**
-  String get analytics;
-
-  /// No description provided for @analyticsTip.
-  ///
-  /// In en, this message translates to:
-  /// **'When on, anonymous usage data is sent to help improve the app. Off by default. This is separate from crash reporting and is never required'**
-  String get analyticsTip;
-
   /// No description provided for @appendSystemDns.
   ///
   /// In en, this message translates to:
@@ -2502,12 +2491,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'External fetch'**
   String get externalFetch;
-
-  /// No description provided for @confirmForceCrashCore.
-  ///
-  /// In en, this message translates to:
-  /// **'Are you sure you want to force crash the core?'**
-  String get confirmForceCrashCore;
 
   /// No description provided for @confirmClearAllData.
   ///
@@ -4614,6 +4597,294 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not now'**
   String get notNow;
+
+  /// No description provided for @desktopKillSwitchDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Block any traffic that would leak outside the VPN tunnel (strict routing; requires TUN mode).'**
+  String get desktopKillSwitchDesc;
+
+  /// No description provided for @leakTestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leak test'**
+  String get leakTestTitle;
+
+  /// No description provided for @leakTestMenuDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Check whether your traffic is really tunneled'**
+  String get leakTestMenuDesc;
+
+  /// No description provided for @leakTestIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks whether your traffic is really going through the VPN by comparing your exit IP with direct IPv4/IPv6, WebRTC UDP STUN, and DNS probes.'**
+  String get leakTestIntro;
+
+  /// No description provided for @leakTestRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run test'**
+  String get leakTestRun;
+
+  /// No description provided for @leakTestRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing…'**
+  String get leakTestRunning;
+
+  /// No description provided for @leakTestNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'The VPN is not connected. Connect first, then run the test.'**
+  String get leakTestNotConnected;
+
+  /// No description provided for @leakTestVerdictProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'Protected — your real IP is hidden'**
+  String get leakTestVerdictProtected;
+
+  /// No description provided for @leakTestVerdictLeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Leak detected — your traffic is not going through the VPN'**
+  String get leakTestVerdictLeak;
+
+  /// No description provided for @leakTestVerdictWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible leak — review the details below'**
+  String get leakTestVerdictWarn;
+
+  /// No description provided for @leakTestVerdictError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the test (network error)'**
+  String get leakTestVerdictError;
+
+  /// No description provided for @leakTestRowExitIp.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit IP (through VPN)'**
+  String get leakTestRowExitIp;
+
+  /// No description provided for @leakTestRowRealIp.
+  ///
+  /// In en, this message translates to:
+  /// **'Your real IP (direct)'**
+  String get leakTestRowRealIp;
+
+  /// No description provided for @leakTestRowIpv6.
+  ///
+  /// In en, this message translates to:
+  /// **'IPv6 exposure'**
+  String get leakTestRowIpv6;
+
+  /// No description provided for @leakTestRowDns.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS path (Fake-IP / UDP:53)'**
+  String get leakTestRowDns;
+
+  /// No description provided for @leakTestRowStun.
+  ///
+  /// In en, this message translates to:
+  /// **'WebRTC / UDP STUN'**
+  String get leakTestRowStun;
+
+  /// No description provided for @leakTestDnsTunCaptured.
+  ///
+  /// In en, this message translates to:
+  /// **'Fake-IP active — system DNS is captured in-core'**
+  String get leakTestDnsTunCaptured;
+
+  /// No description provided for @leakTestDnsMatchExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct UDP:53 blocked or matches VPN exit'**
+  String get leakTestDnsMatchExit;
+
+  /// No description provided for @leakTestDnsBypassWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'UDP:53 exposed outside HTTP proxy — enable TUN to tunnel DNS'**
+  String get leakTestDnsBypassWarn;
+
+  /// No description provided for @leakTestStunBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct UDP blocked — no WebRTC STUN leak'**
+  String get leakTestStunBlocked;
+
+  /// No description provided for @leakTestStunTunneled.
+  ///
+  /// In en, this message translates to:
+  /// **'STUN UDP egress matches VPN exit'**
+  String get leakTestStunTunneled;
+
+  /// No description provided for @leakTestStunLeak.
+  ///
+  /// In en, this message translates to:
+  /// **'WebRTC STUN exposes your real IP over UDP — enable TUN mode'**
+  String get leakTestStunLeak;
+
+  /// No description provided for @leakTestSameAsReal.
+  ///
+  /// In en, this message translates to:
+  /// **'Same as your real IP'**
+  String get leakTestSameAsReal;
+
+  /// No description provided for @leakTestDiffersFromReal.
+  ///
+  /// In en, this message translates to:
+  /// **'Different from your real IP'**
+  String get leakTestDiffersFromReal;
+
+  /// No description provided for @leakTestTunCapturesAll.
+  ///
+  /// In en, this message translates to:
+  /// **'TUN tunnel captures all traffic (including direct probes)'**
+  String get leakTestTunCapturesAll;
+
+  /// No description provided for @leakTestIpv6None.
+  ///
+  /// In en, this message translates to:
+  /// **'No public IPv6 exposed'**
+  String get leakTestIpv6None;
+
+  /// No description provided for @leakTestIpv6Exposed.
+  ///
+  /// In en, this message translates to:
+  /// **'Public IPv6 reachable — may bypass the tunnel'**
+  String get leakTestIpv6Exposed;
+
+  /// No description provided for @leakTestCouldNotDetermine.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not determine'**
+  String get leakTestCouldNotDetermine;
+
+  /// No description provided for @leakTestUdp53Blocked.
+  ///
+  /// In en, this message translates to:
+  /// **'UDP:53 blocked'**
+  String get leakTestUdp53Blocked;
+
+  /// No description provided for @leakTestUdpStunClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'UDP 19302 closed'**
+  String get leakTestUdpStunClosed;
+
+  /// No description provided for @leakTestFootnote.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks exit IP masking, direct IPv4/IPv6, Fake-IP/UDP:53 DNS path, and WebRTC STUN UDP reachability.'**
+  String get leakTestFootnote;
+
+  /// No description provided for @splitTunnelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Split tunnel'**
+  String get splitTunnelTitle;
+
+  /// No description provided for @splitTunnelMenuDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which apps use the VPN'**
+  String get splitTunnelMenuDesc;
+
+  /// No description provided for @splitTunnelIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Route specific apps around the VPN, or send only specific apps through it. Matches by process name and applies on desktop.'**
+  String get splitTunnelIntro;
+
+  /// No description provided for @splitTunnelModeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get splitTunnelModeOff;
+
+  /// No description provided for @splitTunnelModeExclude.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude selected apps'**
+  String get splitTunnelModeExclude;
+
+  /// No description provided for @splitTunnelModeInclude.
+  ///
+  /// In en, this message translates to:
+  /// **'Only selected apps'**
+  String get splitTunnelModeInclude;
+
+  /// No description provided for @splitTunnelModeOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'All traffic goes through the VPN.'**
+  String get splitTunnelModeOffDesc;
+
+  /// No description provided for @splitTunnelModeExcludeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Listed apps bypass the VPN; everything else is tunneled.'**
+  String get splitTunnelModeExcludeDesc;
+
+  /// No description provided for @splitTunnelModeIncludeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Only listed apps are tunneled; everything else goes direct.'**
+  String get splitTunnelModeIncludeDesc;
+
+  /// No description provided for @splitTunnelAppsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps'**
+  String get splitTunnelAppsHeader;
+
+  /// No description provided for @splitTunnelAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a process'**
+  String get splitTunnelAddTitle;
+
+  /// No description provided for @splitTunnelAddHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Process name, e.g. chrome.exe'**
+  String get splitTunnelAddHint;
+
+  /// No description provided for @splitTunnelEmptyList.
+  ///
+  /// In en, this message translates to:
+  /// **'No apps added yet.'**
+  String get splitTunnelEmptyList;
+
+  /// No description provided for @splitTunnelFootnote.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the exact process/executable name the system reports (for example “chrome.exe” on Windows, “Telegram” on macOS/Linux).'**
+  String get splitTunnelFootnote;
+
+  /// No description provided for @splitTunnelPickRunningApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick running app'**
+  String get splitTunnelPickRunningApp;
+
+  /// No description provided for @splitTunnelFilterProcessesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter running processes…'**
+  String get splitTunnelFilterProcessesHint;
+
+  /// No description provided for @splitTunnelNoMatchingApps.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching running apps'**
+  String get splitTunnelNoMatchingApps;
 }
 
 class _AppLocalizationsDelegate
@@ -4626,8 +4897,15 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['en', 'ja', 'ru', 'zh'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>[
+    'bn',
+    'en',
+    'ja',
+    'ko',
+    'ru',
+    'vi',
+    'zh',
+  ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -4641,6 +4919,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
         switch (locale.countryCode) {
           case 'CN':
             return AppLocalizationsZhCn();
+          case 'TW':
+            return AppLocalizationsZhTw();
         }
         break;
       }
@@ -4648,12 +4928,18 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
 
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
+    case 'bn':
+      return AppLocalizationsBn();
     case 'en':
       return AppLocalizationsEn();
     case 'ja':
       return AppLocalizationsJa();
+    case 'ko':
+      return AppLocalizationsKo();
     case 'ru':
       return AppLocalizationsRu();
+    case 'vi':
+      return AppLocalizationsVi();
     case 'zh':
       return AppLocalizationsZh();
   }

@@ -99,6 +99,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get zh_CN => 'Simplified Chinese';
 
   @override
+  String get zh_TW => 'Traditional Chinese';
+
+  @override
+  String get ko => 'Korean';
+
+  @override
+  String get vi => 'Vietnamese';
+
+  @override
+  String get bn => 'Bengali';
+
+  @override
   String get theme => 'Theme';
 
   @override
@@ -1010,9 +1022,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageTestTip => 'This is a message.';
 
   @override
-  String get crashTest => 'Crash test';
-
-  @override
   String get clearData => 'Clear Data';
 
   @override
@@ -1198,27 +1207,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t start the VPN core. Please try again.';
 
   @override
-  String get dataCollectionTip => 'Data Collection Notice';
-
-  @override
-  String get dataCollectionContent =>
-      'LongyunVPN keeps a crash log on your device to help diagnose problems.\nThe log stays on your device — it is never uploaded, collected, or shared.\nYou can export or clear it, or turn this off, in settings.';
-
-  @override
-  String get crashlytics => 'Crash Reporting';
-
-  @override
-  String get crashlyticsTip =>
-      'When on, crash reports are sent to the developer to help fix problems. Off by default. A copy is always kept on this device either way';
-
-  @override
-  String get analytics => 'Usage Analytics';
-
-  @override
-  String get analyticsTip =>
-      'When on, anonymous usage data is sent to help improve the app. Off by default. This is separate from crash reporting and is never required';
-
-  @override
   String get appendSystemDns => 'Append System DNS';
 
   @override
@@ -1256,10 +1244,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get externalFetch => 'External fetch';
-
-  @override
-  String get confirmForceCrashCore =>
-      'Are you sure you want to force crash the core?';
 
   @override
   String get confirmClearAllData => 'Are you sure you want to clear all data?';
@@ -2456,4 +2440,165 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notNow => 'Not now';
+
+  @override
+  String get desktopKillSwitchDesc =>
+      'Block any traffic that would leak outside the VPN tunnel (strict routing; requires TUN mode).';
+
+  @override
+  String get leakTestTitle => 'Leak test';
+
+  @override
+  String get leakTestMenuDesc =>
+      'Check whether your traffic is really tunneled';
+
+  @override
+  String get leakTestIntro =>
+      'Checks whether your traffic is really going through the VPN by comparing your exit IP with direct IPv4/IPv6, WebRTC UDP STUN, and DNS probes.';
+
+  @override
+  String get leakTestRun => 'Run test';
+
+  @override
+  String get leakTestRunning => 'Testing…';
+
+  @override
+  String get leakTestNotConnected =>
+      'The VPN is not connected. Connect first, then run the test.';
+
+  @override
+  String get leakTestVerdictProtected => 'Protected — your real IP is hidden';
+
+  @override
+  String get leakTestVerdictLeak =>
+      'Leak detected — your traffic is not going through the VPN';
+
+  @override
+  String get leakTestVerdictWarn => 'Possible leak — review the details below';
+
+  @override
+  String get leakTestVerdictError =>
+      'Could not complete the test (network error)';
+
+  @override
+  String get leakTestRowExitIp => 'Exit IP (through VPN)';
+
+  @override
+  String get leakTestRowRealIp => 'Your real IP (direct)';
+
+  @override
+  String get leakTestRowIpv6 => 'IPv6 exposure';
+
+  @override
+  String get leakTestRowDns => 'DNS path (Fake-IP / UDP:53)';
+
+  @override
+  String get leakTestRowStun => 'WebRTC / UDP STUN';
+
+  @override
+  String get leakTestDnsTunCaptured =>
+      'Fake-IP active — system DNS is captured in-core';
+
+  @override
+  String get leakTestDnsMatchExit =>
+      'Direct UDP:53 blocked or matches VPN exit';
+
+  @override
+  String get leakTestDnsBypassWarn =>
+      'UDP:53 exposed outside HTTP proxy — enable TUN to tunnel DNS';
+
+  @override
+  String get leakTestStunBlocked => 'Direct UDP blocked — no WebRTC STUN leak';
+
+  @override
+  String get leakTestStunTunneled => 'STUN UDP egress matches VPN exit';
+
+  @override
+  String get leakTestStunLeak =>
+      'WebRTC STUN exposes your real IP over UDP — enable TUN mode';
+
+  @override
+  String get leakTestSameAsReal => 'Same as your real IP';
+
+  @override
+  String get leakTestDiffersFromReal => 'Different from your real IP';
+
+  @override
+  String get leakTestTunCapturesAll =>
+      'TUN tunnel captures all traffic (including direct probes)';
+
+  @override
+  String get leakTestIpv6None => 'No public IPv6 exposed';
+
+  @override
+  String get leakTestIpv6Exposed =>
+      'Public IPv6 reachable — may bypass the tunnel';
+
+  @override
+  String get leakTestCouldNotDetermine => 'Could not determine';
+
+  @override
+  String get leakTestUdp53Blocked => 'UDP:53 blocked';
+
+  @override
+  String get leakTestUdpStunClosed => 'UDP 19302 closed';
+
+  @override
+  String get leakTestFootnote =>
+      'Checks exit IP masking, direct IPv4/IPv6, Fake-IP/UDP:53 DNS path, and WebRTC STUN UDP reachability.';
+
+  @override
+  String get splitTunnelTitle => 'Split tunnel';
+
+  @override
+  String get splitTunnelMenuDesc => 'Choose which apps use the VPN';
+
+  @override
+  String get splitTunnelIntro =>
+      'Route specific apps around the VPN, or send only specific apps through it. Matches by process name and applies on desktop.';
+
+  @override
+  String get splitTunnelModeOff => 'Off';
+
+  @override
+  String get splitTunnelModeExclude => 'Exclude selected apps';
+
+  @override
+  String get splitTunnelModeInclude => 'Only selected apps';
+
+  @override
+  String get splitTunnelModeOffDesc => 'All traffic goes through the VPN.';
+
+  @override
+  String get splitTunnelModeExcludeDesc =>
+      'Listed apps bypass the VPN; everything else is tunneled.';
+
+  @override
+  String get splitTunnelModeIncludeDesc =>
+      'Only listed apps are tunneled; everything else goes direct.';
+
+  @override
+  String get splitTunnelAppsHeader => 'Apps';
+
+  @override
+  String get splitTunnelAddTitle => 'Add a process';
+
+  @override
+  String get splitTunnelAddHint => 'Process name, e.g. chrome.exe';
+
+  @override
+  String get splitTunnelEmptyList => 'No apps added yet.';
+
+  @override
+  String get splitTunnelFootnote =>
+      'Enter the exact process/executable name the system reports (for example “chrome.exe” on Windows, “Telegram” on macOS/Linux).';
+
+  @override
+  String get splitTunnelPickRunningApp => 'Pick running app';
+
+  @override
+  String get splitTunnelFilterProcessesHint => 'Filter running processes…';
+
+  @override
+  String get splitTunnelNoMatchingApps => 'No matching running apps';
 }

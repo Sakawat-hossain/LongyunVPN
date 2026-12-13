@@ -99,6 +99,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get zh_CN => 'Упрощенный китайский';
 
   @override
+  String get zh_TW => 'Традиционный китайский';
+
+  @override
+  String get ko => 'Корейский';
+
+  @override
+  String get vi => 'Вьетнамский';
+
+  @override
+  String get bn => 'Бенгальский';
+
+  @override
   String get theme => 'Тема';
 
   @override
@@ -1021,9 +1033,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get messageTestTip => 'Это сообщение.';
 
   @override
-  String get crashTest => 'Тест на сбои';
-
-  @override
   String get clearData => 'Очистить данные';
 
   @override
@@ -1209,27 +1218,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось запустить ядро VPN. Попробуйте ещё раз.';
 
   @override
-  String get dataCollectionTip => 'Уведомление о сборе данных';
-
-  @override
-  String get dataCollectionContent =>
-      'LongyunVPN сохраняет журнал сбоев на вашем устройстве для диагностики проблем.\nЖурнал остаётся на устройстве — он никогда не загружается, не собирается и не передаётся.\nВы можете экспортировать или очистить его, либо отключить это в настройках.';
-
-  @override
-  String get crashlytics => 'Отчёты о сбоях';
-
-  @override
-  String get crashlyticsTip =>
-      'Когда включено, отчёты о сбоях отправляются разработчику для устранения проблем. По умолчанию выключено. Копия в любом случае остаётся на этом устройстве';
-
-  @override
-  String get analytics => 'Аналитика использования';
-
-  @override
-  String get analyticsTip =>
-      'Когда включено, анонимные данные об использовании отправляются для улучшения приложения. По умолчанию выключено. Это не связано с отчётами о сбоях и не является обязательным';
-
-  @override
   String get appendSystemDns => 'Добавить системный DNS';
 
   @override
@@ -1268,10 +1256,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get externalFetch => 'Внешнее получение';
-
-  @override
-  String get confirmForceCrashCore =>
-      'Вы уверены, что хотите принудительно аварийно завершить работу ядра?';
 
   @override
   String get confirmClearAllData =>
@@ -2494,4 +2478,166 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get notNow => 'Не сейчас';
+
+  @override
+  String get desktopKillSwitchDesc =>
+      'Блокирует трафик в обход VPN-туннеля (строгая маршрутизация; нужен режим TUN).';
+
+  @override
+  String get leakTestTitle => 'Тест на утечки';
+
+  @override
+  String get leakTestMenuDesc =>
+      'Проверить, действительно ли трафик идёт через туннель';
+
+  @override
+  String get leakTestIntro =>
+      'Проверяет выходной IP по сравнению с прямым IPv4/IPv6, WebRTC UDP STUN и маршрутом DNS.';
+
+  @override
+  String get leakTestRun => 'Запустить тест';
+
+  @override
+  String get leakTestRunning => 'Проверка…';
+
+  @override
+  String get leakTestNotConnected =>
+      'VPN не подключён. Сначала подключитесь, затем запустите тест.';
+
+  @override
+  String get leakTestVerdictProtected => 'Защищено — ваш реальный IP скрыт';
+
+  @override
+  String get leakTestVerdictLeak =>
+      'Обнаружена утечка — трафик не идёт через VPN';
+
+  @override
+  String get leakTestVerdictWarn => 'Возможна утечка — проверьте детали ниже';
+
+  @override
+  String get leakTestVerdictError => 'Не удалось завершить тест (ошибка сети)';
+
+  @override
+  String get leakTestRowExitIp => 'Выходной IP (через VPN)';
+
+  @override
+  String get leakTestRowRealIp => 'Ваш реальный IP (напрямую)';
+
+  @override
+  String get leakTestRowIpv6 => 'Раскрытие IPv6';
+
+  @override
+  String get leakTestRowDns => 'DNS (Fake-IP / UDP:53)';
+
+  @override
+  String get leakTestRowStun => 'WebRTC / UDP STUN';
+
+  @override
+  String get leakTestDnsTunCaptured =>
+      'Fake-IP активен — системный DNS перехвачен ядром';
+
+  @override
+  String get leakTestDnsMatchExit =>
+      'Прямой UDP:53 заблокирован или совпадает с VPN';
+
+  @override
+  String get leakTestDnsBypassWarn =>
+      'UDP:53 идёт в обход HTTP-прокси — включите TUN';
+
+  @override
+  String get leakTestStunBlocked =>
+      'Прямой UDP заблокирован — утечки WebRTC STUN нет';
+
+  @override
+  String get leakTestStunTunneled => 'STUN UDP совпадает с выходным IP VPN';
+
+  @override
+  String get leakTestStunLeak =>
+      'WebRTC STUN раскрывает реальный IP по UDP — включите TUN';
+
+  @override
+  String get leakTestSameAsReal => 'Совпадает с вашим реальным IP';
+
+  @override
+  String get leakTestDiffersFromReal => 'Отличается от вашего реального IP';
+
+  @override
+  String get leakTestTunCapturesAll =>
+      'TUN-туннель перехватывает весь трафик (включая прямые проверки)';
+
+  @override
+  String get leakTestIpv6None => 'Публичный IPv6 не раскрыт';
+
+  @override
+  String get leakTestIpv6Exposed =>
+      'Доступен публичный IPv6 — может обходить туннель';
+
+  @override
+  String get leakTestCouldNotDetermine => 'Не удалось определить';
+
+  @override
+  String get leakTestUdp53Blocked => 'UDP:53 заблокирован';
+
+  @override
+  String get leakTestUdpStunClosed => 'UDP 19302 закрыт';
+
+  @override
+  String get leakTestFootnote =>
+      'Проверяет маскировку IP, IPv4/IPv6, Fake-IP/UDP:53 DNS и WebRTC STUN по UDP.';
+
+  @override
+  String get splitTunnelTitle => 'Раздельный туннель';
+
+  @override
+  String get splitTunnelMenuDesc => 'Выберите, какие приложения используют VPN';
+
+  @override
+  String get splitTunnelIntro =>
+      'Пропускайте отдельные приложения мимо VPN или направляйте через него только выбранные. Сопоставление по имени процесса, работает на десктопе.';
+
+  @override
+  String get splitTunnelModeOff => 'Выкл.';
+
+  @override
+  String get splitTunnelModeExclude => 'Исключить выбранные';
+
+  @override
+  String get splitTunnelModeInclude => 'Только выбранные';
+
+  @override
+  String get splitTunnelModeOffDesc => 'Весь трафик идёт через VPN.';
+
+  @override
+  String get splitTunnelModeExcludeDesc =>
+      'Приложения из списка идут мимо VPN, остальное — через VPN.';
+
+  @override
+  String get splitTunnelModeIncludeDesc =>
+      'Через VPN идут только приложения из списка, остальное — напрямую.';
+
+  @override
+  String get splitTunnelAppsHeader => 'Приложения';
+
+  @override
+  String get splitTunnelAddTitle => 'Добавить процесс';
+
+  @override
+  String get splitTunnelAddHint => 'Имя процесса, напр. chrome.exe';
+
+  @override
+  String get splitTunnelEmptyList => 'Приложения ещё не добавлены.';
+
+  @override
+  String get splitTunnelFootnote =>
+      'Введите точное имя процесса/исполняемого файла, как его сообщает система (например, «chrome.exe» в Windows, «Telegram» в macOS/Linux).';
+
+  @override
+  String get splitTunnelPickRunningApp => 'Выбрать запущенное приложение';
+
+  @override
+  String get splitTunnelFilterProcessesHint => 'Фильтр запущенных процессов…';
+
+  @override
+  String get splitTunnelNoMatchingApps =>
+      'Нет подходящих запущенных приложений';
 }

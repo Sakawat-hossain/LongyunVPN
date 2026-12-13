@@ -99,6 +99,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get zh_CN => '簡体字中国語';
 
   @override
+  String get zh_TW => '繁体字中国語';
+
+  @override
+  String get ko => '韓国語';
+
+  @override
+  String get vi => 'ベトナム語';
+
+  @override
+  String get bn => 'ベンガル語';
+
+  @override
   String get theme => 'テーマ';
 
   @override
@@ -992,9 +1004,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get messageTestTip => 'これはメッセージです。';
 
   @override
-  String get crashTest => 'クラッシュテスト';
-
-  @override
   String get clearData => 'データを消去';
 
   @override
@@ -1178,27 +1187,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get coreStartFailed => 'VPNコアを起動できませんでした。もう一度お試しください。';
 
   @override
-  String get dataCollectionTip => 'データ収集説明';
-
-  @override
-  String get dataCollectionContent =>
-      'LongyunVPN は問題診断のため、お使いの端末にクラッシュログを保存します。\nログは端末内にのみ保存され、アップロード・収集・共有されることはありません。\n設定でエクスポート・消去、または無効化できます。';
-
-  @override
-  String get crashlytics => 'クラッシュレポート';
-
-  @override
-  String get crashlyticsTip =>
-      'オンにすると、問題修正のためクラッシュレポートを開発者に送信します。既定はオフです。いずれの場合もコピーは端末内に保存されます';
-
-  @override
-  String get analytics => '利用状況の分析';
-
-  @override
-  String get analyticsTip =>
-      'オンにすると、アプリ改善のため匿名の利用状況データを送信します。既定はオフです。クラッシュレポートとは別で、必須ではありません';
-
-  @override
   String get appendSystemDns => 'システムDNSを追加';
 
   @override
@@ -1233,9 +1221,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get externalFetch => '外部取得';
-
-  @override
-  String get confirmForceCrashCore => 'コアを強制的にクラッシュさせてもよろしいですか？';
 
   @override
   String get confirmClearAllData => 'すべてのデータをクリアしてもよろしいですか？';
@@ -2368,4 +2353,154 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get notNow => '後で';
+
+  @override
+  String get desktopKillSwitchDesc =>
+      'VPN トンネルを迂回する通信を遮断します（厳格ルーティング、TUN モードが必要）。';
+
+  @override
+  String get leakTestTitle => 'リークテスト';
+
+  @override
+  String get leakTestMenuDesc => '通信が本当にトンネルを経由しているか確認';
+
+  @override
+  String get leakTestIntro =>
+      '出口 IP と直接 IPv4/IPv6・WebRTC UDP STUN・DNS 経路を比較し、通信が本当に VPN を経由しているか確認します。';
+
+  @override
+  String get leakTestRun => 'テストを実行';
+
+  @override
+  String get leakTestRunning => 'テスト中…';
+
+  @override
+  String get leakTestNotConnected => 'VPN が接続されていません。先に接続してからテストを実行してください。';
+
+  @override
+  String get leakTestVerdictProtected => '保護されています —— 実際の IP は隠されています';
+
+  @override
+  String get leakTestVerdictLeak => 'リークを検出 —— 通信が VPN を経由していません';
+
+  @override
+  String get leakTestVerdictWarn => 'リークの可能性 —— 下の詳細を確認してください';
+
+  @override
+  String get leakTestVerdictError => 'テストを完了できませんでした（ネットワークエラー）';
+
+  @override
+  String get leakTestRowExitIp => '出口 IP（VPN 経由）';
+
+  @override
+  String get leakTestRowRealIp => '実際の IP（直接）';
+
+  @override
+  String get leakTestRowIpv6 => 'IPv6 の露出';
+
+  @override
+  String get leakTestRowDns => 'DNS 経路 (Fake-IP / UDP:53)';
+
+  @override
+  String get leakTestRowStun => 'WebRTC / UDP STUN';
+
+  @override
+  String get leakTestDnsTunCaptured => 'Fake-IP 有効 — システム DNS はコアで処理中';
+
+  @override
+  String get leakTestDnsMatchExit => '直接 UDP:53 は遮断または VPN 出口と一致';
+
+  @override
+  String get leakTestDnsBypassWarn =>
+      'UDP:53 が HTTP プロキシ外に露出 — TUN モードを有効にしてください';
+
+  @override
+  String get leakTestStunBlocked => '直接 UDP は遮断 — WebRTC STUN リークなし';
+
+  @override
+  String get leakTestStunTunneled => 'STUN UDP 経路は VPN 出口と一致';
+
+  @override
+  String get leakTestStunLeak => 'WebRTC STUN で実際の IP が露出 — TUN モードを有効にしてください';
+
+  @override
+  String get leakTestSameAsReal => '実際の IP と同じ';
+
+  @override
+  String get leakTestDiffersFromReal => '実際の IP と異なる';
+
+  @override
+  String get leakTestTunCapturesAll => 'TUN トンネルがすべての通信（直接プローブを含む）を捕捉しています';
+
+  @override
+  String get leakTestIpv6None => '公開 IPv6 の露出なし';
+
+  @override
+  String get leakTestIpv6Exposed => '公開 IPv6 に到達可能 —— トンネルを迂回する可能性';
+
+  @override
+  String get leakTestCouldNotDetermine => '判定できません';
+
+  @override
+  String get leakTestUdp53Blocked => 'UDP:53 遮断';
+
+  @override
+  String get leakTestUdpStunClosed => 'UDP 19302 閉鎖';
+
+  @override
+  String get leakTestFootnote =>
+      '出口 IP マスキング・IPv4/IPv6・Fake-IP / UDP:53 DNS・WebRTC STUN を確認します。';
+
+  @override
+  String get splitTunnelTitle => 'アプリ別トンネル';
+
+  @override
+  String get splitTunnelMenuDesc => 'どのアプリが VPN を使うか選択';
+
+  @override
+  String get splitTunnelIntro =>
+      '特定のアプリを VPN から除外したり、特定のアプリだけを VPN 経由にできます。プロセス名で判定し、デスクトップで有効です。';
+
+  @override
+  String get splitTunnelModeOff => 'オフ';
+
+  @override
+  String get splitTunnelModeExclude => '選択したアプリを除外';
+
+  @override
+  String get splitTunnelModeInclude => '選択したアプリのみ';
+
+  @override
+  String get splitTunnelModeOffDesc => 'すべての通信が VPN を経由します。';
+
+  @override
+  String get splitTunnelModeExcludeDesc => '一覧のアプリは VPN を迂回し、その他は VPN 経由になります。';
+
+  @override
+  String get splitTunnelModeIncludeDesc => '一覧のアプリのみ VPN 経由になり、その他は直接接続します。';
+
+  @override
+  String get splitTunnelAppsHeader => 'アプリ';
+
+  @override
+  String get splitTunnelAddTitle => 'プロセスを追加';
+
+  @override
+  String get splitTunnelAddHint => 'プロセス名（例：chrome.exe）';
+
+  @override
+  String get splitTunnelEmptyList => 'まだアプリが追加されていません。';
+
+  @override
+  String get splitTunnelFootnote =>
+      'システムが表示する正確なプロセス／実行ファイル名を入力してください（例：Windows は「chrome.exe」、macOS/Linux は「Telegram」）。';
+
+  @override
+  String get splitTunnelPickRunningApp => '実行中のアプリを選択';
+
+  @override
+  String get splitTunnelFilterProcessesHint => '実行中のプロセスを絞り込む…';
+
+  @override
+  String get splitTunnelNoMatchingApps => '一致する実行中のアプリはありません';
 }

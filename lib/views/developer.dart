@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:longyunvpn/common/common.dart';
-import 'package:longyunvpn/core/controller.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/common.dart';
 import 'package:longyunvpn/providers/action.dart';
@@ -48,20 +47,6 @@ class DeveloperView extends ConsumerWidget {
             context.showNotifier('${appLocalizations.logsTestDone} ($count)');
           },
         ),
-        if (globalState.isPre)
-          ListItem(
-            title: Text(appLocalizations.crashTest),
-            minVerticalPadding: 12,
-            onTap: () async {
-              final res = await globalState.showMessage(
-                message: TextSpan(text: appLocalizations.confirmForceCrashCore),
-              );
-              if (res != true) {
-                return;
-              }
-              coreController.crash();
-            },
-          ),
         ListItem(
           title: Text(appLocalizations.clearData),
           minVerticalPadding: 12,

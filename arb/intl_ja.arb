@@ -29,6 +29,10 @@
   "ja": "日本語",
   "ru": "ロシア語",
   "zh_CN": "簡体字中国語",
+  "zh_TW": "繁体字中国語",
+  "ko": "韓国語",
+  "vi": "ベトナム語",
+  "bn": "ベンガル語",
   "theme": "テーマ",
   "themeDesc": "ダークモードの設定、色の調整",
   "overrideConfig": "上書き",
@@ -325,7 +329,6 @@
   "developerModeEnableTip": "デベロッパーモードが有効になりました。",
   "messageTest": "メッセージテスト",
   "messageTestTip": "これはメッセージです。",
-  "crashTest": "クラッシュテスト",
   "clearData": "データを消去",
   "textScale": "テキストスケーリング",
   "internet": "インターネット",
@@ -381,12 +384,6 @@
   "dnsHijacking": "DNSハイジャッキング",
   "coreStatus": "コアステータス",
   "coreStartFailed": "VPNコアを起動できませんでした。もう一度お試しください。",
-  "dataCollectionTip": "データ収集説明",
-  "dataCollectionContent": "LongyunVPN は問題診断のため、お使いの端末にクラッシュログを保存します。\nログは端末内にのみ保存され、アップロード・収集・共有されることはありません。\n設定でエクスポート・消去、または無効化できます。",
-  "crashlytics": "クラッシュレポート",
-  "crashlyticsTip": "オンにすると、問題修正のためクラッシュレポートを開発者に送信します。既定はオフです。いずれの場合もコピーは端末内に保存されます",
-  "analytics": "利用状況の分析",
-  "analyticsTip": "オンにすると、アプリ改善のため匿名の利用状況データを送信します。既定はオフです。クラッシュレポートとは別で、必須ではありません",
   "appendSystemDns": "システムDNSを追加",
   "appendSystemDnsTip": "設定にシステムDNSを強制的に追加します",
   "editRule": "ルールを編集",
@@ -399,7 +396,6 @@
   "goToConfigureScript": "スクリプト設定に移動",
   "editGlobalRules": "グローバルルールを編集",
   "externalFetch": "外部取得",
-  "confirmForceCrashCore": "コアを強制的にクラッシュさせてもよろしいですか？",
   "confirmClearAllData": "すべてのデータをクリアしてもよろしいですか？",
   "loading": "読み込み中...",
   "loadTest": "読み込みテスト",
@@ -559,13 +555,21 @@
   "emailRequired": "メールアドレスを入力してください。",
   "emailInvalid": "有効なメールアドレスを入力してください。",
   "emailDomainNotAllowed": "このメールドメインは使用できません。利用可能：{domains}",
-  "@emailDomainNotAllowed": {"placeholders": {"domains": {}}},
+  "@emailDomainNotAllowed": {
+    "placeholders": {
+      "domains": {}
+    }
+  },
   "passwordRequired": "パスワードを入力してください。",
   "passwordTooShort": "パスワードは8文字以上で入力してください。",
   "passwordsDoNotMatch": "パスワードが一致しません。",
   "verificationCodeRequired": "認証コードを入力してください。",
   "signupConfigError": "登録設定を読み込めませんでした：{error}",
-  "@signupConfigError": {"placeholders": {"error": {}}},
+  "@signupConfigError": {
+    "placeholders": {
+      "error": {}
+    }
+  },
   "verificationCode": "認証コード",
   "sendCode": "コードを送信",
   "confirmPassword": "パスワード（確認）",
@@ -588,7 +592,11 @@
   "noSubscription": "サブスクリプションなし",
   "lifetimePlan": "永久プラン",
   "expiresDate": "有効期限：{date}",
-  "@expiresDate": {"placeholders": {"date": {}}},
+  "@expiresDate": {
+    "placeholders": {
+      "date": {}
+    }
+  },
   "noActivePlanChoose": "有効なプランがありません — 下から選択して接続してください。",
   "waitingForPayment": "支払いを待っています。支払い後、下をタップして有効化してください。",
   "ivePaid": "支払い済み",
@@ -637,42 +645,91 @@
   "exitIpChecking": "実際の出口 IP を確認中…",
   "exitIpUnavailable": "出口 IP を取得できません — 現在のノードがインターネットに到達できません",
   "exitIpValue": "出口 IP：{value}",
-  "@exitIpValue": {"placeholders": {"value": {}}},
+  "@exitIpValue": {
+    "placeholders": {
+      "value": {}
+    }
+  },
   "nHealthy": "正常 {count} 件",
-  "@nHealthy": {"placeholders": {"count": {}}},
+  "@nHealthy": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "nFailing": "異常 {count} 件",
-  "@nFailing": {"placeholders": {"count": {}}},
+  "@nFailing": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "nTotal": "合計 {count} 件",
-  "@nTotal": {"placeholders": {"count": {}}},
+  "@nTotal": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "tapToTest": "▶ をタップしてテスト",
   "noNodesFound": "有効なプロファイルにノードがありません。",
   "noActiveProfileImport": "有効なプロファイルがありません。まずサブスクリプションをインポートしてください。",
   "profileFileNotFound": "プロファイルファイルが見つかりません。",
   "failedToReadNodes": "ノードの読み込みに失敗しました：{error}",
-  "@failedToReadNodes": {"placeholders": {"error": {}}},
+  "@failedToReadNodes": {
+    "placeholders": {
+      "error": {}
+    }
+  },
   "reportCopied": "診断レポートをクリップボードにコピーしました",
   "detailReachableMs": "到達可能 — {ms} ミリ秒",
-  "@detailReachableMs": {"placeholders": {"ms": {}}},
+  "@detailReachableMs": {
+    "placeholders": {
+      "ms": {}
+    }
+  },
   "detailMsViaProxy": "プロキシ経由 {ms} ミリ秒",
-  "@detailMsViaProxy": {"placeholders": {"ms": {}}},
+  "@detailMsViaProxy": {
+    "placeholders": {
+      "ms": {}
+    }
+  },
   "detailNoResponseProxy": "プロキシ経由で応答なし",
   "detailSkippedFastPing": "スキップ（高速 Ping）",
   "detailNoServerAddress": "サーバーアドレスなし（プロバイダー型）",
   "detailDirectIp": "直接 IP（{server}）— 解決不要",
-  "@detailDirectIp": {"placeholders": {"server": {}}},
+  "@detailDirectIp": {
+    "placeholders": {
+      "server": {}
+    }
+  },
   "detailNoAddressRecords": "{server} のアドレスレコードが見つかりません",
-  "@detailNoAddressRecords": {"placeholders": {"server": {}}},
+  "@detailNoAddressRecords": {
+    "placeholders": {
+      "server": {}
+    }
+  },
   "detailNoHostPort": "ホスト:ポートがありません",
   "detailTlsSkippedNoTcp": "スキップ — サーバーに接続できませんでした",
   "detailHandshakeOk": "ハンドシェイク成功",
   "detailHandshakeOkCert": "ハンドシェイク成功（証明書：{cn}）",
-  "@detailHandshakeOkCert": {"placeholders": {"cn": {}}},
+  "@detailHandshakeOkCert": {
+    "placeholders": {
+      "cn": {}
+    }
+  },
   "timedOut": "タイムアウト",
   "dataLabel": "通信量",
   "usedOfTotal": "{total} 中 {used} 使用",
-  "@usedOfTotal": {"placeholders": {"used": {}, "total": {}}},
+  "@usedOfTotal": {
+    "placeholders": {
+      "used": {},
+      "total": {}
+    }
+  },
   "amountLeft": "残り {amount}",
-  "@amountLeft": {"placeholders": {"amount": {}}},
+  "@amountLeft": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
   "planLabel": "プラン",
   "expires": "有効期限",
   "devices": "デバイス",
@@ -680,7 +737,11 @@
   "noExpiry": "無期限",
   "lifetime": "永久",
   "nDaysLeft": "残り {count} 日",
-  "@nDaysLeft": {"placeholders": {"count": {}}},
+  "@nDaysLeft": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "daysLeftLabel": "日",
   "statusActive": "有効",
   "statusExpiringSoon": "まもなく期限切れ",
@@ -701,7 +762,12 @@
   "updateVerificationFailed": "更新の検証に失敗しました。リリースページを開きます。",
   "installPermissionRequired": "「不明なアプリのインストール」を許可してから、もう一度更新してください。",
   "reconnecting": "再接続中… ({current}/{total})",
-  "@reconnecting": { "placeholders": { "current": {}, "total": {} } },
+  "@reconnecting": {
+    "placeholders": {
+      "current": {},
+      "total": {}
+    }
+  },
   "reconnectFailed": "自動再接続に失敗しました。タップして再試行します。",
   "noActiveSubscription": "有効なサブスクリプションがありません",
   "noSubscriptionServersMessage": "有効な VPN プランがありません。\nプランを購入して VPN サーバーにアクセスしてください。",
@@ -716,7 +782,6 @@
   "noNodesAvailable": "利用可能なノードがありません",
   "noNodesFoundTitle": "ノードが見つかりません",
   "refreshSubscriptionHint": "サブスクリプションを更新してください。",
-  "unknown": "不明",
   "unknownNodes": "不明なノード",
   "lastUpdated": "最終更新",
   "lastChecked": "最終チェック",
@@ -726,8 +791,12 @@
   "checkingProgress": "チェック中…（{done}/{total}）",
   "@checkingProgress": {
     "placeholders": {
-      "done": { "type": "int" },
-      "total": { "type": "int" }
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "killSwitch": "キルスイッチ",
@@ -736,7 +805,11 @@
   "openSettings": "設定を開く",
   "quickConnect": "クイック接続",
   "quickConnectedTo": "{name} に接続しました",
-  "@quickConnectedTo": {"placeholders": {"name": {}}},
+  "@quickConnectedTo": {
+    "placeholders": {
+      "name": {}
+    }
+  },
   "quickConnectNoNode": "応答するノードがありません",
   "close": "閉じる",
   "whitelistYourIp": "IP をホワイトリストに登録",
@@ -775,5 +848,53 @@
   "appTranslocatedTitle": "LongyunVPN を「アプリケーション」フォルダへ移動してください",
   "appTranslocatedMessage": "LongyunVPN がダウンロード先またはディスクイメージから直接開かれたため、macOS は一時的な読み取り専用のコピーから実行しています。この状態では TUN モードを有効にできず、「ログイン時に起動」も再起動後に機能しなくなります。\n\n終了して LongyunVPN を「アプリケーション」フォルダへドラッグし、そこから開いてください。",
   "quitAndMove": "終了して移動",
-  "notNow": "後で"
+  "notNow": "後で",
+  "desktopKillSwitchDesc": "VPN トンネルを迂回する通信を遮断します（厳格ルーティング、TUN モードが必要）。",
+  "leakTestTitle": "リークテスト",
+  "leakTestMenuDesc": "通信が本当にトンネルを経由しているか確認",
+  "leakTestIntro": "出口 IP と直接 IPv4/IPv6・WebRTC UDP STUN・DNS 経路を比較し、通信が本当に VPN を経由しているか確認します。",
+  "leakTestRun": "テストを実行",
+  "leakTestRunning": "テスト中…",
+  "leakTestNotConnected": "VPN が接続されていません。先に接続してからテストを実行してください。",
+  "leakTestVerdictProtected": "保護されています —— 実際の IP は隠されています",
+  "leakTestVerdictLeak": "リークを検出 —— 通信が VPN を経由していません",
+  "leakTestVerdictWarn": "リークの可能性 —— 下の詳細を確認してください",
+  "leakTestVerdictError": "テストを完了できませんでした（ネットワークエラー）",
+  "leakTestRowExitIp": "出口 IP（VPN 経由）",
+  "leakTestRowRealIp": "実際の IP（直接）",
+  "leakTestRowIpv6": "IPv6 の露出",
+  "leakTestRowDns": "DNS 経路 (Fake-IP / UDP:53)",
+  "leakTestRowStun": "WebRTC / UDP STUN",
+  "leakTestDnsTunCaptured": "Fake-IP 有効 — システム DNS はコアで処理中",
+  "leakTestDnsMatchExit": "直接 UDP:53 は遮断または VPN 出口と一致",
+  "leakTestDnsBypassWarn": "UDP:53 が HTTP プロキシ外に露出 — TUN モードを有効にしてください",
+  "leakTestStunBlocked": "直接 UDP は遮断 — WebRTC STUN リークなし",
+  "leakTestStunTunneled": "STUN UDP 経路は VPN 出口と一致",
+  "leakTestStunLeak": "WebRTC STUN で実際の IP が露出 — TUN モードを有効にしてください",
+  "leakTestSameAsReal": "実際の IP と同じ",
+  "leakTestDiffersFromReal": "実際の IP と異なる",
+  "leakTestTunCapturesAll": "TUN トンネルがすべての通信（直接プローブを含む）を捕捉しています",
+  "leakTestIpv6None": "公開 IPv6 の露出なし",
+  "leakTestIpv6Exposed": "公開 IPv6 に到達可能 —— トンネルを迂回する可能性",
+  "leakTestCouldNotDetermine": "判定できません",
+  "leakTestUdp53Blocked": "UDP:53 遮断",
+  "leakTestUdpStunClosed": "UDP 19302 閉鎖",
+  "leakTestFootnote": "出口 IP マスキング・IPv4/IPv6・Fake-IP / UDP:53 DNS・WebRTC STUN を確認します。",
+  "splitTunnelTitle": "アプリ別トンネル",
+  "splitTunnelMenuDesc": "どのアプリが VPN を使うか選択",
+  "splitTunnelIntro": "特定のアプリを VPN から除外したり、特定のアプリだけを VPN 経由にできます。プロセス名で判定し、デスクトップで有効です。",
+  "splitTunnelModeOff": "オフ",
+  "splitTunnelModeExclude": "選択したアプリを除外",
+  "splitTunnelModeInclude": "選択したアプリのみ",
+  "splitTunnelModeOffDesc": "すべての通信が VPN を経由します。",
+  "splitTunnelModeExcludeDesc": "一覧のアプリは VPN を迂回し、その他は VPN 経由になります。",
+  "splitTunnelModeIncludeDesc": "一覧のアプリのみ VPN 経由になり、その他は直接接続します。",
+  "splitTunnelAppsHeader": "アプリ",
+  "splitTunnelAddTitle": "プロセスを追加",
+  "splitTunnelAddHint": "プロセス名（例：chrome.exe）",
+  "splitTunnelEmptyList": "まだアプリが追加されていません。",
+  "splitTunnelFootnote": "システムが表示する正確なプロセス／実行ファイル名を入力してください（例：Windows は「chrome.exe」、macOS/Linux は「Telegram」）。",
+  "splitTunnelPickRunningApp": "実行中のアプリを選択",
+  "splitTunnelFilterProcessesHint": "実行中のプロセスを絞り込む…",
+  "splitTunnelNoMatchingApps": "一致する実行中のアプリはありません"
 }

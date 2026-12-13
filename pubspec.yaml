@@ -94,25 +94,6 @@ dependencies:
     path: plugins/rust_api
   setup:
     path: plugins/setup
-  # Forked to drop the Windows plugin: upstream declares Windows support, and its
-  # implementation links Google's Firebase C++ SDK, which ships x64/x86 libraries
-  # only. On a native arm64 build the linker pulled the x64 firebase_app.lib into
-  # an ARM64 target and died with LNK1120 (4 unresolved firebase::App symbols),
-  # which is what stopped windows-arm64 from ever publishing.
-  #
-  # Firebase only ever ran on Android and macOS here - FirebaseService.init()
-  # returns early anywhere else - so the plugin was linked in and never called.
-  # The fork removes the windows: platform entry and nothing else; name and
-  # version are unchanged so crashlytics/analytics (^4.13.0) still resolve.
-  firebase_core: ^4.15.2
-  firebase_crashlytics: ^5.3.0
-  firebase_analytics: ^12.5.0
-dependency_overrides:
-  # Vendored Windows-stripped copy of firebase_core (see plugins/firebase_core/FORK_NOTES.md)
-  # so windows-arm64 builds succeed without linking x64-only Firebase C++ SDKs and
-  # pub/Dependabot avoid cloning the full flutterfire git history.
-  firebase_core:
-    path: plugins/firebase_core
 
 dev_dependencies:
   flutter_test:

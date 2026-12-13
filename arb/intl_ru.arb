@@ -29,6 +29,10 @@
   "ja": "Японский",
   "ru": "Русский",
   "zh_CN": "Упрощенный китайский",
+  "zh_TW": "Традиционный китайский",
+  "ko": "Корейский",
+  "vi": "Вьетнамский",
+  "bn": "Бенгальский",
   "theme": "Тема",
   "themeDesc": "Установить темный режим, настроить цвет",
   "overrideConfig": "Переопределить",
@@ -325,7 +329,6 @@
   "developerModeEnableTip": "Режим разработчика активирован.",
   "messageTest": "Тестирование сообщения",
   "messageTestTip": "Это сообщение.",
-  "crashTest": "Тест на сбои",
   "clearData": "Очистить данные",
   "textScale": "Масштабирование текста",
   "internet": "Интернет",
@@ -381,12 +384,6 @@
   "dnsHijacking": "DNS-перехват",
   "coreStatus": "Основной статус",
   "coreStartFailed": "Не удалось запустить ядро VPN. Попробуйте ещё раз.",
-  "dataCollectionTip": "Уведомление о сборе данных",
-  "dataCollectionContent": "LongyunVPN сохраняет журнал сбоев на вашем устройстве для диагностики проблем.\nЖурнал остаётся на устройстве — он никогда не загружается, не собирается и не передаётся.\nВы можете экспортировать или очистить его, либо отключить это в настройках.",
-  "crashlytics": "Отчёты о сбоях",
-  "crashlyticsTip": "Когда включено, отчёты о сбоях отправляются разработчику для устранения проблем. По умолчанию выключено. Копия в любом случае остаётся на этом устройстве",
-  "analytics": "Аналитика использования",
-  "analyticsTip": "Когда включено, анонимные данные об использовании отправляются для улучшения приложения. По умолчанию выключено. Это не связано с отчётами о сбоях и не является обязательным",
   "appendSystemDns": "Добавить системный DNS",
   "appendSystemDnsTip": "Принудительно добавить системный DNS к конфигурации",
   "editRule": "Редактировать правило",
@@ -399,7 +396,6 @@
   "goToConfigureScript": "Перейти к настройке скрипта",
   "editGlobalRules": "Редактировать глобальные правила",
   "externalFetch": "Внешнее получение",
-  "confirmForceCrashCore": "Вы уверены, что хотите принудительно аварийно завершить работу ядра?",
   "confirmClearAllData": "Вы уверены, что хотите очистить все данные?",
   "loading": "Загрузка...",
   "loadTest": "Тест загрузки",
@@ -559,13 +555,21 @@
   "emailRequired": "Укажите эл. почту.",
   "emailInvalid": "Введите корректный адрес эл. почты.",
   "emailDomainNotAllowed": "Домен почты не разрешён. Разрешено: {domains}",
-  "@emailDomainNotAllowed": {"placeholders": {"domains": {}}},
+  "@emailDomainNotAllowed": {
+    "placeholders": {
+      "domains": {}
+    }
+  },
   "passwordRequired": "Введите пароль.",
   "passwordTooShort": "Пароль должен содержать не менее 8 символов.",
   "passwordsDoNotMatch": "Пароли не совпадают.",
   "verificationCodeRequired": "Введите код подтверждения.",
   "signupConfigError": "Не удалось загрузить требования регистрации: {error}",
-  "@signupConfigError": {"placeholders": {"error": {}}},
+  "@signupConfigError": {
+    "placeholders": {
+      "error": {}
+    }
+  },
   "verificationCode": "Код подтверждения",
   "sendCode": "Отправить код",
   "confirmPassword": "Подтвердите пароль",
@@ -588,7 +592,11 @@
   "noSubscription": "Нет подписки",
   "lifetimePlan": "Бессрочный план",
   "expiresDate": "Истекает {date}",
-  "@expiresDate": {"placeholders": {"date": {}}},
+  "@expiresDate": {
+    "placeholders": {
+      "date": {}
+    }
+  },
   "noActivePlanChoose": "Нет активного плана — выберите один ниже, чтобы подключиться.",
   "waitingForPayment": "Ожидание оплаты. После оплаты нажмите ниже, чтобы активировать.",
   "ivePaid": "Я оплатил",
@@ -637,42 +645,91 @@
   "exitIpChecking": "Проверка реального выходного IP…",
   "exitIpUnavailable": "Выходной IP недоступен — активный узел не может выйти в интернет",
   "exitIpValue": "Выходной IP: {value}",
-  "@exitIpValue": {"placeholders": {"value": {}}},
+  "@exitIpValue": {
+    "placeholders": {
+      "value": {}
+    }
+  },
   "nHealthy": "исправных: {count}",
-  "@nHealthy": {"placeholders": {"count": {}}},
+  "@nHealthy": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "nFailing": "с ошибками: {count}",
-  "@nFailing": {"placeholders": {"count": {}}},
+  "@nFailing": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "nTotal": "всего: {count}",
-  "@nTotal": {"placeholders": {"count": {}}},
+  "@nTotal": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "tapToTest": "Нажмите ▶ для теста",
   "noNodesFound": "В активном профиле нет узлов.",
   "noActiveProfileImport": "Нет активного профиля. Сначала импортируйте подписку.",
   "profileFileNotFound": "Файл профиля не найден.",
   "failedToReadNodes": "Не удалось прочитать узлы: {error}",
-  "@failedToReadNodes": {"placeholders": {"error": {}}},
+  "@failedToReadNodes": {
+    "placeholders": {
+      "error": {}
+    }
+  },
   "reportCopied": "Отчёт диагностики скопирован в буфер обмена",
   "detailReachableMs": "Доступен — {ms} мс",
-  "@detailReachableMs": {"placeholders": {"ms": {}}},
+  "@detailReachableMs": {
+    "placeholders": {
+      "ms": {}
+    }
+  },
   "detailMsViaProxy": "{ms} мс через прокси",
-  "@detailMsViaProxy": {"placeholders": {"ms": {}}},
+  "@detailMsViaProxy": {
+    "placeholders": {
+      "ms": {}
+    }
+  },
   "detailNoResponseProxy": "Нет ответа через прокси",
   "detailSkippedFastPing": "Пропущено (быстрый ping)",
   "detailNoServerAddress": "Нет адреса сервера (из провайдера)",
   "detailDirectIp": "Прямой IP ({server}) — запрос не нужен",
-  "@detailDirectIp": {"placeholders": {"server": {}}},
+  "@detailDirectIp": {
+    "placeholders": {
+      "server": {}
+    }
+  },
   "detailNoAddressRecords": "Нет записей адреса для {server}",
-  "@detailNoAddressRecords": {"placeholders": {"server": {}}},
+  "@detailNoAddressRecords": {
+    "placeholders": {
+      "server": {}
+    }
+  },
   "detailNoHostPort": "Нет доступного host:port",
   "detailTlsSkippedNoTcp": "Пропущено — сервер не подключился",
   "detailHandshakeOk": "Рукопожатие успешно",
   "detailHandshakeOkCert": "Рукопожатие успешно (сертификат: {cn})",
-  "@detailHandshakeOkCert": {"placeholders": {"cn": {}}},
+  "@detailHandshakeOkCert": {
+    "placeholders": {
+      "cn": {}
+    }
+  },
   "timedOut": "Истекло время ожидания",
   "dataLabel": "Трафик",
   "usedOfTotal": "Использовано {used} из {total}",
-  "@usedOfTotal": {"placeholders": {"used": {}, "total": {}}},
+  "@usedOfTotal": {
+    "placeholders": {
+      "used": {},
+      "total": {}
+    }
+  },
   "amountLeft": "осталось {amount}",
-  "@amountLeft": {"placeholders": {"amount": {}}},
+  "@amountLeft": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
   "planLabel": "План",
   "expires": "Истекает",
   "devices": "Устройства",
@@ -680,7 +737,11 @@
   "noExpiry": "Бессрочно",
   "lifetime": "Бессрочно",
   "nDaysLeft": "осталось {count} дн.",
-  "@nDaysLeft": {"placeholders": {"count": {}}},
+  "@nDaysLeft": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "daysLeftLabel": "дн. осталось",
   "statusActive": "Активно",
   "statusExpiringSoon": "Скоро истекает",
@@ -701,7 +762,12 @@
   "updateVerificationFailed": "Проверка обновления не удалась. Открываю страницу релизов.",
   "installPermissionRequired": "Разрешите LongyunVPN устанавливать приложения и нажмите «Обновить» ещё раз.",
   "reconnecting": "Переподключение… ({current}/{total})",
-  "@reconnecting": { "placeholders": { "current": {}, "total": {} } },
+  "@reconnecting": {
+    "placeholders": {
+      "current": {},
+      "total": {}
+    }
+  },
   "reconnectFailed": "Не удалось переподключиться автоматически. Нажмите, чтобы повторить.",
   "noActiveSubscription": "Нет активной подписки",
   "noSubscriptionServersMessage": "У вас нет активного VPN-пакета.\nКупите план для доступа к VPN-серверам.",
@@ -716,7 +782,6 @@
   "noNodesAvailable": "Нет доступных узлов",
   "noNodesFoundTitle": "Узлы не найдены",
   "refreshSubscriptionHint": "Пожалуйста, обновите подписку.",
-  "unknown": "Неизвестно",
   "unknownNodes": "Неизвестные узлы",
   "lastUpdated": "Обновлено",
   "lastChecked": "Проверено",
@@ -726,8 +791,12 @@
   "checkingProgress": "Проверка… ({done}/{total})",
   "@checkingProgress": {
     "placeholders": {
-      "done": { "type": "int" },
-      "total": { "type": "int" }
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "killSwitch": "Аварийное отключение",
@@ -736,7 +805,11 @@
   "openSettings": "Открыть настройки",
   "quickConnect": "Быстрое подключение",
   "quickConnectedTo": "Подключено к {name}",
-  "@quickConnectedTo": {"placeholders": {"name": {}}},
+  "@quickConnectedTo": {
+    "placeholders": {
+      "name": {}
+    }
+  },
   "quickConnectNoNode": "Ни один узел не ответил",
   "close": "Закрыть",
   "whitelistYourIp": "Добавить ваш IP в белый список",
@@ -775,5 +848,53 @@
   "appTranslocatedTitle": "Переместите LongyunVPN в папку «Программы»",
   "appTranslocatedMessage": "LongyunVPN открыт прямо из загрузок или образа диска, поэтому macOS запускает его из временной копии только для чтения. В таком режиме нельзя включить режим TUN, а автозапуск перестанет работать после перезагрузки.\n\nЗакройте приложение, перетащите LongyunVPN в папку «Программы» и откройте его оттуда.",
   "quitAndMove": "Закрыть и переместить",
-  "notNow": "Не сейчас"
+  "notNow": "Не сейчас",
+  "desktopKillSwitchDesc": "Блокирует трафик в обход VPN-туннеля (строгая маршрутизация; нужен режим TUN).",
+  "leakTestTitle": "Тест на утечки",
+  "leakTestMenuDesc": "Проверить, действительно ли трафик идёт через туннель",
+  "leakTestIntro": "Проверяет выходной IP по сравнению с прямым IPv4/IPv6, WebRTC UDP STUN и маршрутом DNS.",
+  "leakTestRun": "Запустить тест",
+  "leakTestRunning": "Проверка…",
+  "leakTestNotConnected": "VPN не подключён. Сначала подключитесь, затем запустите тест.",
+  "leakTestVerdictProtected": "Защищено — ваш реальный IP скрыт",
+  "leakTestVerdictLeak": "Обнаружена утечка — трафик не идёт через VPN",
+  "leakTestVerdictWarn": "Возможна утечка — проверьте детали ниже",
+  "leakTestVerdictError": "Не удалось завершить тест (ошибка сети)",
+  "leakTestRowExitIp": "Выходной IP (через VPN)",
+  "leakTestRowRealIp": "Ваш реальный IP (напрямую)",
+  "leakTestRowIpv6": "Раскрытие IPv6",
+  "leakTestRowDns": "DNS (Fake-IP / UDP:53)",
+  "leakTestRowStun": "WebRTC / UDP STUN",
+  "leakTestDnsTunCaptured": "Fake-IP активен — системный DNS перехвачен ядром",
+  "leakTestDnsMatchExit": "Прямой UDP:53 заблокирован или совпадает с VPN",
+  "leakTestDnsBypassWarn": "UDP:53 идёт в обход HTTP-прокси — включите TUN",
+  "leakTestStunBlocked": "Прямой UDP заблокирован — утечки WebRTC STUN нет",
+  "leakTestStunTunneled": "STUN UDP совпадает с выходным IP VPN",
+  "leakTestStunLeak": "WebRTC STUN раскрывает реальный IP по UDP — включите TUN",
+  "leakTestSameAsReal": "Совпадает с вашим реальным IP",
+  "leakTestDiffersFromReal": "Отличается от вашего реального IP",
+  "leakTestTunCapturesAll": "TUN-туннель перехватывает весь трафик (включая прямые проверки)",
+  "leakTestIpv6None": "Публичный IPv6 не раскрыт",
+  "leakTestIpv6Exposed": "Доступен публичный IPv6 — может обходить туннель",
+  "leakTestCouldNotDetermine": "Не удалось определить",
+  "leakTestUdp53Blocked": "UDP:53 заблокирован",
+  "leakTestUdpStunClosed": "UDP 19302 закрыт",
+  "leakTestFootnote": "Проверяет маскировку IP, IPv4/IPv6, Fake-IP/UDP:53 DNS и WebRTC STUN по UDP.",
+  "splitTunnelTitle": "Раздельный туннель",
+  "splitTunnelMenuDesc": "Выберите, какие приложения используют VPN",
+  "splitTunnelIntro": "Пропускайте отдельные приложения мимо VPN или направляйте через него только выбранные. Сопоставление по имени процесса, работает на десктопе.",
+  "splitTunnelModeOff": "Выкл.",
+  "splitTunnelModeExclude": "Исключить выбранные",
+  "splitTunnelModeInclude": "Только выбранные",
+  "splitTunnelModeOffDesc": "Весь трафик идёт через VPN.",
+  "splitTunnelModeExcludeDesc": "Приложения из списка идут мимо VPN, остальное — через VPN.",
+  "splitTunnelModeIncludeDesc": "Через VPN идут только приложения из списка, остальное — напрямую.",
+  "splitTunnelAppsHeader": "Приложения",
+  "splitTunnelAddTitle": "Добавить процесс",
+  "splitTunnelAddHint": "Имя процесса, напр. chrome.exe",
+  "splitTunnelEmptyList": "Приложения ещё не добавлены.",
+  "splitTunnelFootnote": "Введите точное имя процесса/исполняемого файла, как его сообщает система (например, «chrome.exe» в Windows, «Telegram» в macOS/Linux).",
+  "splitTunnelPickRunningApp": "Выбрать запущенное приложение",
+  "splitTunnelFilterProcessesHint": "Фильтр запущенных процессов…",
+  "splitTunnelNoMatchingApps": "Нет подходящих запущенных приложений"
 }

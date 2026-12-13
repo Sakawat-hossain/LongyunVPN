@@ -46,10 +46,8 @@ object GlobalState : CoroutineScope by CoroutineScope(SupervisorJob() + Dispatch
         Log.d("[LongyunVPN]", text)
     }
 
-    // Crash-reporting consent belongs to the Dart side (FirebaseService), which
-    // turns Crashlytics on only once the user has agreed. Calling the native SDK
-    // here as well would give collection a second, independent switch - one that
-    // runs before consent is known. Kept as a no-op so callers still compile.
+    // Remote crash telemetry has been removed; this AIDL slot is retained as a
+    // permanent no-op and all crash capture remains local on-device via CrashLog.
     fun setCrashlytics(enable: Boolean) {
     }
 
