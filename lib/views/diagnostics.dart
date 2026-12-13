@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/core/core.dart';
@@ -7,6 +8,7 @@ import 'package:longyunvpn/l10n/l10n.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
+import 'package:longyunvpn/views/proxies/unlock_probe_sheet.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -147,6 +149,13 @@ class DiagnosticRunner {
   static const _dnsTimeout = Duration(seconds: 5);
   static const _tcpTimeout = Duration(seconds: 5);
   static const _tlsTimeout = Duration(seconds: 6);
+  static const _udpOnlyTypes = {
+    'hysteria2',
+    'hysteria',
+    'tuic',
+    'wireguard',
+    'shadowquic',
+  };
 
   static List<DiagStep> initialSteps(NodeSpec spec, AppLocalizations l) => [
         DiagStep('dns', l.stepDnsLookup),
@@ -193,9 +202,12 @@ class DiagnosticRunner {
       }
     }
 
-    // 2. TCP connectivity (host → node, bypassing the proxy)
+    // 2. TCP connectivity (host → node, bypassing the proxy; skip UDP/QUIC)
+    final isUdpOnly = _udpOnlyTypes.contains(spec.type.toLowerCase());
     set(idx('tcp'), DiagStatus.running);
-    if (server == null || server.isEmpty || port == null) {
+    if (isUdpOnly) {
+      set(idx('tcp'), DiagStatus.skip, 'UDP / QUIC (${spec.type})');
+    } else if (server == null || server.isEmpty || port == null) {
       set(idx('tcp'), DiagStatus.skip, l.detailNoHostPort);
     } else {
       final sw = Stopwatch()..start();
@@ -219,10 +231,12 @@ class DiagnosticRunner {
       return steps;
     }
 
-    // 3. TLS / HTTPS handshake (only for TLS-bearing nodes)
+    // 3. TLS / HTTPS handshake (only for TLS-bearing TCP nodes)
     if (spec.usesTls) {
       set(idx('tls'), DiagStatus.running);
-      if (server == null || server.isEmpty || port == null) {
+      if (isUdpOnly) {
+        set(idx('tls'), DiagStatus.skip, 'UDP / QUIC (${spec.type})');
+      } else if (server == null || server.isEmpty || port == null) {
         set(idx('tls'), DiagStatus.skip, l.detailNoHostPort);
       } else if (stepStatusOf(steps, 'tcp') == DiagStatus.fail) {
         set(idx('tls'), DiagStatus.skip, l.detailTlsSkippedNoTcp);
@@ -346,7 +360,7 @@ class _DiagnosticsViewState extends ConsumerState<DiagnosticsView> {
       if (profile == null) {
         setState(() {
           _loading = false;
-          _error = AppLocalizations.current.noActiveProfileImport;
+          _error = currentAppLocalizations.noActiveProfileImport;
         });
         return;
       }
@@ -356,53 +370,78 @@ class _DiagnosticsViewState extends ConsumerState<DiagnosticsView> {
       if (!await file.exists()) {
         setState(() {
           _loading = false;
-          _error = AppLocalizations.current.profileFileNotFound;
+          _error = currentAppLocalizations.profileFileNotFound;
         });
         return;
       }
-      final doc = loadYaml(await file.readAsString());
-      final proxies = (doc is YamlMap) ? doc['proxies'] : null;
-      final specs = <NodeSpec>[];
-      if (proxies is YamlList) {
-        for (final p in proxies) {
-          if (p is! YamlMap) continue;
-          final name = p['name']?.toString() ?? '';
-          if (name.isEmpty) continue;
-          final portRaw = p['port'];
-          final tls = p['tls'] == true || p['security']?.toString() == 'tls';
-          final type = p['type']?.toString() ?? '';
-          specs.add(NodeSpec(
-            name: name,
-            type: type,
-            server: p['server']?.toString(),
-            port: portRaw is int
-                ? portRaw
-                : int.tryParse(portRaw?.toString() ?? ''),
-            usesTls: tls || type == 'trojan',
-            sni: p['servername']?.toString() ?? p['sni']?.toString(),
-          ));
+      final parsed = await Isolate.run(() async {
+        final content = await File(path).readAsString();
+        final doc = loadYaml(content);
+        final proxies = (doc is YamlMap) ? doc['proxies'] : null;
+        final result =
+            <({
+              String name,
+              String type,
+              String? server,
+              int? port,
+              bool usesTls,
+              String? sni,
+            })>[];
+        if (proxies is YamlList) {
+          for (final p in proxies) {
+            if (p is! YamlMap) continue;
+            final name = p['name']?.toString() ?? '';
+            if (name.isEmpty) continue;
+            final portRaw = p['port'];
+            final tls = p['tls'] == true || p['security']?.toString() == 'tls';
+            final type = p['type']?.toString() ?? '';
+            result.add((
+              name: name,
+              type: type,
+              server: p['server']?.toString(),
+              port: portRaw is int
+                  ? portRaw
+                  : int.tryParse(portRaw?.toString() ?? ''),
+              usesTls: tls || type == 'trojan',
+              sni: p['servername']?.toString() ?? p['sni']?.toString(),
+            ));
+          }
         }
-      }
+        return result;
+      });
+      if (!mounted) return;
+      final specs = parsed
+          .map(
+            (p) => NodeSpec(
+              name: p.name,
+              type: p.type,
+              server: p.server,
+              port: p.port,
+              usesTls: p.usesTls,
+              sni: p.sni,
+            ),
+          )
+          .toList();
       setState(() {
         _nodes = specs;
         _loading = false;
         for (final spec in specs) {
           _results[spec.name] = NodeDiagnostic(
             spec: spec,
-            steps: DiagnosticRunner.initialSteps(spec, AppLocalizations.current),
+            steps: DiagnosticRunner.initialSteps(spec, currentAppLocalizations),
           );
         }
       });
     } catch (e) {
       setState(() {
         _loading = false;
-        _error = AppLocalizations.current.failedToReadNodes('$e');
+        _error = currentAppLocalizations.failedToReadNodes('$e');
       });
     }
   }
 
   Future<void> _runOne(NodeSpec spec, {bool tcpOnly = false}) async {
-    final l = AppLocalizations.current;
+    final l = currentAppLocalizations;
     void put(List<DiagStep> steps, bool running) {
       if (!mounted) return;
       setState(() {
@@ -438,7 +477,7 @@ class _DiagnosticsViewState extends ConsumerState<DiagnosticsView> {
   void _copyReport() {
     // The clipboard report is intentionally kept in English so it's portable
     // for support, but the per-node verdicts/advice use the active language.
-    final l = AppLocalizations.current;
+    final l = currentAppLocalizations;
     final b = StringBuffer();
     b.writeln('LongyunVPN Diagnostic Report');
     b.writeln('Generated: ${DateTime.now().toString().split('.').first}');
@@ -479,6 +518,13 @@ class _DiagnosticsViewState extends ConsumerState<DiagnosticsView> {
     return CommonScaffold(
       title: l.diagnostics,
       actions: [
+        IconButton(
+          tooltip: 'Streaming & AI Unlock Probe',
+          onPressed: _nodes.isEmpty
+              ? null
+              : () => showNodeUnlockProbeSheet(context, ''),
+          icon: const Icon(Icons.auto_awesome_outlined),
+        ),
         IconButton(
           tooltip: l.copyReport,
           onPressed: _nodes.isEmpty ? null : _copyReport,
@@ -781,6 +827,16 @@ class _NodeCard extends StatelessWidget {
                   const SizedBox(height: 10),
                   for (final step in diagnostic.steps)
                     _StepRow(step: step),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.auto_awesome_outlined, size: 16),
+                      label: const Text('Streaming & AI Unlock'),
+                      onPressed: () =>
+                          showNodeUnlockProbeSheet(context, diagnostic.spec.name),
+                    ),
+                  ),
                   if (isFail) ...[
                     const SizedBox(height: 12),
                     _adviceBox(context, diagnostic.advice(l)),

@@ -31,7 +31,7 @@
   "zh_CN": "中文简体",
   "theme": "主题",
   "themeDesc": "设置深色模式，调整色彩",
-  "override": "覆写",
+  "overrideConfig": "覆写",
   "allowLan": "局域网代理",
   "allowLanDesc": "允许通过局域网访问代理",
   "tun": "虚拟网卡",

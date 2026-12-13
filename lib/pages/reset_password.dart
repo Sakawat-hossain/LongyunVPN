@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/state.dart';
+import 'package:longyunvpn/views/captcha_modal.dart';
 import 'package:flutter/material.dart';
 
 /// Password reset, from inside the app.
@@ -43,6 +44,15 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   String? _sendCodeError;
   int _cooldownSeconds = 0;
   Timer? _cooldownTimer;
+  XboardCommConfig? _config;
+
+  @override
+  void initState() {
+    super.initState();
+    xboardApi.getCommConfig().then((cfg) {
+      if (mounted) setState(() => _config = cfg);
+    }).catchError((_) {});
+  }
 
   @override
   void dispose() {
@@ -93,12 +103,26 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       setState(() => _sendCodeError = emailError);
       return;
     }
+    String? captchaToken;
+    var captchaField = 'recaptcha_data';
+    if (_config?.isCaptcha == true) {
+      captchaField = _config!.captchaRequestField;
+      captchaToken = await showCaptchaChallengeDialog(
+        context,
+        config: _config!,
+      );
+      if (captchaToken == null || !mounted) return;
+    }
     setState(() {
       _isSendingCode = true;
       _sendCodeError = null;
     });
     try {
-      await xboardApi.sendEmailVerifyCode(_emailController.text.trim());
+      await xboardApi.sendEmailVerifyCode(
+        _emailController.text.trim(),
+        captchaField: captchaField,
+        captchaToken: captchaToken,
+      );
       if (mounted) _startCooldown();
     } catch (e) {
       // Logged as well as shown. A code that never arrives is the whole failure
@@ -136,12 +160,24 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   Future<void> _handleSubmit() async {
     setState(() => _submitError = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    String? captchaToken;
+    var captchaField = 'recaptcha_data';
+    if (_config?.isCaptcha == true) {
+      captchaField = _config!.captchaRequestField;
+      captchaToken = await showCaptchaChallengeDialog(
+        context,
+        config: _config!,
+      );
+      if (captchaToken == null || !mounted) return;
+    }
     setState(() => _isSubmitting = true);
     try {
       await xboardApi.resetPassword(
         email: _emailController.text.trim(),
         emailCode: _emailCodeController.text.trim(),
         password: _passwordController.text,
+        captchaField: captchaField,
+        captchaToken: captchaToken,
       );
       if (!mounted) return;
       // Back to sign-in rather than signing them in: the panel's forget

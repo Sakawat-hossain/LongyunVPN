@@ -132,6 +132,27 @@ void main() {
       );
       expect(state.proxyName, 'proxy-b');
     });
+
+    test('breaks cycles safely instead of recursing forever', () {
+      final groups = [
+        const Group(
+          name: 'group-a',
+          type: GroupType.Selector,
+          all: [Proxy(name: 'group-b', type: 'Selector')],
+        ),
+        const Group(
+          name: 'group-b',
+          type: GroupType.Selector,
+          all: [Proxy(name: 'group-a', type: 'Selector')],
+        ),
+      ];
+      final state = computeRealSelectedProxyState(
+        'group-a',
+        groups: groups,
+        selectedMap: {'group-a': 'group-b', 'group-b': 'group-a'},
+      );
+      expect(state.proxyName, 'group-a');
+    });
   });
 
   group('computeProxyDelayState', () {

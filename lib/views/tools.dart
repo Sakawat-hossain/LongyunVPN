@@ -14,7 +14,6 @@ import 'package:longyunvpn/views/hotkey.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:path/path.dart' show dirname, join;
 
 import 'config/advanced.dart';
@@ -35,9 +34,19 @@ class _ToolViewState extends ConsumerState<ToolsView> {
   Widget _buildNavigationMenuItem(NavigationItem navigationItem) {
     return ListItem.open(
       leading: navigationItem.icon,
-      title: Text(Intl.message(navigationItem.label.name)),
+      title: Text(
+        localizedMessageByKey(
+          context.appLocalizations,
+          navigationItem.label.name,
+        ),
+      ),
       subtitle: navigationItem.description != null
-          ? Text(Intl.message(navigationItem.description!))
+          ? Text(
+              localizedMessageByKey(
+                context.appLocalizations,
+                navigationItem.description!,
+              ),
+            )
           : null,
       delegate: OpenDelegate(widget: navigationItem.builder(context)),
     );
@@ -160,7 +169,7 @@ class _LocaleItem extends ConsumerWidget {
 
   String _getLocaleString(BuildContext context, Locale? locale) {
     if (locale == null) return context.appLocalizations.defaultText;
-    return Intl.message(locale.toString());
+    return localizedMessageByKey(context.appLocalizations, locale.toString());
   }
 
   @override
@@ -173,10 +182,17 @@ class _LocaleItem extends ConsumerWidget {
     return ListItem<Locale?>.options(
       leading: const Icon(Icons.language_outlined),
       title: Text(context.appLocalizations.language),
-      subtitle: Text(Intl.message(subTitle)),
+      subtitle: Text(
+        localizedMessageByKey(context.appLocalizations, subTitle),
+      ),
       delegate: OptionsDelegate(
         title: context.appLocalizations.language,
-        options: [null, ...AppLocalizations.delegate.supportedLocales],
+        options: [
+          null,
+          ...AppLocalizations.supportedLocales.where(
+            (l) => l.toString() != 'zh',
+          ),
+        ],
         onChanged: (Locale? locale) {
           ref
               .read(appSettingProvider.notifier)

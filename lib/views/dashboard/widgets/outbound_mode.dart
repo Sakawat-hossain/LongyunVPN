@@ -7,7 +7,6 @@ import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 class OutboundMode extends StatelessWidget {
   const OutboundMode({super.key});
@@ -77,7 +76,10 @@ class OutboundMode extends StatelessWidget {
                                 value: item,
                               ),
                               title: Text(
-                                Intl.message(item.name),
+                                localizedMessageByKey(
+                                  appLocalizations,
+                                  item.name,
+                                ),
                                 style: Theme.of(
                                   context,
                                 ).textTheme.bodyMedium?.toSoftBold,
@@ -149,7 +151,10 @@ class OutboundModeV2 extends StatelessWidget {
                                   height: height - 8.ap - 24,
                                   padding: const EdgeInsets.all(4),
                                   child: Text(
-                                    Intl.message(item.name),
+                                    localizedMessageByKey(
+                                      context.appLocalizations,
+                                      item.name,
+                                    ),
                                     style: Theme.of(context)
                                         .textTheme
                                         .titleSmall

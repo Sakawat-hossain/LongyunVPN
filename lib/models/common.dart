@@ -549,7 +549,7 @@ extension ScriptExt on Script {
     if (!await file.exists()) {
       await file.create(recursive: true);
     }
-    await File(copyPath).copy(copyPath);
+    await File(copyPath).copy(file.path);
     return copyWith(lastUpdateTime: DateTime.now());
   }
 }

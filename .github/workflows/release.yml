@@ -22,8 +22,28 @@ permissions:
   contents: write
 
 jobs:
+  # Create the release once before the parallel platform jobs upload assets so
+  # softprops/action-gh-release never races POST /releases (HTTP 422 already_exists).
+  # Stays non-skipped on workflow_dispatch so downstream build jobs still run.
+  create-release:
+    name: create release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create release (tag only)
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release create "${GITHUB_REF_NAME}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi
+
   windows:
     name: windows-${{ matrix.arch }}
+    needs: [create-release]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -101,29 +121,27 @@ jobs:
       - name: Code generation
         run: dart run build_runner build --delete-conflicting-outputs
 
+      # Passing WINDOWS_CERT_BASE64 signs LongyunCore.exe BEFORE computing CORE_SHA256
+      # and signs LongyunVPNHelperService.exe + LongyunVPN.exe before packaging.
       - name: Build installer
+        env:
+          WINDOWS_CERT_BASE64: ${{ secrets.WINDOWS_CERT_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: dart setup.dart windows --env stable -v
 
-      # Optional Authenticode signing (SmartScreen / Smart App Control). Add
-      # secrets WINDOWS_CERT_BASE64 (base64 of a .pfx) + WINDOWS_CERT_PASSWORD.
+      # Authenticode signing for the Inno Setup bootstrapper itself (SmartScreen).
       - name: Sign installer (optional)
         shell: pwsh
         env:
-          CERT_B64: ${{ secrets.WINDOWS_CERT_BASE64 }}
-          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          WINDOWS_CERT_BASE64: ${{ secrets.WINDOWS_CERT_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
-          if ($env:CERT_B64) {
-            $pfx = Join-Path $env:RUNNER_TEMP "cert.pfx"
-            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERT_B64))
-            $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\*\signtool.exe" -ErrorAction SilentlyContinue |
-              Where-Object { $_.FullName -match '\\(x64|arm64)\\' } | Select-Object -Last 1
-            if (-not $signtool) { Write-Host "signtool not found; skipping"; exit 0 }
+          if ($env:WINDOWS_CERT_BASE64) {
             Get-ChildItem dist\*.exe | ForEach-Object {
-              & $signtool.FullName sign /f $pfx /p $env:CERT_PASSWORD /tr http://timestamp.digicert.com /td sha256 /fd sha256 $_.FullName
+              & .\windows\sign_binary.ps1 $_.FullName
             }
-            Remove-Item $pfx
           } else {
-            Write-Host "No WINDOWS_CERT_BASE64 secret — installer left unsigned (SmartScreen / Smart App Control will warn until signed)."
+            Write-Host "No WINDOWS_CERT_BASE64 secret — binaries left unsigned (SmartScreen / Smart App Control will warn until signed)."
           }
 
       - name: Publish GitHub Release
@@ -148,6 +166,7 @@ jobs:
 
   android:
     name: android
+    needs: [create-release]
     # Runs on tag releases and on manual workflow_dispatch. The keystore secret
     # is validated up-front (see "Configure signing"), so a bad secret fails fast
     # with an actionable message instead of shipping a debug-signed build.
@@ -346,6 +365,7 @@ jobs:
 
   macos:
     name: macos-${{ matrix.arch }}
+    needs: [create-release]
     runs-on: ${{ matrix.os }}
     # Both Mac architectures ship. macos-13 (the old Intel image) is retired and
     # queues forever, which is why this job was arm64-only; GitHub's replacement
@@ -474,6 +494,7 @@ jobs:
 
   linux:
     name: linux-amd64
+    needs: [create-release]
     # amd64 only: Flutter does not publish a Linux arm64 SDK that
     # subosito/flutter-action can install, so a linux-arm64 job can't set up
     # Flutter. Revisit if/when official Linux arm64 tooling lands.

@@ -10,12 +10,6 @@ import 'package:longyunvpn/widgets/scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
-
-extension IntlExt on Intl {
-  static String actionMessage(String messageText) =>
-      Intl.message('action_$messageText');
-}
 
 class HotKeyView extends StatelessWidget {
   const HotKeyView({super.key});
@@ -52,7 +46,12 @@ class HotKeyView extends StatelessWidget {
                 getHotKeyActionProvider(hotAction),
               );
               return ListItem(
-                title: Text(IntlExt.actionMessage(hotAction.name)),
+                title: Text(
+                  localizedMessageByKey(
+                    appLocalizations,
+                    'action_${hotAction.name}',
+                  ),
+                ),
                 subtitle: Text(
                   getSubtitle(context, hotKeyAction),
                   style: context.textTheme.bodyMedium?.copyWith(
@@ -185,7 +184,10 @@ class _HotKeyRecorderState extends ConsumerState<HotKeyRecorder> {
       },
       autofocus: true,
       child: CommonDialog(
-        title: IntlExt.actionMessage(widget.hotKeyAction.action.name),
+        title: localizedMessageByKey(
+          appLocalizations,
+          'action_${widget.hotKeyAction.action.name}',
+        ),
         actions: [
           TextButton(
             onPressed: () {

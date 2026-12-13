@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'constant.dart';
 import 'print.dart';
+import 'xboard.dart';
 
 class Preferences {
   static Preferences? _instance;
@@ -17,6 +18,9 @@ class Preferences {
   // keystore (Keychain / DPAPI-backed Credential Locker / Android Keystore /
   // libsecret) rather than plaintext SharedPreferences.
   static const _xboardTokenKey = 'xboardToken';
+  static const _xboardUserSnapshotKey = 'xboardUserSnapshot';
+  static const _xboardSubscribeSnapshotKey = 'xboardSubscribeSnapshot';
+  static const _macosOriginDnsKey = 'macosOriginDns';
   // No AndroidOptions: the EncryptedSharedPreferences backend we used to ask
   // for is gone. Google deprecated Jetpack Security, so flutter_secure_storage
   // 10 replaced it with its own ciphers (AES-GCM, RSA-OAEP-SHA256), ignores the
@@ -150,6 +154,56 @@ class Preferences {
     await preferences?.remove(_xboardTokenKey);
   }
 
+  Future<XboardUserInfo?> getXboardUserSnapshot() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    final raw = preferences?.getString(_xboardUserSnapshotKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = json.decode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return XboardUserInfo.fromJson(decoded);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> setXboardUserSnapshot(XboardUserInfo userInfo) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    await preferences?.setString(
+      _xboardUserSnapshotKey,
+      json.encode(userInfo.toJson()),
+    );
+  }
+
+  Future<XboardSubscribeInfo?> getXboardSubscribeSnapshot() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    final raw = preferences?.getString(_xboardSubscribeSnapshotKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = json.decode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return XboardSubscribeInfo.fromJson(decoded);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> setXboardSubscribeSnapshot(
+    XboardSubscribeInfo subscribeInfo,
+  ) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    await preferences?.setString(
+      _xboardSubscribeSnapshotKey,
+      json.encode(subscribeInfo.toJson()),
+    );
+  }
+
+  Future<void> clearXboardSessionSnapshots() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    await preferences?.remove(_xboardUserSnapshotKey);
+    await preferences?.remove(_xboardSubscribeSnapshotKey);
+  }
+
   /// The release tag the user chose to skip in the update dialog. Automatic
   /// checks suppress this one version; manual checks still show it.
   Future<String?> getSkippedUpdateVersion() async {
@@ -160,6 +214,30 @@ class Preferences {
   Future<void> setSkippedUpdateVersion(String version) async {
     final preferences = await sharedPreferencesCompleter.future;
     await preferences?.setString('skippedUpdateVersion', version);
+  }
+
+  Future<List<String>?> getMacosOriginDns() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    return preferences?.getStringList(_macosOriginDnsKey);
+  }
+
+  Future<void> setMacosOriginDns(List<String>? dns) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    if (dns == null) {
+      await preferences?.remove(_macosOriginDnsKey);
+    } else {
+      await preferences?.setStringList(_macosOriginDnsKey, dns);
+    }
+  }
+
+  Future<int> getLastGeoAutoUpdateMs() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    return preferences?.getInt('lastGeoAutoUpdateMs') ?? 0;
+  }
+
+  Future<void> setLastGeoAutoUpdateMs(int ms) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    await preferences?.setInt('lastGeoAutoUpdateMs', ms);
   }
 }
 

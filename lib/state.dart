@@ -17,7 +17,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'common/common.dart';
 import 'database/database.dart';
 import 'enum/enum.dart';
-import 'l10n/l10n.dart';
 import 'models/models.dart';
 import 'providers/providers.dart';
 
@@ -117,7 +116,7 @@ class GlobalState {
     );
     final profiles = await database.profilesDao.query().get();
     container.read(profilesProvider.notifier).setAndReorder(profiles);
-    await AppLocalizations.load(
+    await trackingAppLocalizationsDelegate.load(
       utils.getLocaleForString(config.appSettingProps.locale) ??
           WidgetsBinding.instance.platformDispatcher.locale,
     );
@@ -318,8 +317,6 @@ class GlobalState {
       );
     };
     container.read(systemActionProvider.notifier).updateTray();
-    container.read(profilesActionProvider.notifier).autoUpdateProfiles();
-    container.read(commonActionProvider.notifier).autoCheckUpdate();
     // From a translocated copy this would register a login item at a path
     // that is gone after the next restart, replacing a working one.
     if (!system.isTranslocated) {
@@ -339,6 +336,8 @@ class GlobalState {
     await container.read(coreActionProvider.notifier).initCore();
     await container.read(setupActionProvider.notifier).initStatus();
     container.read(initProvider.notifier).value = true;
+    container.read(profilesActionProvider.notifier).autoUpdateProfiles();
+    container.read(commonActionProvider.notifier).autoCheckUpdate();
     permissions.check();
   }
 

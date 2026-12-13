@@ -2,6 +2,8 @@ import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
+import 'package:longyunvpn/views/account_center.dart';
+import 'package:longyunvpn/views/in_app_browser.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,6 +45,8 @@ class AccountSummary extends ConsumerStatefulWidget {
 
 class _AccountSummaryState extends ConsumerState<AccountSummary> {
   bool _resetting = false;
+  bool _openingSso = false;
+  XboardAccountStat? _stat;
 
   @override
   void initState() {
@@ -50,7 +54,42 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
     Future(() {
       if (!mounted) return;
       ref.read(authProvider.notifier).refresh();
+      _loadStat();
     });
+  }
+
+  Future<void> _loadStat() async {
+    try {
+      final stat = await xboardApi.getAccountStat();
+      if (mounted) setState(() => _stat = stat);
+    } catch (_) {}
+  }
+
+  Future<void> _updateReminder({bool? expire, bool? traffic}) async {
+    try {
+      await xboardApi.updateReminderPreferences(
+        remindExpire: expire,
+        remindTraffic: traffic,
+      );
+      await ref.read(authProvider.notifier).refresh();
+      if (mounted) globalState.showNotifier('Preferences saved');
+    } catch (e) {
+      if (mounted) globalState.showNotifier(e.toString());
+    }
+  }
+
+  Future<void> _openWebPanelSso() async {
+    if (_openingSso) return;
+    setState(() => _openingSso = true);
+    try {
+      final url = await xboardApi.getQuickLoginUrl();
+      if (!mounted) return;
+      await openInApp(context, url: url, title: appBrandName);
+    } catch (e) {
+      if (mounted) globalState.showNotifier(e.toString());
+    } finally {
+      if (mounted) setState(() => _openingSso = false);
+    }
   }
 
   /// Regenerates the subscription URL on the panel, then re-imports it here.
@@ -267,6 +306,133 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
           icon: Icons.account_balance_wallet,
           label: l.balance,
           value: '¥${(user.balance / 100).toStringAsFixed(2)}',
+        ),
+        if (user.commissionBalance > 0)
+          _InfoTile(
+            icon: Icons.payments_outlined,
+            label: 'Commission',
+            value: '¥${(user.commissionBalance / 100).toStringAsFixed(2)}',
+          ),
+        const SizedBox(height: 12),
+
+        // Account Services
+        Card(
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.campaign_outlined),
+                title: const Text('Announcements'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showNoticesSheet(context),
+              ),
+              const Divider(height: 0),
+              ListTile(
+                leading: const Icon(Icons.card_giftcard_outlined),
+                title: const Text('Gift Card / Redeem'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const GiftCardView(),
+                  ),
+                ),
+              ),
+              const Divider(height: 0),
+              ListTile(
+                leading: const Icon(Icons.support_agent_outlined),
+                title: const Text('Support Tickets'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if ((_stat?.openTickets ?? 0) > 0)
+                      Badge(label: Text('${_stat!.openTickets}')),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const TicketsView(),
+                    ),
+                  );
+                  if (mounted) _loadStat();
+                },
+              ),
+              const Divider(height: 0),
+              ListTile(
+                leading: const Icon(Icons.group_add_outlined),
+                title: const Text('Invite & Earn'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const InviteHubView(),
+                  ),
+                ),
+              ),
+              const Divider(height: 0),
+              ListTile(
+                leading: const Icon(Icons.devices_other_outlined),
+                title: const Text('Active Sessions'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ActiveSessionsView(),
+                  ),
+                ),
+              ),
+              const Divider(height: 0),
+              ListTile(
+                leading: const Icon(Icons.lock_reset_outlined),
+                title: const Text('Change Password'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showChangePasswordDialog(context),
+              ),
+              const Divider(height: 0),
+              ListTile(
+                leading: const Icon(Icons.open_in_browser_outlined),
+                title: const Text('Web Panel (1-Click Login)'),
+                trailing: _openingSso
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.chevron_right),
+                onTap: _openWebPanelSso,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Reminder preferences
+        Card(
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+          child: Column(
+            children: [
+              SwitchListTile(
+                title: const Text('Expiry email reminders'),
+                value: user.remindExpire != 0,
+                onChanged: (v) => _updateReminder(expire: v),
+              ),
+              const Divider(height: 0),
+              SwitchListTile(
+                title: const Text('Low-traffic email reminders'),
+                value: user.remindTraffic != 0,
+                onChanged: (v) => _updateReminder(traffic: v),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 20),
 

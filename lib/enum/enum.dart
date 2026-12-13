@@ -136,7 +136,7 @@ enum ResultType {
   error,
 }
 
-enum CoreEventType { log, delay, request, loaded, crash }
+enum CoreEventType { log, delay, request, loaded, crash, clockSkew }
 
 enum InvokeMessageType { protect, process }
 
@@ -250,11 +250,15 @@ enum ActionMethod {
   sideLoadExternalProvider,
   startLog,
   stopLog,
+  startRequests,
+  stopRequests,
   startListener,
   stopListener,
   getCountryCode,
   getMemory,
   crash,
+  getNodeTraffic,
+  probeNodeUnlock,
   setupConfig,
   deleteFile,
 

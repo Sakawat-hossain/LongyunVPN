@@ -1,6 +1,7 @@
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/providers/providers.dart';
+import 'package:longyunvpn/views/account_center.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,17 +23,49 @@ class SubscriptionStatusCard extends ConsumerStatefulWidget {
 
 class _SubscriptionStatusCardState
     extends ConsumerState<SubscriptionStatusCard> {
+  List<XboardTrafficLog> _trafficLogs = const [];
+  int _noticeCount = 0;
+  bool _showChart = false;
+
   @override
   void initState() {
     super.initState();
     // Re-fetch account info (traffic/expiry) whenever the dashboard is shown.
-    // refresh() is a no-op unless logged in, and the dashboard is recreated on
-    // each visit (keep: false), so returning here after a profile update pulls
-    // the latest usage from the panel.
     Future(() {
       if (!mounted) return;
       ref.read(authProvider.notifier).refresh();
+      _loadDashboardExtras();
     });
+  }
+
+  Future<void> _loadDashboardExtras() async {
+    try {
+      final results = await (
+        xboardApi.getNotices(),
+        xboardApi.getTrafficLogs(),
+      ).wait;
+      if (!mounted) return;
+      setState(() {
+        _noticeCount = results.$1.length;
+        _trafficLogs = results.$2;
+      });
+    } catch (_) {}
+  }
+
+  static String? _formatResetCountdown(XboardSubscribeInfo? sub) {
+    if (sub == null) return null;
+    if (sub.nextResetAt != null && sub.nextResetAt! > 0) {
+      final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final diffSec = sub.nextResetAt! - nowSec;
+      if (diffSec > 0) {
+        final days = (diffSec / 86400).ceil();
+        return 'Resets in ${days}d';
+      }
+    }
+    if (sub.resetDay != null && sub.resetDay! > 0) {
+      return 'Resets monthly (day ${sub.resetDay})';
+    }
+    return null;
   }
 
   static String _fmtBytes(num bytes) {
@@ -83,6 +116,7 @@ class _SubscriptionStatusCardState
     final remaining = (total - used).clamp(0, total);
     // Surface a reset shortcut when an active plan is running low on data.
     final lowTraffic = active && hasTraffic && usedFraction >= 0.9;
+    final resetLabel = _formatResetCountdown(sub);
 
     // CommonCard keeps the radius, surface tone and grid spacing identical to
     // every other dashboard widget, and the status-tinted wash inside it gives
@@ -133,6 +167,17 @@ class _SubscriptionStatusCardState
                   ],
                 ),
                 const Spacer(),
+                IconButton(
+                  tooltip: 'Announcements',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => showNoticesSheet(context),
+                  icon: Badge(
+                    isLabelVisible: _noticeCount > 0,
+                    label: Text('$_noticeCount'),
+                    child: const Icon(Icons.notifications_none, size: 20),
+                  ),
+                ),
+                const SizedBox(width: 4),
                 _StatusPill(color: statusColor, text: statusText),
               ],
             ),
@@ -196,6 +241,42 @@ class _SubscriptionStatusCardState
                   ),
                 ],
               ),
+              if (resetLabel != null || _trafficLogs.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    if (resetLabel != null)
+                      Text(
+                        resetLabel,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    const Spacer(),
+                    if (_trafficLogs.isNotEmpty)
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        onPressed: () =>
+                            setState(() => _showChart = !_showChart),
+                        icon: Icon(
+                          _showChart ? Icons.expand_less : Icons.bar_chart,
+                          size: 16,
+                        ),
+                        label: Text(
+                          _showChart ? 'Hide chart' : 'Daily traffic',
+                          style: theme.textTheme.labelSmall,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              if (_showChart && _trafficLogs.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _TrafficLogStrip(logs: _trafficLogs, accentColor: statusColor),
+              ],
             ],
             const SizedBox(height: 18),
             Row(
@@ -308,6 +389,52 @@ class _DaysLeft extends StatelessWidget {
               color: theme.colorScheme.onSurfaceVariant,
             )),
       ],
+    );
+  }
+}
+
+class _TrafficLogStrip extends StatelessWidget {
+  final List<XboardTrafficLog> logs;
+  final Color accentColor;
+
+  const _TrafficLogStrip({required this.logs, required this.accentColor});
+
+  @override
+  Widget build(BuildContext context) {
+    final recent = logs.take(30).toList().reversed.toList();
+    var maxBytes = 1;
+    for (final entry in recent) {
+      if (entry.totalBytes > maxBytes) maxBytes = entry.totalBytes;
+    }
+
+    return SizedBox(
+      height: 56,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final entry in recent)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                child: Tooltip(
+                  message:
+                      '${DateFormat('MM-dd').format(DateTime.fromMillisecondsSinceEpoch(entry.recordAt * 1000))}: '
+                      '${_SubscriptionStatusCardState._fmtBytes(entry.totalBytes)}',
+                  child: FractionallySizedBox(
+                    heightFactor: (entry.totalBytes / maxBytes).clamp(0.12, 1.0),
+                    alignment: Alignment.bottomCenter,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

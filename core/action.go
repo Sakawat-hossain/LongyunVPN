@@ -129,6 +129,7 @@ func handleAction(action *Action, result ActionResult) {
 	case getExternalProviderMethod:
 		externalProviderName := action.Data.(string)
 		result.success(handleGetExternalProvider(externalProviderName))
+		return
 	case updateGeoDataMethod:
 		paramsString := action.Data.(string)
 		var params = map[string]string{}
@@ -171,6 +172,14 @@ func handleAction(action *Action, result ActionResult) {
 		handleStopLog()
 		result.success(true)
 		return
+	case startRequestsMethod:
+		requestsNotify.Store(true)
+		result.success(true)
+		return
+	case stopRequestsMethod:
+		requestsNotify.Store(false)
+		result.success(true)
+		return
 	case startListenerMethod:
 		result.success(handleStartListener())
 		return
@@ -189,8 +198,17 @@ func handleAction(action *Action, result ActionResult) {
 		})
 		return
 	case crashMethod:
-		result.success(true)
-		handleCrash()
+		result.error("crash disabled")
+		return
+	case getNodeTrafficMethod:
+		result.success(handleGetNodeTraffic())
+		return
+	case probeNodeUnlockMethod:
+		proxyName, _ := action.Data.(string)
+		handleProbeNodeUnlock(proxyName, func(value string) {
+			result.success(value)
+		})
+		return
 	case deleteFile:
 		path := action.Data.(string)
 		handleDelFile(path, result)

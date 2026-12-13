@@ -1,3 +1,4 @@
+import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +20,7 @@ class _AuthGateState extends ConsumerState<AuthGate> {
   /// Which of the three signed-out forms is showing. Swapped with local
   /// state rather than Navigator routes for the reason below.
   _AuthForm _form = _AuthForm.login;
+  bool _pendingProfileAdoption = false;
 
   @override
   void initState() {
@@ -29,41 +31,75 @@ class _AuthGateState extends ConsumerState<AuthGate> {
     });
   }
 
+  void _handleLoggedInTransition(AuthState next) {
+    if (next.hasActiveSubscription) {
+      if (!ref.read(initProvider)) {
+        _pendingProfileAdoption = true;
+        return;
+      }
+      _pendingProfileAdoption = false;
+      // Active plan: ensure the subscription profile exists, then leave the
+      // user on the normal Home/dashboard. Only import when it's missing so
+      // returning users aren't yanked to the Profiles tab every launch
+      // (existing profiles auto-update on their own schedule).
+      final subscribeUrl = next.subscribeInfo?.subscribeUrl;
+      if (subscribeUrl != null && subscribeUrl.isNotEmpty) {
+        final exists = ref
+            .read(profilesProvider)
+            .any((p) => p.url == subscribeUrl);
+        if (!exists) {
+          // Adopt, not just import: a profile left selected from another
+          // account would otherwise stay the one in use.
+          ref
+              .read(profilesActionProvider.notifier)
+              .adoptAccountProfile(subscribeUrl)
+              .then((_) {
+                if (!mounted) return;
+                ref
+                    .read(currentPageLabelProvider.notifier)
+                    .toPage(PageLabel.dashboard);
+              });
+        }
+      }
+    } else {
+      _pendingProfileAdoption = false;
+      final hasLocalProfiles = ref.read(profilesProvider).isNotEmpty;
+      if (next.isOffline && (next.userInfo == null || hasLocalProfiles)) {
+        return;
+      }
+      // No active plan (new or expired): route straight to Premium so the
+      // user can buy a package. Don't force this on users with a plan.
+      ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.premium);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
 
     ref.listen(authProvider, (previous, next) {
+      if (next.status == AuthStatus.loggedOut) {
+        _pendingProfileAdoption = false;
+        return;
+      }
       if (next.status == AuthStatus.loggedIn &&
           previous?.status != AuthStatus.loggedIn) {
-        if (next.hasActiveSubscription) {
-          // Active plan: ensure the subscription profile exists, then leave the
-          // user on the normal Home/dashboard. Only import when it's missing so
-          // returning users aren't yanked to the Profiles tab every launch
-          // (existing profiles auto-update on their own schedule).
-          final subscribeUrl = next.subscribeInfo?.subscribeUrl;
-          if (subscribeUrl != null && subscribeUrl.isNotEmpty) {
-            final exists = ref
-                .read(profilesProvider)
-                .any((p) => p.url == subscribeUrl);
-            if (!exists) {
-              // Adopt, not just import: a profile left selected from another
-              // account would otherwise stay the one in use.
-              ref
-                  .read(profilesActionProvider.notifier)
-                  .adoptAccountProfile(subscribeUrl)
-                  .then((_) {
-                    ref
-                        .read(currentPageLabelProvider.notifier)
-                        .toPage(PageLabel.dashboard);
-                  });
-            }
-          }
-        } else {
-          // No active plan (new or expired): route straight to Premium so the
-          // user can buy a package. Don't force this on users with a plan.
-          ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.premium);
+        _handleLoggedInTransition(next);
+      }
+    });
+
+    ref.listen(initProvider, (previous, next) {
+      if (next && previous != true && _pendingProfileAdoption) {
+        final currentAuth = ref.read(authProvider);
+        if (currentAuth.status == AuthStatus.loggedIn) {
+          _handleLoggedInTransition(currentAuth);
         }
+      }
+    });
+
+    ref.listen(isStartProvider, (previous, next) {
+      if (next && previous != true && ref.read(authProvider).isOffline) {
+        ref.read(authProvider.notifier).refresh();
       }
     });
 
@@ -91,8 +127,68 @@ class _AuthGateState extends ConsumerState<AuthGate> {
           ),
         };
       case AuthStatus.loggedIn:
-        return const HomePage();
+        return Material(
+          color: context.colorScheme.surface,
+          child: Column(
+            children: [
+              if (authState.isOffline)
+                _OfflineSessionBanner(
+                  onRetry: () => ref.read(authProvider.notifier).refresh(),
+                ),
+              const Expanded(child: HomePage()),
+            ],
+          ),
+        );
     }
+  }
+}
+
+class _OfflineSessionBanner extends StatelessWidget {
+  final VoidCallback onRetry;
+
+  const _OfflineSessionBanner({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = context.colorScheme;
+    return Material(
+      color: colorScheme.secondaryContainer,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Row(
+            children: [
+              Icon(
+                Icons.cloud_off_outlined,
+                size: 18,
+                color: colorScheme.onSecondaryContainer,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  context.appLocalizations.noNetwork,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSecondaryContainer,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  minimumSize: const Size(0, 32),
+                ),
+                onPressed: onRetry,
+                child: Text(context.appLocalizations.retry),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

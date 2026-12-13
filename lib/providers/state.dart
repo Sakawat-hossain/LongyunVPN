@@ -601,12 +601,14 @@ SharedState sharedState(Ref ref) {
           VM3(state.onlyStatisticsProxy, state.crashlytics, state.testUrl),
     ),
   );
-  final bypassDomain = ref.watch(
-    networkSettingProvider.select((state) => state.bypassDomain),
+  final networkVM2 = ref.watch(
+    networkSettingProvider.select(
+      (state) => VM2(state.bypassDomain, state.routeMode),
+    ),
   );
-  final clashConfigVM2 = ref.watch(
+  final clashConfigVM3 = ref.watch(
     patchClashConfigProvider.select(
-      (state) => VM2(state.tun.stack.name, state.mixedPort),
+      (state) => VM3(state.tun.stack.name, state.mixedPort, state.tun.routeAddress),
     ),
   );
   final vpnSetting = ref.watch(vpnSettingProvider);
@@ -615,8 +617,13 @@ SharedState sharedState(Ref ref) {
   final onlyStatisticsProxy = appSettingVM3.a;
   final crashlytics = appSettingVM3.b;
   final testUrl = appSettingVM3.c;
-  final stack = clashConfigVM2.a;
-  final port = clashConfigVM2.b;
+  final bypassDomain = networkVM2.a;
+  final routeMode = networkVM2.b;
+  final stack = clashConfigVM3.a;
+  final port = clashConfigVM3.b;
+  final routeAddress = routeMode == RouteMode.bypassPrivate
+      ? defaultBypassPrivateRouteAddress
+      : clashConfigVM3.c;
   return SharedState(
     currentProfileName: currentProfileName,
     onlyStatisticsProxy: onlyStatisticsProxy,
@@ -635,6 +642,7 @@ SharedState sharedState(Ref ref) {
       accessControlProps: vpnSetting.accessControlProps,
       allowBypass: vpnSetting.allowBypass,
       bypassDomain: bypassDomain,
+      routeAddress: routeAddress,
     ),
   );
 }

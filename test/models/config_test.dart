@@ -314,7 +314,7 @@ void _localeDefaults() {
       // .first. Bengali, Hindi and Arabic are not shipped; they must land on
       // English rather than on whichever translation happens to sort first.
       expect(
-        AppLocalizations.delegate.supportedLocales.first.languageCode,
+        AppLocalizations.supportedLocales.first.languageCode,
         'en',
       );
     });

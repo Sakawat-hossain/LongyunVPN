@@ -74,7 +74,7 @@ class Permissions {
         final res = await WifiSsidManager.instance.requestPermission();
         globalState.rootRef.read(locationPermissionsProvider.notifier).value =
             res;
-        if (res != WifiSsidPermission.granted) {
+        if (res == WifiSsidPermission.granted) {
           final ssid = await WifiSsidManager.instance.getSsid();
           globalState.rootRef.read(currentSSIDProvider.notifier).value = ssid;
         }

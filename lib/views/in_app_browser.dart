@@ -25,6 +25,7 @@ Future<void> openInApp(
   BuildContext context, {
   required String url,
   required String title,
+  bool autoCloseOnReturnUrl = false,
 }) async {
   if (!_hasInAppBrowser) {
     await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
@@ -70,7 +71,11 @@ Future<void> openInApp(
   if (!context.mounted) return;
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => InAppBrowserView(url: url, title: title),
+      builder: (_) => InAppBrowserView(
+        url: url,
+        title: title,
+        autoCloseOnReturnUrl: autoCloseOnReturnUrl,
+      ),
     ),
   );
 }
@@ -281,8 +286,14 @@ class _OpenTargetCardState extends State<_OpenTargetCard> {
 class InAppBrowserView extends StatefulWidget {
   final String url;
   final String title;
+  final bool autoCloseOnReturnUrl;
 
-  const InAppBrowserView({super.key, required this.url, required this.title});
+  const InAppBrowserView({
+    super.key,
+    required this.url,
+    required this.title,
+    this.autoCloseOnReturnUrl = false,
+  });
 
   @override
   State<InAppBrowserView> createState() => _InAppBrowserViewState();
@@ -304,6 +315,13 @@ Future<void>? _webViewEnvironmentInit;
 /// creation, which surfaces as a broken screen rather than something the user
 /// can act on, so this lets the page offer the system browser instead.
 bool _webViewEnvironmentFailed = false;
+
+bool get isWebViewEnvironmentFailed => _webViewEnvironmentFailed;
+
+Future<WebViewEnvironment?> ensureSharedWebViewEnvironment() async {
+  await _ensureWebViewEnvironment();
+  return _webViewEnvironment;
+}
 
 Future<void> _ensureWebViewEnvironment() async {
   if (!Platform.isWindows || _webViewEnvironment != null) return;
@@ -334,6 +352,19 @@ class _InAppBrowserViewState extends State<InAppBrowserView> {
   // whether anything was happening.
   bool _loading = true;
   bool _failed = false;
+  bool _leftInitialUrl = false;
+  bool _closing = false;
+
+  bool _isPanelReturnUrl(Uri uri) {
+    final panelUri = Uri.tryParse(xboardBaseUrl);
+    if (panelUri == null || uri.host != panelUri.host) return false;
+    final lower = uri.toString().toLowerCase();
+    return lower.contains('#/order') ||
+        lower.contains('/order/') ||
+        lower.contains('trade_no=') ||
+        lower.contains('out_trade_no=') ||
+        lower.contains('#/dashboard');
+  }
 
   @override
   void initState() {
@@ -447,8 +478,31 @@ class _InAppBrowserViewState extends State<InAppBrowserView> {
                     onProgressChanged: (_, progress) {
                       if (mounted) setState(() => _progress = progress / 100);
                     },
-                    onLoadStop: (_, _) {
-                      if (mounted) setState(() => _loading = false);
+                    onLoadStop: (_, url) {
+                      if (!mounted) return;
+                      setState(() => _loading = false);
+                      if (widget.autoCloseOnReturnUrl &&
+                          !_closing &&
+                          url != null &&
+                          _leftInitialUrl &&
+                          _isPanelReturnUrl(url)) {
+                        _closing = true;
+                        Navigator.of(context).maybePop();
+                      }
+                    },
+                    onUpdateVisitedHistory: (_, url, _) {
+                      if (url != null && url.toString() != widget.url) {
+                        _leftInitialUrl = true;
+                      }
+                      if (widget.autoCloseOnReturnUrl &&
+                          !_closing &&
+                          mounted &&
+                          url != null &&
+                          _leftInitialUrl &&
+                          _isPanelReturnUrl(url)) {
+                        _closing = true;
+                        Navigator.of(context).maybePop();
+                      }
                     },
                     onReceivedError: (_, request, error) {
                       commonPrint.log(
@@ -465,12 +519,30 @@ class _InAppBrowserViewState extends State<InAppBrowserView> {
                         });
                       }
                     },
+                    onCreateWindow: (controller, createWindowAction) async {
+                      final uri = createWindowAction.request.url;
+                      if (uri == null) return false;
+                      if (uri.scheme == 'http' || uri.scheme == 'https') {
+                        await controller.loadUrl(
+                          urlRequest: createWindowAction.request,
+                        );
+                      } else {
+                        await launchUrl(
+                          Uri.parse(uri.toString()),
+                          mode: LaunchMode.externalApplication,
+                        );
+                      }
+                      return false;
+                    },
                     // Gateways often redirect to a wallet/bank app via a custom
                     // scheme, which the webview itself can't load — hand those to the
                     // OS instead of dead-ending the payment.
                     shouldOverrideUrlLoading: (_, action) async {
                       final uri = action.request.url;
                       if (uri == null) return NavigationActionPolicy.ALLOW;
+                      if (uri.toString() != widget.url) {
+                        _leftInitialUrl = true;
+                      }
                       if (uri.scheme == 'http' || uri.scheme == 'https') {
                         return NavigationActionPolicy.ALLOW;
                       }

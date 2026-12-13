@@ -12,6 +12,7 @@ export 'firebase.dart';
 export 'fixed.dart';
 export 'function.dart';
 export 'future.dart';
+export 'helper_client.dart';
 export 'http.dart';
 export 'icons.dart';
 export 'indexing.dart';

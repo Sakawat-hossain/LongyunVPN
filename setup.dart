@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/args.dart';
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 const _allTargets = <String, String>{
@@ -337,20 +338,39 @@ Future<int> _ensureLinuxDependencies(String arch) async {
 
   if (arch == 'amd64') {
     const appimagetool = '/usr/local/bin/appimagetool';
+    const expectedSha256 =
+        'e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03';
     if (File(appimagetool).existsSync()) {
-      stdout.writeln('appimagetool already installed, skipping.');
-      return 0;
+      final existingDigest =
+          (await sha256.bind(File(appimagetool).openRead()).first).toString();
+      if (existingDigest == expectedSha256) {
+        stdout.writeln('appimagetool already installed and verified, skipping.');
+        return 0;
+      }
+      stderr.writeln(
+        'Existing appimagetool checksum mismatch ($existingDigest); re-downloading.',
+      );
     }
-    stdout.writeln('Downloading appimagetool...');
-    final downloadName = arch == 'amd64' ? 'x86_64' : 'aarch64';
+    stdout.writeln('Downloading appimagetool 1.9.1...');
     final dlResult = await Process.run('wget', [
       '-O',
       appimagetool,
-      'https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-$downloadName.AppImage',
+      'https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage',
     ]);
     if (dlResult.exitCode != 0) {
       stderr.write(dlResult.stderr);
       return dlResult.exitCode;
+    }
+    final actualDigest =
+        (await sha256.bind(File(appimagetool).openRead()).first).toString();
+    if (actualDigest != expectedSha256) {
+      stderr.writeln(
+        'appimagetool SHA256 mismatch: expected $expectedSha256, got $actualDigest',
+      );
+      try {
+        await File(appimagetool).delete();
+      } catch (_) {}
+      return 1;
     }
     await Process.run('chmod', ['+x', appimagetool]);
   }

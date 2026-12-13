@@ -171,7 +171,7 @@ abstract class ProxyProvider with _$ProxyProvider {
 @freezed
 abstract class Sniffer with _$Sniffer {
   const factory Sniffer({
-    @Default(false) bool enable,
+    @Default(true) bool enable,
     @Default(true) @JsonKey(name: 'override-destination') bool overrideDest,
     @Default([]) List<String> sniffing,
     @Default([]) @JsonKey(name: 'force-domain') List<String> forceDomain,
@@ -271,7 +271,7 @@ abstract class Dns with _$Dns {
     @Default(false) @JsonKey(name: 'prefer-h3') bool preferH3,
     @Default(true) @JsonKey(name: 'use-hosts') bool useHosts,
     @Default(true) @JsonKey(name: 'use-system-hosts') bool useSystemHosts,
-    @Default(false) @JsonKey(name: 'respect-rules') bool respectRules,
+    @Default(true) @JsonKey(name: 'respect-rules') bool respectRules,
     @Default(false) bool ipv6,
     @Default(['223.5.5.5'])
     @JsonKey(name: 'default-nameserver')
@@ -295,7 +295,7 @@ abstract class Dns with _$Dns {
     @Default(['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'])
     List<String> nameserver,
     @Default(['tls://8.8.4.4', 'tls://1.1.1.1']) List<String> fallback,
-    @Default(['https://doh.pub/dns-query'])
+    @Default(['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'])
     @JsonKey(name: 'proxy-server-nameserver')
     List<String> proxyServerNameserver,
     @Default(FallbackFilter())

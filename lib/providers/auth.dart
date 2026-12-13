@@ -1,6 +1,8 @@
+import 'dart:async' show AsyncError, ParallelWaitError;
+
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' hide AsyncError;
 
 enum AuthStatus { unknown, loggedOut, loggedIn }
 
@@ -10,6 +12,7 @@ class AuthState {
   final XboardUserInfo? userInfo;
   final XboardSubscribeInfo? subscribeInfo;
   final bool isLoading;
+  final bool isOffline;
   final String? error;
 
   const AuthState({
@@ -18,6 +21,7 @@ class AuthState {
     this.userInfo,
     this.subscribeInfo,
     this.isLoading = false,
+    this.isOffline = false,
     this.error,
   });
 
@@ -49,6 +53,7 @@ class AuthState {
     XboardUserInfo? userInfo,
     XboardSubscribeInfo? subscribeInfo,
     bool? isLoading,
+    bool? isOffline,
     String? error,
   }) {
     return AuthState(
@@ -57,6 +62,7 @@ class AuthState {
       userInfo: userInfo ?? this.userInfo,
       subscribeInfo: subscribeInfo ?? this.subscribeInfo,
       isLoading: isLoading ?? this.isLoading,
+      isOffline: isOffline ?? this.isOffline,
       error: error,
     );
   }
@@ -69,9 +75,20 @@ class AuthNotifier extends Notifier<AuthState> {
     return const AuthState(status: AuthStatus.unknown);
   }
 
+  Future<void> _saveSessionSnapshots(
+    XboardUserInfo userInfo,
+    XboardSubscribeInfo subscribeInfo,
+  ) async {
+    await (
+      preferences.setXboardUserSnapshot(userInfo),
+      preferences.setXboardSubscribeSnapshot(subscribeInfo),
+    ).wait;
+  }
+
   Future<void> _restoreSession() async {
     final token = await preferences.getXboardToken();
     if (token == null || token.isEmpty) {
+      await preferences.clearXboardSessionSnapshots();
       state = const AuthState(status: AuthStatus.loggedOut);
       return;
     }
@@ -90,11 +107,13 @@ class AuthNotifier extends Notifier<AuthState> {
           xboardApi.getUserInfo(),
           xboardApi.getSubscribe(),
         ).wait;
+        await _saveSessionSnapshots(userInfo, subscribeInfo);
         state = AuthState(
           status: AuthStatus.loggedIn,
           email: userInfo.email,
           userInfo: userInfo,
           subscribeInfo: subscribeInfo,
+          isOffline: false,
         );
         return;
       } catch (e) {
@@ -113,25 +132,50 @@ class AuthNotifier extends Notifier<AuthState> {
     // launch (or refresh) restores the session by itself.
     if (_isAuthFailure(lastError)) {
       await preferences.clearXboardToken();
+      await preferences.clearXboardSessionSnapshots();
       xboardApi.setToken(null);
-    } else {
+      state = const AuthState(status: AuthStatus.loggedOut);
+      return;
+    }
+
+    final cachedUser = await preferences.getXboardUserSnapshot();
+    final cachedSubscribe = await preferences.getXboardSubscribeSnapshot();
+    if (cachedUser != null || cachedSubscribe != null) {
       commonPrint.log(
-        'session restore failed, keeping token: $lastError',
+        'session restore failed, using cached offline snapshot: $lastError',
         logLevel: LogLevel.warning,
       );
+      state = AuthState(
+        status: AuthStatus.loggedIn,
+        email: cachedUser?.email,
+        userInfo: cachedUser,
+        subscribeInfo: cachedSubscribe,
+        isOffline: true,
+        error: lastError?.toString(),
+      );
+      return;
     }
+
+    commonPrint.log(
+      'session restore failed, keeping token: $lastError',
+      logLevel: LogLevel.warning,
+    );
     state = const AuthState(status: AuthStatus.loggedOut);
   }
 
   /// True only when the panel answered and rejected the token (401/403), as
   /// opposed to the request never getting through.
   static bool _isAuthFailure(Object? error) {
-    final wrapped = error is ParallelWaitError ? error.errors : error;
-    if (wrapped is XboardApiException) return wrapped.isAuthFailure;
-    if (wrapped is Iterable) {
-      return wrapped.any(
-        (e) => e is XboardApiException && e.isAuthFailure,
-      );
+    if (error == null) return false;
+    if (error is XboardApiException) return error.isAuthFailure;
+    if (error is AsyncError) return _isAuthFailure(error.error);
+    if (error is ParallelWaitError) return _isAuthFailure(error.errors);
+    if (error is Iterable) return error.any(_isAuthFailure);
+    if (error case (final a, final b)) {
+      return _isAuthFailure(a) || _isAuthFailure(b);
+    }
+    if (error case (final a, final b, final c)) {
+      return _isAuthFailure(a) || _isAuthFailure(b) || _isAuthFailure(c);
     }
     return false;
   }
@@ -158,18 +202,23 @@ class AuthNotifier extends Notifier<AuthState> {
         // stale token on disk, and the next launch would restore the session
         // they just asked not to keep.
         await preferences.clearXboardToken();
+        await preferences.clearXboardSessionSnapshots();
       }
       // Sequential here (not parallelized) so a failing panel call surfaces its
       // own XboardApiException message to the login UI rather than a wrapped
       // ParallelWaitError.
       final userInfo = await xboardApi.getUserInfo();
       final subscribeInfo = await xboardApi.getSubscribe();
+      if (remember) {
+        await _saveSessionSnapshots(userInfo, subscribeInfo);
+      }
       state = AuthState(
         status: AuthStatus.loggedIn,
         email: userInfo.email,
         userInfo: userInfo,
         subscribeInfo: subscribeInfo,
         isLoading: false,
+        isOffline: false,
       );
       return true;
     } catch (e) {
@@ -183,6 +232,8 @@ class AuthNotifier extends Notifier<AuthState> {
     String password, {
     String? emailCode,
     String? inviteCode,
+    String captchaField = 'recaptcha_data',
+    String? captchaToken,
   }) async {
     state = state.copyWith(isLoading: true, error: null);
     try {
@@ -191,6 +242,8 @@ class AuthNotifier extends Notifier<AuthState> {
         password,
         emailCode: emailCode,
         inviteCode: inviteCode,
+        captchaField: captchaField,
+        captchaToken: captchaToken,
       );
       state = state.copyWith(isLoading: false);
       return await login(email, password);
@@ -202,6 +255,7 @@ class AuthNotifier extends Notifier<AuthState> {
 
   Future<void> logout() async {
     await preferences.clearXboardToken();
+    await preferences.clearXboardSessionSnapshots();
     xboardApi.setToken(null);
     state = const AuthState(status: AuthStatus.loggedOut);
   }
@@ -213,11 +267,29 @@ class AuthNotifier extends Notifier<AuthState> {
         xboardApi.getUserInfo(),
         xboardApi.getSubscribe(),
       ).wait;
-      state = state.copyWith(userInfo: userInfo, subscribeInfo: subscribeInfo);
+      await _saveSessionSnapshots(userInfo, subscribeInfo);
+      state = state.copyWith(
+        email: userInfo.email,
+        userInfo: userInfo,
+        subscribeInfo: subscribeInfo,
+        isOffline: false,
+        error: null,
+      );
     } catch (e) {
+      if (_isAuthFailure(e)) {
+        commonPrint.log(
+          'account session rejected on refresh, signing out: $e',
+          logLevel: LogLevel.warning,
+        );
+        await logout();
+        return;
+      }
       // Non-fatal: keep the existing session/state, just note why a background
       // refresh didn't land.
       commonPrint.log('account refresh failed: $e');
+      if (state.isOffline) {
+        state = state.copyWith(error: e.toString());
+      }
     }
   }
 

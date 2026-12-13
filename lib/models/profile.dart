@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -24,12 +25,17 @@ abstract class SubscriptionInfo with _$SubscriptionInfo {
       _$SubscriptionInfoFromJson(json);
 
   factory SubscriptionInfo.formHString(String? info) {
-    if (info == null) return const SubscriptionInfo();
+    if (info == null || info.trim().isEmpty) return const SubscriptionInfo();
     final list = info.split(';');
     final Map<String, int?> map = {};
     for (final i in list) {
-      final keyValue = i.trim().split('=');
-      map[keyValue[0]] = int.tryParse(keyValue[1]);
+      final trimmed = i.trim();
+      if (trimmed.isEmpty) continue;
+      final eqIndex = trimmed.indexOf('=');
+      if (eqIndex <= 0) continue;
+      final key = trimmed.substring(0, eqIndex).trim().toLowerCase();
+      final value = trimmed.substring(eqIndex + 1).trim();
+      map[key] = num.tryParse(value)?.toInt();
     }
     return SubscriptionInfo(
       upload: map['upload'] ?? 0,
@@ -211,6 +217,7 @@ extension ProfileExtension on Profile {
   }
 
   Future<Profile> saveFile(Uint8List bytes) async {
+    validateRawConfigBytes(bytes);
     final path = await appPath.tempFilePath;
     final tempFile = File(path);
     await tempFile.safeWriteAsBytes(bytes);
@@ -232,5 +239,19 @@ extension ProfileExtension on Profile {
     final mFile = await file;
     await File(path).copy(mFile.path);
     return copyWith(lastUpdateDate: DateTime.now());
+  }
+}
+
+void validateRawConfigBytes(Uint8List bytes) {
+  if (bytes.isEmpty) {
+    throw 'Profile content is empty';
+  }
+  final previewLen = bytes.length > 512 ? 512 : bytes.length;
+  final preview = utf8
+      .decode(bytes.sublist(0, previewLen), allowMalformed: true)
+      .trimLeft()
+      .toLowerCase();
+  if (preview.startsWith('<!doctype') || preview.startsWith('<html')) {
+    throw 'Invalid profile: received an HTML page instead of configuration';
   }
 }

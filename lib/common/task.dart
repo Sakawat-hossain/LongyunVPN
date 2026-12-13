@@ -11,7 +11,8 @@ import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:path/path.dart';
+import 'package:path/path.dart' hide windows;
+import 'package:path/path.dart' as path_pkg show windows;
 
 Future<T> decodeJSONTask<T>(String data) async {
   return compute<String, T>(_decodeJSON, data);
@@ -180,6 +181,24 @@ Future<VM2<String, String>> _makeRealProfileTask(
   // as "it used to be fast, now it isn't". A profile that sets its own mtu is
   // still respected, because nothing here overwrites it.
   rawConfig['geodata-loader'] = realPatchConfig.geodataLoader.name;
+  rawConfig['sniffer'] ??= {
+    'enable': true,
+    'override-destination': true,
+    'parse-pure-ip': true,
+    'force-dns-mapping': true,
+    'sniff': {
+      'HTTP': {
+        'ports': ['80', '8080-8880'],
+        'override-destination': true,
+      },
+      'TLS': {
+        'ports': ['443', '8443'],
+      },
+      'QUIC': {
+        'ports': ['443', '8443'],
+      },
+    },
+  };
   if (rawConfig['sniffer']?['sniff'] != null) {
     for (final value in (rawConfig['sniffer']?['sniff'] as Map).values) {
       if (value['ports'] != null && value['ports'] is List) {
@@ -253,12 +272,7 @@ Future<VM2<String, String>> _makeRealProfileTask(
   final isEnableDns = rawConfig['dns']['enable'] == true;
   const systemDns = 'system://';
   if (overrideDns || !isEnableDns) {
-    final dns = switch (!isEnableDns) {
-      true => realPatchConfig.dns.copyWith(
-        nameserver: [...realPatchConfig.dns.nameserver, systemDns],
-      ),
-      false => realPatchConfig.dns,
-    };
+    final dns = realPatchConfig.dns;
     rawConfig['dns'] = dns.toJson();
     rawConfig['dns']['nameserver-policy'] = {};
     for (final entry in dns.nameserverPolicy.entries) {
@@ -266,12 +280,14 @@ Future<VM2<String, String>> _makeRealProfileTask(
           entry.value.splitByMultipleSeparators;
     }
   }
-  if (appendSystemDns) {
-    final List<String> nameserver = List<String>.from(
-      rawConfig['dns']['nameserver'] ?? [],
+  if (appendSystemDns || !isEnableDns) {
+    // Route local/DIRECT lookups only via direct-nameserver rather than mixing
+    // system:// into the primary nameserver list (which leaks foreign DNS).
+    final List<String> directNameserver = List<String>.from(
+      rawConfig['dns']['direct-nameserver'] ?? [],
     );
-    if (!nameserver.contains(systemDns)) {
-      rawConfig['dns']['nameserver'] = [...nameserver, systemDns];
+    if (!directNameserver.contains(systemDns)) {
+      rawConfig['dns']['direct-nameserver'] = [...directNameserver, systemDns];
     }
   }
   List<String> rules = [];
@@ -693,6 +709,29 @@ Future<MigrationData> restoreTask() async {
   );
 }
 
+String? resolveSafeArchiveEntryPath(String restoreDir, String entryName) {
+  final normalizedRestoreDir = normalize(restoreDir);
+  final cleanName = entryName.replaceAll('\\', '/');
+  if (cleanName.isEmpty ||
+      cleanName.startsWith('/') ||
+      RegExp(r'^[a-zA-Z]:').hasMatch(cleanName) ||
+      posix.isAbsolute(cleanName) ||
+      path_pkg.windows.isAbsolute(cleanName) ||
+      path_pkg.windows.rootPrefix(cleanName).isNotEmpty ||
+      isAbsolute(cleanName)) {
+    return null;
+  }
+  final segments = cleanName.split('/');
+  if (segments.any((s) => s == '..')) {
+    return null;
+  }
+  final outPath = normalize(joinAll([normalizedRestoreDir, ...segments]));
+  if (!isWithin(normalizedRestoreDir, outPath)) {
+    return null;
+  }
+  return outPath;
+}
+
 Future<MigrationData> _restoreTask(RootIsolateToken token) async {
   BackgroundIsolateBinaryMessenger.ensureInitialized(token);
   final backupFilePath = await appPath.backupFilePath;
@@ -701,10 +740,19 @@ Future<MigrationData> _restoreTask(RootIsolateToken token) async {
   final zipDecoder = ZipDecoder();
   final input = InputFileStream(backupFilePath);
   final archive = zipDecoder.decodeStream(input);
-  final dir = Directory(restoreDirPath);
+  final normalizedRestoreDir = normalize(restoreDirPath);
+  final dir = Directory(normalizedRestoreDir);
   await dir.create(recursive: true);
   for (final file in archive.files) {
-    final outPath = join(restoreDirPath, posix.normalize(file.name));
+    if (!file.isFile) continue;
+    final outPath = resolveSafeArchiveEntryPath(
+      normalizedRestoreDir,
+      file.name,
+    );
+    if (outPath == null) {
+      throw currentAppLocalizations.invalidBackupFile;
+    }
+    await File(outPath).parent.create(recursive: true);
     final outputStream = OutputFileStream(outPath);
     file.writeContent(outputStream);
     await outputStream.close();

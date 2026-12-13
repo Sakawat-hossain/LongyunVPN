@@ -171,18 +171,23 @@ class VpnService : SystemVpnService(), ManagedService {
             logTag = "addRoute4",
         )
 
-        if (options.ipv6) {
-            try {
-                val ipv6Address = IPV6_ADDRESS.toCIDR()
-                addAddress(ipv6Address.address, ipv6Address.prefixLength)
-            } catch (_: Exception) {
-                GlobalState.log("IPv6 VPN address is not supported")
+        // Always assign a tunnel IPv6 address and route even when IPv6 proxy
+        // support is off so dual-stack networks cannot leak native IPv6 outside
+        // the VPN interface.
+        try {
+            val ipv6Address = IPV6_ADDRESS.toCIDR()
+            addAddress(ipv6Address.address, ipv6Address.prefixLength)
+            if (options.ipv6) {
+                addRoutes(
+                    routes = options::getIpv6RouteAddress,
+                    fallbackAddress = NET_ANY6,
+                    logTag = "addRoute6",
+                )
+            } else {
+                addRoute(NET_ANY6, 0)
             }
-            addRoutes(
-                routes = options::getIpv6RouteAddress,
-                fallbackAddress = NET_ANY6,
-                logTag = "addRoute6",
-            )
+        } catch (_: Exception) {
+            GlobalState.log("IPv6 VPN address is not supported")
         }
     }
 
@@ -208,8 +213,10 @@ class VpnService : SystemVpnService(), ManagedService {
 
     private fun Builder.addDnsServers(options: VpnOptions) {
         addDnsServer(DNS)
-        if (options.ipv6) {
+        try {
             addDnsServer(DNS6)
+        } catch (_: Exception) {
+            // Ignore on IPv4-only kernels where IPv6 TUN isn't supported.
         }
     }
 
@@ -290,6 +297,6 @@ class VpnService : SystemVpnService(), ManagedService {
         private const val NET_ANY = "0.0.0.0"
         private const val NET_ANY6 = "::"
         private const val LOCAL_HOST = "127.0.0.1"
-        private const val MTU = 9000
+        private const val MTU = 1500
     }
 }

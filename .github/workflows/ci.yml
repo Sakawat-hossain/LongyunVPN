@@ -77,16 +77,50 @@ jobs:
 
       # CGO off matches the desktop build; the cgo-only files (lib.go, bride.go)
       # are Android's and are covered by the release job's NDK build.
-      - name: Build and vet
+      - name: Build, vet, and test
         working-directory: core
         env:
           CGO_ENABLED: 0
         run: |
           go build ./...
           go vet ./...
+          go test ./...
+
+  android-tests:
+    name: android unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Fetch tray_manager submodule
+        run: git submodule update --init plugins/tray_manager
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.9
+          cache: true
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Configure local.properties & run JVM unit tests
+        working-directory: android
+        run: |
+          echo "flutter.sdk=${FLUTTER_ROOT}" > local.properties
+          chmod +x gradlew
+          ./gradlew :common:testDebugUnitTest :service:testDebugUnitTest :app:testDebugUnitTest
 
   helper:
-    name: rust helper check
+    name: rust helper & ffi check
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -94,15 +128,51 @@ jobs:
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            services/helper
+            plugins/rust_api/rust
+
+      # Compiles and tests the cross-platform service logic (hub.rs / main.rs).
+      - name: helper check, clippy & test
+        working-directory: services/helper
+        run: |
+          cargo check --all-targets
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+      - name: rust_api check, clippy & test
+        working-directory: plugins/rust_api/rust
+        run: |
+          cargo check --all-targets
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+  helper-windows:
+    name: rust helper (windows-service)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: services/helper
 
-      # Compiles the cross-platform service logic (hub.rs / main.rs) without the
-      # windows-service feature. build.rs supplies a default (empty) TOKEN, so no
-      # secret is needed just to type-check.
-      - name: cargo check
+      - name: helper windows-service check, clippy & test
         working-directory: services/helper
-        run: cargo check --all-targets
+        run: |
+          cargo check --features windows-service --all-targets
+          cargo clippy --features windows-service --all-targets -- -D warnings
+          cargo test --features windows-service

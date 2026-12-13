@@ -17,7 +17,6 @@ import 'package:longyunvpn/widgets/scaffold.dart';
 import 'package:longyunvpn/widgets/text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 class BackupAndRestore extends ConsumerStatefulWidget {
   const BackupAndRestore({super.key});
@@ -190,7 +189,10 @@ class _BackupAndRestoreState extends ConsumerState<BackupAndRestore>
       child: OptionsDialog<RestoreStrategy>(
         title: currentAppLocalizations.restoreStrategy,
         options: RestoreStrategy.values,
-        textBuilder: (mode) => Intl.message('restoreStrategy_${mode.name}'),
+        textBuilder: (mode) => localizedMessageByKey(
+          context.appLocalizations,
+          'restoreStrategy_${mode.name}',
+        ),
         value: restoreStrategy,
       ),
     );
@@ -340,7 +342,10 @@ class _BackupAndRestoreState extends ConsumerState<BackupAndRestore>
                     _handleUpdateRestoreStrategy();
                   },
                   child: Text(
-                    Intl.message('restoreStrategy_${restoreStrategy.name}'),
+                    localizedMessageByKey(
+                      appLocalizations,
+                      'restoreStrategy_${restoreStrategy.name}',
+                    ),
                   ),
                 ),
               );

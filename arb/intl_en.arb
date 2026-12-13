@@ -31,7 +31,7 @@
   "zh_CN": "Simplified Chinese",
   "theme": "Theme",
   "themeDesc": "Set dark mode,adjust the color",
-  "override": "Override",
+  "overrideConfig": "Override",
   "allowLan": "AllowLan",
   "allowLanDesc": "Allow access proxy through the LAN",
   "tun": "TUN",

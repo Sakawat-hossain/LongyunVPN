@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
+import 'package:longyunvpn/widgets/qr_code_view.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:longyunvpn/views/in_app_browser.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class PremiumView extends ConsumerStatefulWidget {
   const PremiumView({super.key});
@@ -43,6 +48,24 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
 
   Future<void> _onBuy(XboardPlan plan, String period) async {
     final l = context.appLocalizations;
+    final authBefore = ref.read(authProvider);
+    final isPlanSwitch =
+        period != xboardResetPeriod &&
+        authBefore.hasActiveSubscription &&
+        authBefore.userInfo?.planId != null &&
+        authBefore.userInfo?.planId != plan.id;
+    if (isPlanSwitch) {
+      final confirmed = await globalState.showMessage(
+        title: l.renewUpgrade,
+        message: const TextSpan(
+          text:
+              'Switching to a different plan will replace your current active '
+              'subscription under upgrade rules. Continue?',
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
     final methods = await _safe(
       () => ref.read(premiumProvider.notifier).loadPaymentMethods(),
     );
@@ -55,11 +78,19 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
     final result = await showModalBottomSheet<_CheckoutResult>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _CheckoutSheet(methods: methods),
+      builder: (_) => _CheckoutSheet(
+        methods: methods,
+        planId: plan.id,
+        period: period,
+        orderAmountCents: period == xboardResetPeriod
+            ? plan.resetPrice
+            : plan.periodPrices[period],
+        formatPrice: _formatPrice,
+      ),
     );
     if (result == null || !mounted) return;
 
-    final payUrl = await _safe(
+    final checkout = await _safe(
       () => ref
           .read(premiumProvider.notifier)
           .purchase(
@@ -73,50 +104,80 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
     // _safe returns null on error; distinguish from a legitimately-null URL by
     // checking the notifier's error.
     final error = ref.read(premiumProvider).error;
-    if (error != null) return;
+    if (error != null || checkout == null) return;
 
-    if (payUrl != null && payUrl.isNotEmpty) {
-      // Snapshot the plan before checkout. Coming back cannot be treated as
-      // "paid": refreshStatus() reports success for ANY active subscription, so
-      // a user who already had a plan and simply pressed Back was told their
-      // purchase went through and had the profile re-imported. Only a plan that
-      // actually changed — a later expiry, or a different plan — means money
-      // moved.
-      final before = ref.read(authProvider).subscribeInfo;
-      final beforeExpiry = before?.expiredAt;
-      final beforePlan = ref.read(authProvider).userInfo?.planId;
+    await _handleCheckoutFlow(checkout);
+  }
 
-      // Checkout runs inside the app. The in-app browser starts from a clean
-      // cache/cookie jar so a previous (or abandoned) order can't be replayed,
-      // and it exposes an "open in browser" action for gateways that need to
-      // hand off to a bank or wallet app.
-      await openInApp(context, url: payUrl, title: l.premium);
-      if (!mounted) return;
-
-      await ref.read(authProvider.notifier).refresh();
-      if (!mounted) return;
-      final auth = ref.read(authProvider);
-      final changed =
-          auth.subscribeInfo?.expiredAt != beforeExpiry ||
-          auth.userInfo?.planId != beforePlan;
-      if (changed) {
-        await _onRefresh();
-      } else {
-        // Nothing changed on the panel — the order may still be pending, or the
-        // user backed out. Say so instead of claiming a purchase, and leave the
-        // Refresh action for when the gateway settles.
-        //
-        // The history still has to be re-read: an order was created either way,
-        // and it is the only trace of it the user can get back to. Without this
-        // the Orders tab stayed as it was until someone refreshed by hand.
-        await ref.read(premiumProvider.notifier).loadOrders();
-        if (!mounted) return;
-        globalState.showNotifier(l.completePaymentInBrowser);
-      }
-    } else {
-      // No redirect — panel reports it already paid; verify right away.
+  Future<void> _handleCheckoutFlow(XboardCheckoutResult checkout) async {
+    final l = context.appLocalizations;
+    if (checkout.isPaid) {
       await _onRefresh();
+      return;
     }
+
+    final before = ref.read(authProvider).subscribeInfo;
+    final beforeExpiry = before?.expiredAt;
+    final beforePlan = ref.read(authProvider).userInfo?.planId;
+    final beforeUsed = (before?.u ?? 0) + (before?.d ?? 0);
+    final beforeTransfer = before?.transferEnable;
+
+    if (checkout.isQr) {
+      await _showQrPayloadDialog(
+        checkout.payload!,
+        tradeNo: ref.read(premiumProvider).pendingTradeNo,
+      );
+    } else if (checkout.isUrl) {
+      await openInApp(
+        context,
+        url: checkout.payload!,
+        title: l.premium,
+        autoCloseOnReturnUrl: true,
+      );
+    }
+    if (!mounted) return;
+
+    final pendingTradeNo = ref.read(premiumProvider).pendingTradeNo;
+    var orderSettled = false;
+    if (pendingTradeNo != null) {
+      try {
+        final status = await xboardApi.getOrderStatus(pendingTradeNo);
+        orderSettled =
+            PremiumNotifier.resultForStatus(status) ==
+            PendingOrderResult.activated;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+
+    await ref.read(authProvider.notifier).refresh();
+    if (!mounted) return;
+    final auth = ref.read(authProvider);
+    final afterUsed = (auth.subscribeInfo?.u ?? 0) + (auth.subscribeInfo?.d ?? 0);
+    final changed =
+        orderSettled ||
+        auth.subscribeInfo?.expiredAt != beforeExpiry ||
+        auth.userInfo?.planId != beforePlan ||
+        afterUsed < beforeUsed ||
+        auth.subscribeInfo?.transferEnable != beforeTransfer;
+    if (changed) {
+      await _onRefresh();
+    } else {
+      await ref.read(premiumProvider.notifier).loadOrders();
+      if (!mounted) return;
+      globalState.showNotifier(l.completePaymentInBrowser);
+    }
+  }
+
+  Future<void> _showQrPayloadDialog(
+    String payload, {
+    String? tradeNo,
+  }) async {
+    await globalState.showCommonDialog(
+      child: _QrPaymentDialog(
+        payload: payload,
+        tradeNo: tradeNo,
+      ),
+    );
   }
 
   Future<void> _onRefresh() async {
@@ -175,17 +236,21 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
         onRetry: () => ref.read(premiumProvider.notifier).loadPlans(),
       );
     }
-    // Plans buyable as new/renewal (the API also returns unsellable legacy
-    // plans, which we keep only to resolve the user's current plan for reset).
-    final sellablePlans = state.plans
-        .where((p) => p.sell && p.periodPrices.isNotEmpty)
-        .toList();
-
     // The user's current plan id — its card gets the extra "Reset traffic"
     // period chip (resetting traffic only makes sense for the plan you own).
     final activePlanId = auth.hasActiveSubscription
         ? auth.userInfo?.planId
         : null;
+
+    // Plans buyable as new/renewal, plus the user's current unsellable plan if
+    // it still offers a traffic reset.
+    final sellablePlans = state.plans
+        .where(
+          (p) =>
+              (p.sell && p.periodPrices.isNotEmpty) ||
+              (p.id == activePlanId && (p.resetPrice ?? 0) > 0),
+        )
+        .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -263,21 +328,29 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
         for (final plan in sellablePlans) ...[
-          _PlanCard(
-            plan: plan,
-            selectedPeriod:
-                _selectedPeriod[plan.id] ?? plan.periodPrices.keys.first,
-            formatPrice: _formatPrice,
-            busy: state.isPurchasing,
-            isCurrent: plan.id == activePlanId,
-            resetPriceCents: plan.id == activePlanId ? plan.resetPrice : null,
-            onPeriodChange: (period) =>
-                setState(() => _selectedPeriod[plan.id] = period),
-            onBuy: () => _onBuy(
-              plan,
-              _selectedPeriod[plan.id] ?? plan.periodPrices.keys.first,
-            ),
-          ),
+          () {
+            final isCurrent = plan.id == activePlanId;
+            final canRenewPeriods = !isCurrent || plan.renew;
+            final defaultPeriod = canRenewPeriods && plan.periodPrices.isNotEmpty
+                ? plan.periodPrices.keys.first
+                : ((plan.resetPrice ?? 0) > 0
+                      ? xboardResetPeriod
+                      : (plan.periodPrices.isNotEmpty
+                            ? plan.periodPrices.keys.first
+                            : xboardResetPeriod));
+            final selectedPeriod = _selectedPeriod[plan.id] ?? defaultPeriod;
+            return _PlanCard(
+              plan: plan,
+              selectedPeriod: selectedPeriod,
+              formatPrice: _formatPrice,
+              busy: state.isPurchasing,
+              isCurrent: isCurrent,
+              resetPriceCents: isCurrent ? plan.resetPrice : null,
+              onPeriodChange: (period) =>
+                  setState(() => _selectedPeriod[plan.id] = period),
+              onBuy: () => _onBuy(plan, selectedPeriod),
+            );
+          }(),
           const SizedBox(height: 16),
         ],
       ],
@@ -331,21 +404,22 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
     final result = await showModalBottomSheet<_CheckoutResult>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _CheckoutSheet(methods: methods, showCoupon: false),
+      builder: (_) => _CheckoutSheet(
+        methods: methods,
+        showCoupon: false,
+        orderAmountCents: order.totalAmount,
+        formatPrice: _formatPrice,
+      ),
     );
     if (result == null || !mounted) return;
 
-    final payUrl = await _safe(
+    final checkout = await _safe(
       () => ref
           .read(premiumProvider.notifier)
           .checkoutExisting(tradeNo: order.tradeNo, methodId: result.method.id),
     );
-    if (!mounted) return;
-    if (payUrl != null && payUrl.isNotEmpty) {
-      await openInApp(context, url: payUrl, title: l.premium);
-      if (!mounted) return;
-    }
-    await _onRefresh();
+    if (!mounted || checkout == null) return;
+    await _handleCheckoutFlow(checkout);
   }
 
   Future<void> _onCancelOrder(XboardOrder order) async {
@@ -685,7 +759,9 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isReset = selectedPeriod == xboardResetPeriod;
+    final canRenew = !isCurrent || plan.renew;
     final price = isReset ? resetPriceCents : plan.periodPrices[selectedPeriod];
+    final buyDisabled = busy || price == null || (!isReset && !canRenew);
     // The plan the user owns is marked three ways: the "Current plan" chip, a
     // faint diagonal wash, and this border. It used to be 2pt of full-strength
     // primary, which on the light container read as a hard bright outline
@@ -804,7 +880,9 @@ class _PlanCard extends StatelessWidget {
                 for (final entry in plan.periodPrices.entries)
                   ChoiceChip(
                     selected: entry.key == selectedPeriod,
-                    onSelected: busy ? null : (_) => onPeriodChange(entry.key),
+                    onSelected: (busy || !canRenew)
+                        ? null
+                        : (_) => onPeriodChange(entry.key),
                     label: Text(
                       '${_periodLabel(context, entry.key)} · '
                       '${formatPrice(entry.value)}',
@@ -832,7 +910,7 @@ class _PlanCard extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: FilledButton(
-                onPressed: busy ? null : onBuy,
+                onPressed: buyDisabled ? null : onBuy,
                 child: Text(
                   price == null
                       ? context.appLocalizations.buy
@@ -854,14 +932,150 @@ class _CheckoutResult {
   const _CheckoutResult({required this.method, this.coupon});
 }
 
+class _QrPaymentDialog extends StatefulWidget {
+  final String payload;
+  final String? tradeNo;
+
+  const _QrPaymentDialog({required this.payload, this.tradeNo});
+
+  @override
+  State<_QrPaymentDialog> createState() => _QrPaymentDialogState();
+}
+
+class _QrPaymentDialogState extends State<_QrPaymentDialog> {
+  Timer? _pollTimer;
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final tradeNo = widget.tradeNo;
+    if (tradeNo != null && tradeNo.isNotEmpty) {
+      _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
+        if (!mounted || _checking) return;
+        _checking = true;
+        try {
+          final status = await xboardApi.getOrderStatus(tradeNo);
+          if (!mounted) return;
+          if (PremiumNotifier.resultForStatus(status) ==
+              PendingOrderResult.activated) {
+            _pollTimer?.cancel();
+            Navigator.of(context, rootNavigator: true).pop(true);
+          }
+        } catch (_) {
+        } finally {
+          _checking = false;
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final uri = Uri.tryParse(widget.payload);
+    final canLaunchExternal =
+        uri != null && uri.scheme.isNotEmpty && uri.scheme != 'about';
+    return CommonDialog(
+      title: l.checkout,
+      actions: [
+        if (canLaunchExternal)
+          TextButton(
+            onPressed: () {
+              launchUrl(uri, mode: LaunchMode.externalApplication);
+            },
+            child: Text(l.continueToPayment),
+          ),
+        FilledButton(
+          onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
+          child: Text(l.ivePaid),
+        ),
+      ],
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Scan with your payment app to finish checkout:',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            QrCodeView(data: widget.payload),
+            const SizedBox(height: 12),
+            if (widget.tradeNo != null)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const SizedBox.square(
+                    dimension: 12,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    l.waitingForPayment,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: SelectableText(
+                widget.payload,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: widget.payload));
+                  globalState.showNotifier(l.copySuccess);
+                },
+                icon: const Icon(Icons.copy, size: 16),
+                label: Text(l.copy),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _CheckoutSheet extends StatefulWidget {
   final List<XboardPaymentMethod> methods;
+  final int? planId;
+  final String? period;
 
   /// Off when paying an order that already exists: its price was fixed when it
   /// was created, and a coupon field there would take input the panel ignores.
   final bool showCoupon;
+  final int? orderAmountCents;
+  final String Function(int cents) formatPrice;
 
-  const _CheckoutSheet({required this.methods, this.showCoupon = true});
+  const _CheckoutSheet({
+    required this.methods,
+    this.planId,
+    this.period,
+    required this.formatPrice,
+    this.showCoupon = true,
+    this.orderAmountCents,
+  });
 
   @override
   State<_CheckoutSheet> createState() => _CheckoutSheetState();
@@ -870,6 +1084,9 @@ class _CheckoutSheet extends StatefulWidget {
 class _CheckoutSheetState extends State<_CheckoutSheet> {
   late XboardPaymentMethod _method = widget.methods.first;
   final _couponController = TextEditingController();
+  XboardCoupon? _appliedCoupon;
+  String? _couponError;
+  bool _checkingCoupon = false;
 
   @override
   void dispose() {
@@ -877,9 +1094,80 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
     super.dispose();
   }
 
+  int get _discountCents {
+    final base = widget.orderAmountCents;
+    if (base == null || base <= 0 || _appliedCoupon == null) return 0;
+    return _appliedCoupon!.discountFenFor(base);
+  }
+
+  int? get _discountedBaseCents {
+    final base = widget.orderAmountCents;
+    if (base == null) return null;
+    return (base - _discountCents).clamp(0, base);
+  }
+
+  int _feeCentsFor(XboardPaymentMethod method, int baseAmount) {
+    if (baseAmount <= 0 || !method.hasFee) return 0;
+    return (baseAmount * (method.handlingFeePercent / 100)).round() +
+        method.handlingFeeFixed;
+  }
+
+  Future<void> _applyCoupon() async {
+    final code = _couponController.text.trim();
+    if (code.isEmpty || widget.planId == null || widget.period == null) {
+      return;
+    }
+    setState(() {
+      _checkingCoupon = true;
+      _couponError = null;
+    });
+    try {
+      final coupon = await xboardApi.checkCoupon(
+        code: code,
+        planId: widget.planId!,
+        period: widget.period!,
+      );
+      if (!mounted) return;
+      setState(() {
+        _appliedCoupon = coupon;
+        _checkingCoupon = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _appliedCoupon = null;
+        _couponError = e.toString();
+        _checkingCoupon = false;
+      });
+    }
+  }
+
+  String? _feeSubtitle(XboardPaymentMethod method) {
+    if (!method.hasFee) return null;
+    final parts = <String>[
+      if (method.handlingFeePercent > 0) '${method.handlingFeePercent}%',
+      if (method.handlingFeeFixed > 0)
+        widget.formatPrice(method.handlingFeeFixed),
+    ];
+    final feeText = parts.join(' + ');
+    final baseAmount = _discountedBaseCents;
+    if (baseAmount == null || baseAmount <= 0) {
+      return 'Fee: +$feeText';
+    }
+    final feeCents = _feeCentsFor(method, baseAmount);
+    return 'Fee: +${widget.formatPrice(feeCents)} ($feeText)';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final baseCents = widget.orderAmountCents;
+    final discountedBase = _discountedBaseCents;
+    final feeCents = discountedBase != null
+        ? _feeCentsFor(_method, discountedBase)
+        : 0;
+    final totalDue = discountedBase != null ? discountedBase + feeCents : null;
+
     return SafeArea(
       child: Padding(
         // Lift above the keyboard when the coupon field is focused.
@@ -889,65 +1177,194 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
           16,
           16 + MediaQuery.of(context).viewInsets.bottom,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.appLocalizations.checkout,
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              context.appLocalizations.paymentMethod,
-              style: theme.textTheme.labelLarge,
-            ),
-            const SizedBox(height: 4),
-            for (final method in widget.methods)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                leading: Icon(
-                  _method.id == method.id
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  color: _method.id == method.id
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
-                title: Text(method.name),
-                onTap: () => setState(() => _method = method),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.appLocalizations.checkout,
+                style: theme.textTheme.titleMedium,
               ),
-            const SizedBox(height: 8),
-            if (widget.showCoupon) ...[
-              TextField(
-                controller: _couponController,
-                textCapitalization: TextCapitalization.characters,
-                decoration: InputDecoration(
-                  labelText: context.appLocalizations.couponCodeOptional,
-                  prefixIcon: const Icon(Icons.local_offer_outlined),
-                  border: const OutlineInputBorder(),
-                  isDense: true,
+              const SizedBox(height: 12),
+              Text(
+                context.appLocalizations.paymentMethod,
+                style: theme.textTheme.labelLarge,
+              ),
+              const SizedBox(height: 4),
+              for (final method in widget.methods)
+                () {
+                  final feeText = _feeSubtitle(method);
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(
+                      _method.id == method.id
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      color: _method.id == method.id
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    title: Text(method.name),
+                    subtitle: feeText == null
+                        ? null
+                        : Text(
+                            feeText,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                    onTap: () => setState(() => _method = method),
+                  );
+                }(),
+              const SizedBox(height: 8),
+              if (widget.showCoupon) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _couponController,
+                        textCapitalization: TextCapitalization.characters,
+                        onChanged: (_) {
+                          if (_appliedCoupon != null || _couponError != null) {
+                            setState(() {
+                              _appliedCoupon = null;
+                              _couponError = null;
+                            });
+                          }
+                        },
+                        decoration: InputDecoration(
+                          labelText: context.appLocalizations.couponCodeOptional,
+                          prefixIcon: const Icon(Icons.local_offer_outlined),
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                          errorText: _couponError,
+                        ),
+                      ),
+                    ),
+                    if (widget.planId != null && widget.period != null) ...[
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        height: 48,
+                        child: FilledButton.tonal(
+                          onPressed: _checkingCoupon ? null : _applyCoupon,
+                          child: _checkingCoupon
+                              ? const SizedBox.square(
+                                  dimension: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Apply'),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                if (_appliedCoupon != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Coupon applied: ${_appliedCoupon!.name}'
+                    '${_discountCents > 0 ? ' (-${widget.formatPrice(_discountCents)})' : ''}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Colors.green,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
+              if (totalDue != null && baseCents != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: theme.colorScheme.outlineVariant),
+                  ),
+                  child: Column(
+                    children: [
+                      _PriceSummaryRow(
+                        label: 'Plan price',
+                        value: widget.formatPrice(baseCents),
+                      ),
+                      if (_discountCents > 0)
+                        _PriceSummaryRow(
+                          label: 'Coupon discount',
+                          value: '-${widget.formatPrice(_discountCents)}',
+                          valueColor: Colors.green,
+                        ),
+                      if (feeCents > 0)
+                        _PriceSummaryRow(
+                          label: 'Payment fee',
+                          value: '+${widget.formatPrice(feeCents)}',
+                        ),
+                      const Divider(height: 14),
+                      _PriceSummaryRow(
+                        label: 'Total',
+                        value: widget.formatPrice(totalDue),
+                        bold: true,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop(
+                    _CheckoutResult(
+                      method: _method,
+                      coupon: _couponController.text.trim().isEmpty
+                          ? null
+                          : _couponController.text.trim(),
+                    ),
+                  ),
+                  child: Text(context.appLocalizations.continueToPayment),
                 ),
               ),
             ],
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.of(context).pop(
-                  _CheckoutResult(
-                    method: _method,
-                    coupon: _couponController.text.trim().isEmpty
-                        ? null
-                        : _couponController.text.trim(),
-                  ),
-                ),
-                child: Text(context.appLocalizations.continueToPayment),
-              ),
-            ),
-          ],
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _PriceSummaryRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? valueColor;
+  final bool bold;
+
+  const _PriceSummaryRow({
+    required this.label,
+    required this.value,
+    this.valueColor,
+    this.bold = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = bold ? theme.textTheme.titleSmall : theme.textTheme.bodySmall;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Text(label, style: style),
+          const Spacer(),
+          Text(
+            value,
+            style: style?.copyWith(
+              color: valueColor,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }

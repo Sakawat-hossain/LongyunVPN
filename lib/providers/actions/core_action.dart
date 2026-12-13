@@ -101,6 +101,13 @@ class CoreAction extends _$CoreAction {
     if (!isInit) {
       final res = await coreController.init(version);
       commonPrint.log('init result: $res');
+      if (res) {
+        unawaited(
+          coreController.maybeAutoUpdateGeoData(
+            geoXUrl: ref.read(patchClashConfigProvider).geoXUrl,
+          ),
+        );
+      }
     } else {
       await ref.read(proxiesActionProvider.notifier).updateGroups();
     }

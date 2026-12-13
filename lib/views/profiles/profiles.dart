@@ -352,7 +352,7 @@ class ProfileItem extends StatelessWidget {
                               subItems: [
                                 PopupMenuItemData(
                                   icon: Icons.extension_outlined,
-                                  label: appLocalizations.override,
+                                  label: appLocalizations.overrideConfig,
                                   onPressed: () {
                                     _handlePushGenProfilePage(
                                       context,

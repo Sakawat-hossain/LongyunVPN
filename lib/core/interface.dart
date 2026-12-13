@@ -51,6 +51,10 @@ mixin CoreInterface {
 
   FutureOr<String> getTotalTraffic(bool onlyStatisticsProxy);
 
+  FutureOr<String> getNodeTraffic() => '{}';
+
+  Future<String> probeNodeUnlock(String proxyName) async => '{"services":[]}';
+
   FutureOr<String> getCountryCode(String ip);
 
   FutureOr<String> getMemory();
@@ -60,6 +64,10 @@ mixin CoreInterface {
   FutureOr<void> startLog();
 
   FutureOr<void> stopLog();
+
+  FutureOr<void> startRequests();
+
+  FutureOr<void> stopRequests();
 
   Future<bool> crash();
 
@@ -147,7 +155,7 @@ abstract class CoreHandlerInterface with CoreInterface {
           method: ActionMethod.validateConfig,
           data: path,
         ) ??
-        '';
+        'Core unavailable';
   }
 
   @override
@@ -162,7 +170,7 @@ abstract class CoreHandlerInterface with CoreInterface {
   @override
   Future<Result> getConfig(String path) async {
     final res = await _invoke(method: ActionMethod.getConfig, data: path);
-    return res ?? Result.success({});
+    return res ?? Result.error('Core unavailable');
   }
 
   @override
@@ -171,7 +179,7 @@ abstract class CoreHandlerInterface with CoreInterface {
           method: ActionMethod.setupConfig,
           data: json.encode(setupParams),
         ) ??
-        '';
+        'Core unavailable';
   }
 
   @override
@@ -205,7 +213,7 @@ abstract class CoreHandlerInterface with CoreInterface {
           method: ActionMethod.changeProxy,
           data: json.encode(changeProxyParams),
         ) ??
-        '';
+        'Core unavailable';
   }
 
   @override
@@ -296,6 +304,21 @@ abstract class CoreHandlerInterface with CoreInterface {
   }
 
   @override
+  Future<String> getNodeTraffic() async {
+    return await _invoke<String>(method: ActionMethod.getNodeTraffic) ?? '{}';
+  }
+
+  @override
+  Future<String> probeNodeUnlock(String proxyName) async {
+    return await _invoke<String>(
+          method: ActionMethod.probeNodeUnlock,
+          data: proxyName,
+          timeout: const Duration(seconds: 20),
+        ) ??
+        '{"services":[]}';
+  }
+
+  @override
   Future<String> deleteFile(String path) async {
     return await _invoke<String>(method: ActionMethod.deleteFile, data: path) ??
         '';
@@ -314,6 +337,16 @@ abstract class CoreHandlerInterface with CoreInterface {
   @override
   FutureOr<void> stopLog() {
     _invoke<bool>(method: ActionMethod.stopLog);
+  }
+
+  @override
+  FutureOr<void> startRequests() {
+    _invoke(method: ActionMethod.startRequests);
+  }
+
+  @override
+  FutureOr<void> stopRequests() {
+    _invoke<bool>(method: ActionMethod.stopRequests);
   }
 
   @override
@@ -336,7 +369,7 @@ abstract class CoreHandlerInterface with CoreInterface {
     return await _invoke<String>(
           method: ActionMethod.asyncTestDelay,
           data: json.encode(delayParams),
-          timeout: const Duration(seconds: 10),
+          timeout: const Duration(seconds: 20),
         ) ??
         json.encode(Delay(name: proxyName, value: -1, url: url));
   }

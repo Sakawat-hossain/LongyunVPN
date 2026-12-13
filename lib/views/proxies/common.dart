@@ -207,14 +207,20 @@ String? fastestProxyName(
 /// fastest responder. Returns the selected proxy name, or null if no node
 /// responded. Only meaningful for a manually-selectable group.
 Future<String?> quickSelectFastest(Group group) async {
-  await delayTest(group.all, group.testUrl);
+  final servers = realServerNodes(group.all);
+  await delayTest(servers, group.testUrl);
   final ref = globalState.rootRef;
   final fastest = fastestProxyName(
-    group.all,
+    servers,
     (name) => ref.read(delayProvider(proxyName: name, testUrl: group.testUrl)),
     exclude: _quickConnectExclude,
   );
   if (fastest != null) {
+    if (group.type == GroupType.Selector || group.type.isComputedSelected) {
+      ref
+          .read(profilesActionProvider.notifier)
+          .updateCurrentSelectedMap(group.name, fastest);
+    }
     await ref
         .read(proxiesActionProvider.notifier)
         .changeProxy(groupName: group.name, proxyName: fastest);
@@ -238,4 +244,98 @@ double getScrollToSelectedOffset({
   final selectedIndex = findSelectedIndex != -1 ? findSelectedIndex : 0;
   final rows = (selectedIndex / columns).floor();
   return rows * getItemHeight(proxyCardType) + (rows - 1) * 8;
+}
+
+enum ProxyQuickFilter {
+  all('All'),
+  standardRate('≤1x Rate'),
+  quic('QUIC'),
+  vless('VLESS'),
+  streaming('Streaming / AI');
+
+  final String label;
+  const ProxyQuickFilter(this.label);
+}
+
+final _trailingMultiplierRe = RegExp(
+  r'(?:^|[\s\[\(\|·_-])(\d+(?:\.\d+)?)\s*[xX×](?:[\s\]\)\|·_-]|$)',
+);
+final _leadingMultiplierRe = RegExp(
+  r'(?:^|[\s\[\(\|·_-])[xX×](\d+(?:\.\d+)?)(?:[\s\]\)\|·_-]|$)',
+);
+
+double? parseNodeMultiplierValue(String name) {
+  final match =
+      _trailingMultiplierRe.firstMatch(name) ??
+      _leadingMultiplierRe.firstMatch(name);
+  if (match == null) return null;
+  return double.tryParse(match.group(1) ?? '');
+}
+
+String? parseNodeMultiplier(String name) {
+  final val = parseNodeMultiplierValue(name);
+  if (val == null || val <= 0) return null;
+  if (val == val.roundToDouble()) {
+    return '${val.toInt()}x';
+  }
+  return '${val}x';
+}
+
+String shortProtocolLabel(String type) {
+  final t = type.trim().toLowerCase();
+  if (t.isEmpty) return '';
+  if (t == 'hysteria2' || t == 'hy2') return 'HY2';
+  if (t == 'hysteria') return 'HY';
+  if (t == 'shadowsocks' || t == 'ss') return 'SS';
+  if (t == 'shadowsocksr' || t == 'ssr') return 'SSR';
+  if (t == 'wireguard' || t == 'wg') return 'WG';
+  if (t == 'vless') return 'VLESS';
+  if (t == 'vmess') return 'VMESS';
+  if (t == 'trojan') return 'TROJAN';
+  if (t == 'tuic') return 'TUIC';
+  if (t == 'socks5' || t == 'socks') return 'SOCKS5';
+  if (t == 'anytls') return 'AnyTLS';
+  return type.trim().toUpperCase();
+}
+
+bool matchesProxyQuickFilter(Proxy proxy, ProxyQuickFilter filter) {
+  if (filter == ProxyQuickFilter.all) return true;
+  final name = proxy.name.toLowerCase();
+  final type = proxy.type.toLowerCase();
+  switch (filter) {
+    case ProxyQuickFilter.all:
+      return true;
+    case ProxyQuickFilter.standardRate:
+      final mult = parseNodeMultiplierValue(proxy.name);
+      return mult == null || mult <= 1.0;
+    case ProxyQuickFilter.quic:
+      return type.contains('hysteria') ||
+          type.contains('tuic') ||
+          type == 'hy2' ||
+          name.contains('hy2') ||
+          name.contains('quic');
+    case ProxyQuickFilter.vless:
+      return type == 'vless' ||
+          name.contains('vless') ||
+          name.contains('reality');
+    case ProxyQuickFilter.streaming:
+      const keywords = [
+        'netflix',
+        'disney',
+        'gpt',
+        'openai',
+        'claude',
+        'ai',
+        'unlock',
+        'stream',
+        'youtube',
+        'isp',
+        'residential',
+        '原生',
+        '流媒体',
+        '解锁',
+        '家宽',
+      ];
+      return keywords.any((k) => name.contains(k));
+  }
 }

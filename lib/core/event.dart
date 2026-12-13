@@ -14,6 +14,8 @@ abstract mixin class CoreEventListener {
   void onLoaded(String providerName) {}
 
   void onCrash(String message) {}
+
+  void onClockSkew(int offsetSeconds) {}
 }
 
 class CoreEventManager {
@@ -37,6 +39,12 @@ class CoreEventManager {
             break;
           case CoreEventType.crash:
             listener.onCrash(event.data);
+            break;
+          case CoreEventType.clockSkew:
+            final seconds = event.data is num
+                ? (event.data as num).toInt()
+                : int.tryParse('${event.data}') ?? 0;
+            listener.onClockSkew(seconds);
             break;
         }
       }

@@ -11,7 +11,6 @@ import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 class ThemeModeItem {
   final ThemeMode themeMode;
@@ -250,7 +249,10 @@ class _PrimaryColorItemState extends ConsumerState<_PrimaryColorItem> {
       child: OptionsDialog<DynamicSchemeVariant>(
         title: context.appLocalizations.colorSchemes,
         options: DynamicSchemeVariant.values,
-        textBuilder: (item) => Intl.message('${item.name}Scheme'),
+        textBuilder: (item) => localizedMessageByKey(
+          context.appLocalizations,
+          '${item.name}Scheme',
+        ),
         value: schemeVariant,
       ),
     );
@@ -308,7 +310,12 @@ class _PrimaryColorItemState extends ConsumerState<_PrimaryColorItem> {
                   visualDensity: VisualDensity.compact,
                 ),
                 onPressed: _handleChangeSchemeVariant,
-                child: Text(Intl.message('${schemeVariant.name}Scheme')),
+                child: Text(
+                  localizedMessageByKey(
+                    appLocalizations,
+                    '${schemeVariant.name}Scheme',
+                  ),
+                ),
               ),
             if (_removablePrimaryColor != null)
               FilledButton(

@@ -4,7 +4,6 @@ import 'package:longyunvpn/providers/config.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 class VPNItem extends ConsumerWidget {
   const VPNItem({super.key});
@@ -269,7 +268,12 @@ class RouteModeItem extends ConsumerWidget {
     );
     return ListItem<RouteMode>.options(
       title: Text(appLocalizations.routeMode),
-      subtitle: Text(Intl.message('routeMode_${routeMode.name}')),
+      subtitle: Text(
+        localizedMessageByKey(
+          appLocalizations,
+          'routeMode_${routeMode.name}',
+        ),
+      ),
       delegate: OptionsDelegate<RouteMode>(
         title: appLocalizations.routeMode,
         options: RouteMode.values,
@@ -281,7 +285,10 @@ class RouteModeItem extends ConsumerWidget {
               .read(networkSettingProvider.notifier)
               .update((state) => state.copyWith(routeMode: value));
         },
-        textBuilder: (routeMode) => Intl.message('routeMode_${routeMode.name}'),
+        textBuilder: (routeMode) => localizedMessageByKey(
+          appLocalizations,
+          'routeMode_${routeMode.name}',
+        ),
         value: routeMode,
       ),
     );

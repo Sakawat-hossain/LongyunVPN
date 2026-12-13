@@ -185,24 +185,27 @@ end;
 procedure AddFirewallRules;
 var
   Programs: TArrayOfString;
-  Directions: TArrayOfString;
-  i, j, ResultCode: Integer;
+  i, ResultCode: Integer;
 begin
   RemoveFirewallRules;
   Programs := ['{{EXECUTABLE_NAME}}', 'LongyunCore.exe', 'LongyunVPNHelperService.exe'];
-  Directions := ['in', 'out'];
   for i := 0 to GetArrayLength(Programs)-1 do
   begin
-    for j := 0 to GetArrayLength(Directions)-1 do
-    begin
-      Exec(ExpandConstant('{sys}\netsh.exe'),
-        'advfirewall firewall add rule name="{{DISPLAY_NAME}}"'
-        + ' dir=' + Directions[j] + ' action=allow'
-        + ' program="' + ExpandConstant('{app}\') + Programs[i] + '"'
-        + ' enable=yes profile=any',
-        '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    end;
+    Exec(ExpandConstant('{sys}\netsh.exe'),
+      'advfirewall firewall add rule name="{{DISPLAY_NAME}}"'
+      + ' dir=out action=allow'
+      + ' program="' + ExpandConstant('{app}\') + Programs[i] + '"'
+      + ' enable=yes profile=any',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
+  // Restrict inbound LAN proxy/TUN traffic to Private/Domain networks for Core only
+  // (never expose inbound sockets on Public Wi-Fi or for UI/SYSTEM helper).
+  Exec(ExpandConstant('{sys}\netsh.exe'),
+    'advfirewall firewall add rule name="{{DISPLAY_NAME}}"'
+    + ' dir=in action=allow'
+    + ' program="' + ExpandConstant('{app}\') + 'LongyunCore.exe"'
+    + ' enable=yes profile=private,domain',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

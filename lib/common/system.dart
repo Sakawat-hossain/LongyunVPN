@@ -45,20 +45,29 @@ class System {
   }
 
   Future<bool> checkIsAdmin() async {
-    final corePath = appPath.corePath.replaceAll(' ', '\\\\ ');
+    final corePath = appPath.corePath;
     if (system.isWindows) {
       final result = await windows?.checkService();
       return result == WindowsHelperServiceStatus.running;
     } else if (system.isMacOS) {
       final result = await Process.run('stat', ['-f', '%Su:%Sg %Sp', corePath]);
-      final output = result.stdout.trim();
+      final output = result.stdout.toString().trim();
       if (output.startsWith('root:admin') && output.contains('rws')) {
         return true;
       }
       return false;
     } else if (Platform.isLinux) {
+      try {
+        final capResult = await Process.run('getcap', [corePath]);
+        final capOutput = capResult.stdout.toString();
+        if (capResult.exitCode == 0 &&
+            capOutput.contains('cap_net_admin') &&
+            capOutput.contains('cap_net_bind_service')) {
+          return true;
+        }
+      } catch (_) {}
       final result = await Process.run('stat', ['-c', '%U:%G %A', corePath]);
-      final output = result.stdout.trim();
+      final output = result.stdout.toString().trim();
       if (output.startsWith('root:') && output.contains('rws')) {
         return true;
       }
@@ -69,6 +78,10 @@ class System {
 
   static String _shellEscape(String value) {
     return "'${value.replaceAll("'", "'\\''")}'";
+  }
+
+  static String _appleScriptStringEscape(String value) {
+    return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
   }
 
   Future<AuthorizeCode> authorizeCore() async {
@@ -91,9 +104,10 @@ class System {
     if (system.isMacOS) {
       final escapedPath = _shellEscape(appPath.corePath);
       final shell = 'chown root:admin $escapedPath && chmod +sx $escapedPath';
+      final escapedShell = _appleScriptStringEscape(shell);
       final arguments = [
         '-e',
-        'do shell script "$shell" with administrator privileges',
+        'do shell script "$escapedShell" with administrator privileges',
       ];
       final result = await Process.run('osascript', arguments);
       if (result.exitCode != 0) {
@@ -105,12 +119,22 @@ class System {
       // prompts for the password, so the app never sees it or places it on a
       // command line. The previous `echo $pw | sudo -S …` exposed the password
       // in the shell's argv (readable via /proc by other local users).
+      // Prefer POSIX capabilities (`setcap`) so LongyunCore isn't SUID-root;
+      // fall back to group-restricted SUID (`04750`) if setcap isn't available.
       final escapedCorePath = _shellEscape(appPath.corePath);
       try {
+        // Resolve the unprivileged user's numeric GID before entering pkexec,
+        // because `$(id -gn)` inside pkexec evaluates as root.
+        final gidResult = await Process.run('id', ['-g']);
+        final callerGid = gidResult.stdout.toString().trim();
+        final fallbackChmod = RegExp(r'^\d+$').hasMatch(callerGid)
+            ? '(chown root:$callerGid $escapedCorePath && chmod 4750 $escapedCorePath)'
+            : '(chown root:root $escapedCorePath && chmod 4755 $escapedCorePath)';
         final result = await Process.run('pkexec', [
           'sh',
           '-c',
-          'chown root:root $escapedCorePath && chmod +sx $escapedCorePath',
+          'setcap cap_net_admin,cap_net_bind_service+ep $escapedCorePath 2>/dev/null || '
+              '$fallbackChmod',
         ]);
         if (result.exitCode != 0) {
           return AuthorizeCode.error;
@@ -263,9 +287,9 @@ class Windows {
         'taskkill',
         '/F',
         '/IM',
-        '$appHelperService.exe'
-            ' & '
-            'sc',
+        '$appHelperService.exe',
+        '&',
+        'sc',
         'delete',
         appHelperService,
         '&',
@@ -369,7 +393,7 @@ class MacOS {
     final deviceLine = output
         .split('\n')
         .firstWhere((s) => s.contains('interface:'), orElse: () => '');
-    final lineSplits = deviceLine.trim().split(' ');
+    final lineSplits = deviceLine.trim().split(RegExp(r'\s+'));
     if (lineSplits.length != 2) {
       return null;
     }
@@ -387,16 +411,18 @@ class MacOS {
     final currentServiceNameLine = currentService
         .split('\n')
         .firstWhere(
-          (line) => RegExp(r'^\(\d+\).*').hasMatch(line),
+          (line) => RegExp(r'^\(\d+\).*').hasMatch(line.trim()),
           orElse: () => '',
-        );
-    final currentServiceNameLineSplits = currentServiceNameLine.trim().split(
-      ' ',
-    );
-    if (currentServiceNameLineSplits.length < 2) {
+        )
+        .trim();
+    if (currentServiceNameLine.isEmpty) {
       return null;
     }
-    return currentServiceNameLineSplits[1];
+    final serviceName = currentServiceNameLine.replaceFirst(
+      RegExp(r'^\(\d+\)\s*'),
+      '',
+    );
+    return serviceName.isEmpty ? null : serviceName;
   }
 
   Future<List<String>?> get systemDns async {
@@ -412,7 +438,11 @@ class MacOS {
     if (output.startsWith("There aren't any DNS Servers set on")) {
       originDns = [];
     } else {
-      originDns = output.split('\n');
+      originDns = output
+          .split('\n')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
     }
     return originDns;
   }
@@ -422,19 +452,27 @@ class MacOS {
     if (serviceName == null) {
       return;
     }
+    const needAddDns = '223.5.5.5';
     List<String>? nextDns;
     if (restore) {
-      nextDns = originDns;
+      nextDns = originDns ?? await preferences.getMacosOriginDns();
+      if (nextDns == null) {
+        final current = await systemDns;
+        if (current != null && current.contains(needAddDns)) {
+          nextDns = current.where((d) => d != needAddDns).toList();
+        }
+      }
+      await preferences.setMacosOriginDns(null);
     } else {
-      final originDns = await systemDns;
-      if (originDns == null) {
+      final original = await systemDns;
+      if (original == null) {
         return;
       }
-      const needAddDns = '223.5.5.5';
-      if (originDns.contains(needAddDns)) {
+      if (original.contains(needAddDns)) {
         return;
       }
-      nextDns = List.from(originDns)..add(needAddDns);
+      await preferences.setMacosOriginDns(original);
+      nextDns = List<String>.from(original)..add(needAddDns);
     }
     if (nextDns == null) {
       return;

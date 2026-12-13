@@ -4,7 +4,6 @@ import 'package:longyunvpn/providers/config.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 class ProxiesSetting extends StatelessWidget {
   const ProxiesSetting({super.key});
@@ -77,7 +76,10 @@ class ProxiesSetting extends StatelessWidget {
                   for (final item in ProxiesType.values)
                     SettingInfoCard(
                       Info(
-                        label: Intl.message(item.name),
+                        label: localizedMessageByKey(
+                          appLocalizations,
+                          item.name,
+                        ),
                         iconData: _getIconWithProxiesType(item),
                       ),
                       isSelected: proxiesType == item,
@@ -156,7 +158,7 @@ class ProxiesSetting extends StatelessWidget {
                 children: [
                   for (final item in ProxyCardType.values)
                     SettingTextCard(
-                      Intl.message(item.name),
+                      localizedMessageByKey(appLocalizations, item.name),
                       isSelected: item == cardType,
                       onPressed: () {
                         ref.read(proxiesStyleSettingProvider.notifier).update((

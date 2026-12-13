@@ -41,3 +41,12 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+
+# Sign LongyunVPN.exe before CMake INSTALL copies it for ZIP/Inno packaging
+# whenever WINDOWS_CERT_BASE64 or WINDOWS_SIGN_PFX is provided.
+add_custom_command(TARGET ${BINARY_NAME} POST_BUILD
+  COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
+    "${CMAKE_CURRENT_SOURCE_DIR}/../sign_binary.ps1" "$<TARGET_FILE:${BINARY_NAME}>"
+  COMMENT "Authenticode-signing ${BINARY_NAME} if certificate env is configured"
+  VERBATIM
+)

@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-import 'package:uni_platform/uni_platform.dart';
 
 import 'system.dart';
 
@@ -90,14 +89,104 @@ final Map<PhysicalKeyboardKey, String> _knownKeyLabels =
   PhysicalKeyboardKey.fn: 'FN',
 };
 
+final Map<LogicalKeyboardKey, String> _knownLogicalKeyLabels =
+    <LogicalKeyboardKey, String>{
+  LogicalKeyboardKey.keyA: 'A',
+  LogicalKeyboardKey.keyB: 'B',
+  LogicalKeyboardKey.keyC: 'C',
+  LogicalKeyboardKey.keyD: 'D',
+  LogicalKeyboardKey.keyE: 'E',
+  LogicalKeyboardKey.keyF: 'F',
+  LogicalKeyboardKey.keyG: 'G',
+  LogicalKeyboardKey.keyH: 'H',
+  LogicalKeyboardKey.keyI: 'I',
+  LogicalKeyboardKey.keyJ: 'J',
+  LogicalKeyboardKey.keyK: 'K',
+  LogicalKeyboardKey.keyL: 'L',
+  LogicalKeyboardKey.keyM: 'M',
+  LogicalKeyboardKey.keyN: 'N',
+  LogicalKeyboardKey.keyO: 'O',
+  LogicalKeyboardKey.keyP: 'P',
+  LogicalKeyboardKey.keyQ: 'Q',
+  LogicalKeyboardKey.keyR: 'R',
+  LogicalKeyboardKey.keyS: 'S',
+  LogicalKeyboardKey.keyT: 'T',
+  LogicalKeyboardKey.keyU: 'U',
+  LogicalKeyboardKey.keyV: 'V',
+  LogicalKeyboardKey.keyW: 'W',
+  LogicalKeyboardKey.keyX: 'X',
+  LogicalKeyboardKey.keyY: 'Y',
+  LogicalKeyboardKey.keyZ: 'Z',
+  LogicalKeyboardKey.digit1: '1',
+  LogicalKeyboardKey.digit2: '2',
+  LogicalKeyboardKey.digit3: '3',
+  LogicalKeyboardKey.digit4: '4',
+  LogicalKeyboardKey.digit5: '5',
+  LogicalKeyboardKey.digit6: '6',
+  LogicalKeyboardKey.digit7: '7',
+  LogicalKeyboardKey.digit8: '8',
+  LogicalKeyboardKey.digit9: '9',
+  LogicalKeyboardKey.digit0: '0',
+  LogicalKeyboardKey.enter: 'ENTER',
+  LogicalKeyboardKey.escape: 'ESCAPE',
+  LogicalKeyboardKey.backspace: 'BACKSPACE',
+  LogicalKeyboardKey.tab: 'TAB',
+  LogicalKeyboardKey.space: 'SPACE',
+  LogicalKeyboardKey.minus: '-',
+  LogicalKeyboardKey.equal: '=',
+  LogicalKeyboardKey.bracketLeft: '[',
+  LogicalKeyboardKey.bracketRight: ']',
+  LogicalKeyboardKey.backslash: '\\',
+  LogicalKeyboardKey.semicolon: ';',
+  LogicalKeyboardKey.quote: '"',
+  LogicalKeyboardKey.backquote: '`',
+  LogicalKeyboardKey.comma: ',',
+  LogicalKeyboardKey.period: '.',
+  LogicalKeyboardKey.slash: '/',
+  LogicalKeyboardKey.capsLock: 'CAPSLOCK',
+  LogicalKeyboardKey.f1: 'F1',
+  LogicalKeyboardKey.f2: 'F2',
+  LogicalKeyboardKey.f3: 'F3',
+  LogicalKeyboardKey.f4: 'F4',
+  LogicalKeyboardKey.f5: 'F5',
+  LogicalKeyboardKey.f6: 'F6',
+  LogicalKeyboardKey.f7: 'F7',
+  LogicalKeyboardKey.f8: 'F8',
+  LogicalKeyboardKey.f9: 'F9',
+  LogicalKeyboardKey.f10: 'F10',
+  LogicalKeyboardKey.f11: 'F11',
+  LogicalKeyboardKey.f12: 'F12',
+  LogicalKeyboardKey.home: 'HOME',
+  LogicalKeyboardKey.pageUp: 'PAGEUP',
+  LogicalKeyboardKey.delete: 'DELETE',
+  LogicalKeyboardKey.end: 'END',
+  LogicalKeyboardKey.pageDown: 'PAGEDOWN',
+  LogicalKeyboardKey.arrowRight: '→',
+  LogicalKeyboardKey.arrowLeft: '←',
+  LogicalKeyboardKey.arrowDown: '↓',
+  LogicalKeyboardKey.arrowUp: '↑',
+  LogicalKeyboardKey.controlLeft: 'CTRL',
+  LogicalKeyboardKey.shiftLeft: 'SHIFT',
+  LogicalKeyboardKey.altLeft: 'ALT',
+  LogicalKeyboardKey.metaLeft: system.isMacOS ? '⌘' : 'WIN',
+  LogicalKeyboardKey.controlRight: 'CTRL',
+  LogicalKeyboardKey.shiftRight: 'SHIFT',
+  LogicalKeyboardKey.altRight: 'ALT',
+  LogicalKeyboardKey.metaRight: system.isMacOS ? '⌘' : 'WIN',
+  LogicalKeyboardKey.fn: 'FN',
+};
+
 extension KeyboardKeyExt on KeyboardKey {
   String get label {
-    PhysicalKeyboardKey? physicalKey;
-    if (this is LogicalKeyboardKey) {
-      physicalKey = (this as LogicalKeyboardKey).physicalKey;
-    } else if (this is PhysicalKeyboardKey) {
-      physicalKey = this as PhysicalKeyboardKey;
+    if (this case final LogicalKeyboardKey logical) {
+      final fallback = logical.keyLabel.isNotEmpty
+          ? logical.keyLabel
+          : (logical.debugName ?? 'Unknown');
+      return _knownLogicalKeyLabels[logical] ?? fallback;
     }
-    return _knownKeyLabels[physicalKey] ?? physicalKey?.debugName ?? 'Unknown';
+    if (this case final PhysicalKeyboardKey physical) {
+      return _knownKeyLabels[physical] ?? physical.debugName ?? 'Unknown';
+    }
+    return 'Unknown';
   }
 }

@@ -189,20 +189,86 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
         body: const NoSubscriptionView(),
       );
     }
-    final groups = ref.watch(
-      proxiesTabStateProvider.select((state) => state.groups),
+    final rawGroups = ref.watch(groupsProvider);
+    final mode = ref.watch(
+      patchClashConfigProvider.select((state) => state.mode),
     );
-    if (groups.isEmpty || collectNodes(groups).isEmpty) {
+    if (rawGroups.isEmpty || collectNodes(rawGroups).isEmpty) {
       return CommonScaffold(
         key: _scaffoldKey,
         title: context.appLocalizations.proxies,
         body: const NoSubscriptionView(noNodes: true),
       );
     }
+    final groups = ref.watch(
+      proxiesTabStateProvider.select((state) => state.groups),
+    );
+    final query = ref.watch(queryProvider(QueryTag.proxies));
     final proxiesType = ref.watch(
       proxiesStyleSettingProvider.select((state) => state.type),
     );
     final isLoading = ref.watch(loadingProvider(LoadingTag.proxies));
+    final Widget body;
+    if (mode == Mode.direct) {
+      body = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.alt_route, size: 44),
+              const SizedBox(height: 12),
+              Text(
+                context.appLocalizations.direct,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 16),
+              FilledButton.tonal(
+                onPressed: () {
+                  ref
+                      .read(setupActionProvider.notifier)
+                      .changeMode(Mode.rule);
+                },
+                child: Text(context.appLocalizations.rule),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else if (groups.isEmpty && query.isNotEmpty) {
+      body = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.search_off, size: 44),
+              const SizedBox(height: 12),
+              Text(
+                context.appLocalizations.noNodesFound,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              FilledButton.tonal(
+                onPressed: () {
+                  ref.read(queryProvider(QueryTag.proxies).notifier).value = '';
+                  _scaffoldKey.currentState?.handleExitSearching();
+                },
+                child: Text(context.appLocalizations.reset),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else {
+      body = switch (proxiesType) {
+        ProxiesType.tab => ProxiesTabView(
+          key: _proxiesTabKey,
+          groupTabActive: _groupTabActive,
+        ),
+        ProxiesType.list => const ProxiesListView(),
+      };
+    }
     return CommonScaffold(
       key: _scaffoldKey,
       isLoading: isLoading,
@@ -211,13 +277,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
       actions: _buildActions(context),
       title: context.appLocalizations.proxies,
       searchState: AppBarSearchState(onSearch: _onSearch),
-      body: switch (proxiesType) {
-        ProxiesType.tab => ProxiesTabView(
-          key: _proxiesTabKey,
-          groupTabActive: _groupTabActive,
-        ),
-        ProxiesType.list => const ProxiesListView(),
-      },
+      body: body,
     );
   }
 }

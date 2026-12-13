@@ -39,12 +39,17 @@ func writeFrame(w io.Writer, data []byte) error {
 	return err
 }
 
+const maxIPCFrameSize = 32 * 1024 * 1024 // 32 MiB
+
 func readFrame(r io.Reader) ([]byte, error) {
 	lenBuf := make([]byte, 4)
 	if _, err := io.ReadFull(r, lenBuf); err != nil {
 		return nil, err
 	}
 	length := binary.LittleEndian.Uint32(lenBuf)
+	if length > maxIPCFrameSize {
+		return nil, io.ErrShortBuffer
+	}
 	data := make([]byte, length)
 	if _, err := io.ReadFull(r, data); err != nil {
 		return nil, err

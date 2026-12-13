@@ -62,7 +62,8 @@ class PremiumNotifier extends Notifier<PremiumState> {
   Future<void> loadPlans() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final plans = await xboardApi.getPlans();
+      final currentPlanId = ref.read(authProvider).userInfo?.planId;
+      final plans = await xboardApi.getPlans(currentPlanId: currentPlanId);
       state = state.copyWith(plans: plans, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
@@ -76,7 +77,13 @@ class PremiumNotifier extends Notifier<PremiumState> {
     state = state.copyWith(ordersLoading: true);
     try {
       final orders = await xboardApi.getOrders();
-      state = state.copyWith(orders: orders, ordersLoading: false);
+      final pending = orders.where((o) => o.status == 0).firstOrNull;
+      state = state.copyWith(
+        orders: orders,
+        ordersLoading: false,
+        pendingTradeNo: pending?.tradeNo,
+        clearPendingTradeNo: pending == null,
+      );
     } catch (e) {
       commonPrint.log(
         'order history failed to load: $e',
@@ -99,10 +106,8 @@ class PremiumNotifier extends Notifier<PremiumState> {
     return xboardApi.getPaymentMethods();
   }
 
-  /// Creates the order and checks it out against [methodId]. Returns the
-  /// payment URL to open (redirect gateways like EPay), or null when the panel
-  /// reports the order already paid (e.g. balance payment). Throws on failure.
-  Future<String?> purchase({
+  /// Creates the order and checks it out against [methodId].
+  Future<XboardCheckoutResult> purchase({
     required int planId,
     required String period,
     required int methodId,
@@ -115,12 +120,12 @@ class PremiumNotifier extends Notifier<PremiumState> {
         period: period,
         couponCode: couponCode,
       );
-      final payUrl = await xboardApi.checkoutOrder(
+      final checkout = await xboardApi.checkoutOrder(
         tradeNo: tradeNo,
         method: methodId,
       );
       state = state.copyWith(isPurchasing: false, pendingTradeNo: tradeNo);
-      return payUrl;
+      return checkout;
     } catch (e) {
       state = state.copyWith(isPurchasing: false, error: e.toString());
       rethrow;
@@ -129,18 +134,18 @@ class PremiumNotifier extends Notifier<PremiumState> {
 
   /// Checks out an order that already exists, for someone resuming a payment
   /// they abandoned. No plan or period: the order fixed those when it was made.
-  Future<String?> checkoutExisting({
+  Future<XboardCheckoutResult> checkoutExisting({
     required String tradeNo,
     required int methodId,
   }) async {
     state = state.copyWith(isPurchasing: true, error: null);
     try {
-      final payUrl = await xboardApi.checkoutOrder(
+      final checkout = await xboardApi.checkoutOrder(
         tradeNo: tradeNo,
         method: methodId,
       );
       state = state.copyWith(isPurchasing: false, pendingTradeNo: tradeNo);
-      return payUrl;
+      return checkout;
     } catch (e) {
       state = state.copyWith(isPurchasing: false, error: e.toString());
       rethrow;

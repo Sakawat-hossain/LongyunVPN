@@ -5,7 +5,6 @@ import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:tray_manager/tray_manager.dart';
 
 import 'app_localizations.dart';
@@ -105,7 +104,7 @@ class Tray {
     for (final mode in Mode.values) {
       menuItems.add(
         MenuItem.checkbox(
-          label: Intl.message(mode.name),
+          label: localizedMessageByKey(appLocalizations, mode.name),
           onClick: (_) {
             setupAction.changeMode(mode);
           },

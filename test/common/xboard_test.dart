@@ -56,6 +56,22 @@ void main() {
       expect(u.balance, 0);
       expect(u.transferEnable, 0);
     });
+
+    test('round-trips via toJson and fromJson', () {
+      final original = XboardUserInfo(
+        email: 'user@example.com',
+        balance: 500,
+        transferEnable: 1073741824,
+        expiredAt: 1893456000,
+        planId: 7,
+      );
+      final restored = XboardUserInfo.fromJson(original.toJson());
+      expect(restored.email, original.email);
+      expect(restored.balance, original.balance);
+      expect(restored.transferEnable, original.transferEnable);
+      expect(restored.expiredAt, original.expiredAt);
+      expect(restored.planId, original.planId);
+    });
   });
 
   group('XboardCommConfig.fromJson', () {
@@ -101,6 +117,30 @@ void main() {
 
     test('tolerates a missing subscribe_url', () {
       expect(XboardSubscribeInfo.fromJson({}).subscribeUrl, '');
+    });
+
+    test('round-trips via toJson and fromJson', () {
+      final original = XboardSubscribeInfo(
+        subscribeUrl: 'https://sub.example.com/token',
+        u: 123,
+        d: 456,
+        transferEnable: 1000,
+        expiredAt: 1893456000,
+        plan: {'name': 'Pro', 'device_limit': 5},
+        deviceLimit: 5,
+        resetDay: 15,
+        nextResetAt: 1894000000,
+      );
+      final restored = XboardSubscribeInfo.fromJson(original.toJson());
+      expect(restored.subscribeUrl, original.subscribeUrl);
+      expect(restored.u, original.u);
+      expect(restored.d, original.d);
+      expect(restored.transferEnable, original.transferEnable);
+      expect(restored.expiredAt, original.expiredAt);
+      expect(restored.plan?['name'], 'Pro');
+      expect(restored.deviceLimit, 5);
+      expect(restored.resetDay, 15);
+      expect(restored.nextResetAt, 1894000000);
     });
   });
 

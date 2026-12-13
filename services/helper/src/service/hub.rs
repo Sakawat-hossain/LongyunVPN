@@ -1,28 +1,58 @@
+#![cfg_attr(not(windows), allow(dead_code, unused_imports))]
+
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{BufRead, Error, Read};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::{io, thread};
-use warp::http::StatusCode;
-use warp::{Filter, Rejection, Reply};
+use tokio::sync::Notify;
 
-const LISTEN_PORT: u16 = 47890;
+#[cfg(windows)]
+const PIPE_NAME: &str = r"\\.\pipe\LongyunVPNHelper";
+const MAX_FRAME_LEN: usize = 64 * 1024;
 
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct StartParams {
-    pub path: String,
-    pub arg: String,
+#[derive(Debug, Deserialize)]
+struct HelperRequest {
+    action: String,
+    #[serde(default)]
+    token: String,
+    #[serde(default)]
+    arg: String,
 }
 
-fn sha256_file(path: &str) -> Result<String, Error> {
-    let mut file = File::open(path)?;
-    let mut hasher = Sha256::new();
-    let mut buffer = [0; 4096];
+#[derive(Debug, Serialize)]
+struct HelperResponse {
+    ok: bool,
+    data: String,
+    error: String,
+}
 
+impl HelperResponse {
+    fn ok(data: impl Into<String>) -> Self {
+        Self {
+            ok: true,
+            data: data.into(),
+            error: String::new(),
+        }
+    }
+
+    fn err(error: impl Into<String>) -> Self {
+        Self {
+            ok: false,
+            data: String::new(),
+            error: error.into(),
+        }
+    }
+}
+
+fn sha256_file_handle(file: &mut File) -> Result<String, Error> {
+    let mut hasher = Sha256::new();
+    let mut buffer = [0u8; 4096];
     loop {
         let bytes_read = file.read(&mut buffer)?;
         if bytes_read == 0 {
@@ -30,8 +60,37 @@ fn sha256_file(path: &str) -> Result<String, Error> {
         }
         hasher.update(&buffer[..bytes_read]);
     }
-
     Ok(format!("{:x}", hasher.finalize()))
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+fn is_valid_pipe_arg(arg: &str) -> bool {
+    const PREFIX: &str = r"\\.\pipe\LongyunCore_";
+    let Some(suffix) = arg.strip_prefix(PREFIX) else {
+        return false;
+    };
+    !suffix.is_empty() && suffix.len() <= 16 && suffix.bytes().all(|b| b.is_ascii_digit())
+}
+
+fn expected_core_path() -> io::Result<PathBuf> {
+    let exe = std::env::current_exe()?;
+    let dir = exe
+        .parent()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "missing helper parent dir"))?;
+    #[cfg(windows)]
+    return Ok(dir.join("LongyunCore.exe"));
+    #[cfg(not(windows))]
+    return Ok(dir.join("LongyunCore"));
 }
 
 static LOGS: Lazy<Arc<Mutex<VecDeque<String>>>> =
@@ -39,62 +98,82 @@ static LOGS: Lazy<Arc<Mutex<VecDeque<String>>>> =
 static PROCESS: Lazy<Arc<Mutex<Option<std::process::Child>>>> =
     Lazy::new(|| Arc::new(Mutex::new(None)));
 
-fn start(start_params: StartParams) -> impl Reply {
+fn start_core(arg: &str) -> HelperResponse {
+    let core_path = match expected_core_path() {
+        Ok(p) => p,
+        Err(e) => return HelperResponse::err(format!("failed to locate core: {e}")),
+    };
+
     if !cfg!(debug_assertions) {
-        let sha256 = sha256_file(start_params.path.as_str()).unwrap_or("".to_string());
-        if sha256 != env!("TOKEN") {
-            return format!("The SHA256 hash of the program requesting execution is: {}. The helper program only allows execution of applications with the SHA256 hash: {}.", sha256,  env!("TOKEN"),);
+        if !is_valid_pipe_arg(arg) {
+            return HelperResponse::err("The core may only be started with its IPC pipe address.");
         }
-        // The only legitimate argument the app passes is the IPC pipe address it
-        // just created (\\.\pipe\LongyunCore_<n>). Refuse anything else so the
-        // elevated helper can't be coaxed into launching the core with an
-        // attacker-chosen argument (e.g. a hostile working dir / config path).
-        if !start_params.arg.starts_with(r"\\.\pipe\") {
-            return "The core may only be started with its IPC pipe address.".to_string();
+
+        // Hold a shared-read-only handle while hashing so an unprivileged caller
+        // cannot swap the binary between verification and spawn.
+        #[cfg(windows)]
+        let opened = {
+            use std::os::windows::fs::OpenOptionsExt;
+            const FILE_SHARE_READ: u32 = 0x0000_0001;
+            std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(FILE_SHARE_READ)
+                .open(&core_path)
+        };
+        #[cfg(not(windows))]
+        let opened = File::open(&core_path);
+
+        let mut file = match opened {
+            Ok(f) => f,
+            Err(e) => return HelperResponse::err(format!("failed to open core binary: {e}")),
+        };
+        let sha256 = match sha256_file_handle(&mut file) {
+            Ok(h) => h,
+            Err(e) => return HelperResponse::err(format!("failed to hash core binary: {e}")),
+        };
+        if !constant_time_eq(sha256.as_bytes(), env!("TOKEN").as_bytes()) {
+            // Never echo env!("TOKEN") in error replies.
+            return HelperResponse::err("core binary digest verification failed");
         }
+        drop(file);
     }
-    stop();
+
+    stop_child();
     let mut process = PROCESS.lock().unwrap_or_else(|e| e.into_inner());
-    match Command::new(&start_params.path)
+    match Command::new(&core_path)
         .stderr(Stdio::piped())
-        .arg(&start_params.arg)
+        .arg(arg)
         .spawn()
     {
-        Ok(child) => {
-            *process = Some(child);
-            if let Some(ref mut child) = *process {
-                let stderr = child.stderr.take().unwrap();
+        Ok(mut child) => {
+            if let Some(stderr) = child.stderr.take() {
                 let reader = io::BufReader::new(stderr);
                 thread::spawn(move || {
                     for line in reader.lines() {
                         match line {
-                            Ok(output) => {
-                                log_message(output);
-                            }
-                            Err(_) => {
-                                break;
-                            }
+                            Ok(output) => log_message(output),
+                            Err(_) => break,
                         }
                     }
                 });
             }
-            "".to_string()
+            *process = Some(child);
+            HelperResponse::ok("")
         }
         Err(e) => {
             log_message(e.to_string());
-            e.to_string()
+            HelperResponse::err(e.to_string())
         }
     }
 }
 
-fn stop() -> impl Reply {
+pub fn stop_child() {
     let mut process = PROCESS.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(mut child) = process.take() {
         let _ = child.kill();
         let _ = child.wait();
     }
     *process = None;
-    "".to_string()
 }
 
 fn log_message(message: String) {
@@ -105,115 +184,277 @@ fn log_message(message: String) {
     log_buffer.push_back(format!("{}\n", message));
 }
 
-fn get_logs() -> impl Reply {
+fn get_logs() -> HelperResponse {
     let log_buffer = LOGS.lock().unwrap_or_else(|e| e.into_inner());
     let value = log_buffer
         .iter()
         .cloned()
         .collect::<Vec<String>>()
         .join("\n");
-    warp::reply::with_header(value, "Content-Type", "text/plain")
+    HelperResponse::ok(value)
 }
 
-/// Rejection raised when a request fails the authorization / anti-CSRF gate.
-#[derive(Debug)]
-struct Unauthorized;
-impl warp::reject::Reject for Unauthorized {}
+fn handle_request(req: HelperRequest) -> HelperResponse {
+    if !cfg!(debug_assertions) && !constant_time_eq(req.token.as_bytes(), env!("TOKEN").as_bytes())
+    {
+        return HelperResponse::err("unauthorized");
+    }
 
-/// True when `host` (which may include a port) is the loopback interface.
-fn is_local_host(host: &str) -> bool {
-    let name = host.rsplit_once(':').map(|(h, _)| h).unwrap_or(host);
-    name == "127.0.0.1" || name == "localhost"
-}
-
-/// A filter applied to every endpoint that extracts nothing but rejects any
-/// request that isn't a trusted local caller.
-///
-/// Release builds require `Authorization: <TOKEN>` (the core SHA256 baked into
-/// both the app and this helper). A cross-origin browser cannot set a custom
-/// `Authorization` header on a request without triggering a CORS preflight this
-/// server never approves — so this closes the "a website you're visiting silently
-/// POSTs /stop and drops your VPN" vector that the old unauthenticated /stop
-/// allowed, and stops the /ping endpoint from handing the token to any caller.
-/// As defense in depth it also rejects requests carrying a browser `Origin`
-/// header or a non-loopback `Host` (DNS-rebinding). Debug builds skip the gate so
-/// `flutter run` against a dev helper keeps working.
-fn auth_guard() -> impl Filter<Extract = (), Error = Rejection> + Clone {
-    warp::header::optional::<String>("authorization")
-        .and(warp::header::optional::<String>("origin"))
-        .and(warp::header::optional::<String>("host"))
-        .and_then(
-            |auth: Option<String>, origin: Option<String>, host: Option<String>| async move {
-                if cfg!(debug_assertions) {
-                    return Ok(());
-                }
-                // No legitimate local caller is a browser.
-                if origin.is_some() {
-                    return Err(warp::reject::custom(Unauthorized));
-                }
-                match host.as_deref() {
-                    Some(h) if is_local_host(h) => {}
-                    _ => return Err(warp::reject::custom(Unauthorized)),
-                }
-                match auth {
-                    Some(token) if token == env!("TOKEN") => Ok(()),
-                    _ => Err(warp::reject::custom(Unauthorized)),
-                }
-            },
-        )
-        .untuple_one()
-}
-
-async fn handle_rejection(err: Rejection) -> Result<impl Reply, std::convert::Infallible> {
-    if err.find::<Unauthorized>().is_some() {
-        Ok(warp::reply::with_status(
-            "unauthorized".to_string(),
-            StatusCode::UNAUTHORIZED,
-        ))
-    } else if err.is_not_found() {
-        Ok(warp::reply::with_status(
-            "not found".to_string(),
-            StatusCode::NOT_FOUND,
-        ))
-    } else {
-        Ok(warp::reply::with_status(
-            "bad request".to_string(),
-            StatusCode::BAD_REQUEST,
-        ))
+    match req.action.as_str() {
+        "ping" => HelperResponse::ok("ok"),
+        "start" => start_core(&req.arg),
+        "stop" => {
+            stop_child();
+            HelperResponse::ok("")
+        }
+        "logs" => get_logs(),
+        _ => HelperResponse::err("unknown action"),
     }
 }
 
+#[cfg(windows)]
+mod win_pipe {
+    use super::*;
+    use std::ffi::OsString;
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    use std::os::windows::io::{AsRawHandle, RawHandle};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
+    use windows_sys::Win32::Foundation::{CloseHandle, LocalFree, HLOCAL};
+    use windows_sys::Win32::Security::Authorization::{
+        ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
+    };
+    use windows_sys::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
+    use windows_sys::Win32::System::Pipes::GetNamedPipeClientProcessId;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+
+    // Allow SYSTEM & Built-in Administrators full access, and Authenticated
+    // Users read/write so the desktop UI user can connect while blocking
+    // Guests, Anonymous, and remote SMB clients.
+    const PIPE_SDDL: &str = "D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;AU)";
+
+    struct SecurityDescriptorGuard(PSECURITY_DESCRIPTOR);
+    impl Drop for SecurityDescriptorGuard {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                unsafe { LocalFree(self.0 as HLOCAL) };
+            }
+        }
+    }
+
+    fn create_pipe_server(first: bool) -> io::Result<NamedPipeServer> {
+        let wide_sddl: Vec<u16> = PIPE_SDDL.encode_utf16().chain(Some(0)).collect();
+        let mut sd: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
+        let ok = unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                wide_sddl.as_ptr(),
+                SDDL_REVISION_1,
+                &mut sd,
+                std::ptr::null_mut(),
+            )
+        };
+        if ok == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let _guard = SecurityDescriptorGuard(sd);
+
+        let mut sa = SECURITY_ATTRIBUTES {
+            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: sd,
+            bInheritHandle: 0,
+        };
+
+        let mut opts = ServerOptions::new();
+        opts.first_pipe_instance(first);
+        opts.reject_remote_clients(true);
+        unsafe {
+            opts.create_with_security_attributes_raw(PIPE_NAME, &mut sa as *mut _ as *mut _)
+        }
+    }
+
+    fn verify_client_process(handle: RawHandle) -> bool {
+        if cfg!(debug_assertions) {
+            return true;
+        }
+        let expected_client = match std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.join("LongyunVPN.exe")))
+        {
+            Some(p) => p,
+            None => return false,
+        };
+        let expected_canon =
+            std::fs::canonicalize(&expected_client).unwrap_or(expected_client);
+
+        let mut pid: u32 = 0;
+        let got_pid = unsafe { GetNamedPipeClientProcessId(handle as _, &mut pid) };
+        if got_pid == 0 || pid == 0 {
+            return false;
+        }
+        let proc_handle =
+            unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+        if proc_handle == 0 || proc_handle == -1 {
+            return false;
+        }
+
+        let mut buf = vec![0u16; 1024];
+        let mut len = buf.len() as u32;
+        let queried = unsafe {
+            QueryFullProcessImageNameW(proc_handle, 0, buf.as_mut_ptr(), &mut len)
+        };
+        unsafe { CloseHandle(proc_handle) };
+        if queried == 0 || len == 0 {
+            return false;
+        }
+        let client_path = PathBuf::from(OsString::from_wide(&buf[..len as usize]));
+        let client_canon = std::fs::canonicalize(&client_path).unwrap_or(client_path);
+
+        client_canon
+            .as_os_str()
+            .encode_wide()
+            .collect::<Vec<u16>>()
+            .eq_ignore_ascii_case_u16(expected_canon.as_os_str().encode_wide().collect::<Vec<u16>>())
+    }
+
+    trait EqIgnoreAsciiCaseU16 {
+        fn eq_ignore_ascii_case_u16(&self, other: Vec<u16>) -> bool;
+    }
+
+    impl EqIgnoreAsciiCaseU16 for Vec<u16> {
+        fn eq_ignore_ascii_case_u16(&self, other: Vec<u16>) -> bool {
+            if self.len() != other.len() {
+                return false;
+            }
+            self.iter().zip(other.iter()).all(|(&a, &b)| {
+                let la = if (b'A' as u16..=b'Z' as u16).contains(&a) {
+                    a + 32
+                } else {
+                    a
+                };
+                let lb = if (b'A' as u16..=b'Z' as u16).contains(&b) {
+                    b + 32
+                } else {
+                    b
+                };
+                la == lb
+            })
+        }
+    }
+
+    async fn serve_client(mut pipe: NamedPipeServer) {
+        if !verify_client_process(pipe.as_raw_handle()) {
+            let _ = write_response(&mut pipe, &HelperResponse::err("unauthorized client")).await;
+            return;
+        }
+        let mut len_buf = [0u8; 4];
+        if pipe.read_exact(&mut len_buf).await.is_err() {
+            return;
+        }
+        let len = u32::from_le_bytes(len_buf) as usize;
+        if len == 0 || len > MAX_FRAME_LEN {
+            let _ = write_response(&mut pipe, &HelperResponse::err("invalid frame length")).await;
+            return;
+        }
+        let mut body = vec![0u8; len];
+        if pipe.read_exact(&mut body).await.is_err() {
+            return;
+        }
+        let response = match serde_json::from_slice::<HelperRequest>(&body) {
+            Ok(req) => handle_request(req),
+            Err(_) => HelperResponse::err("invalid request"),
+        };
+        let _ = write_response(&mut pipe, &response).await;
+    }
+
+    async fn write_response(pipe: &mut NamedPipeServer, resp: &HelperResponse) -> io::Result<()> {
+        let payload = serde_json::to_vec(resp).unwrap_or_else(|_| b"{}".to_vec());
+        let len = (payload.len() as u32).to_le_bytes();
+        pipe.write_all(&len).await?;
+        pipe.write_all(&payload).await?;
+        pipe.flush().await
+    }
+
+    pub async fn run_pipe_server(shutdown: Arc<Notify>) -> anyhow::Result<()> {
+        let mut server = create_pipe_server(true)?;
+        loop {
+            tokio::select! {
+                _ = shutdown.notified() => {
+                    break;
+                }
+                res = server.connect() => {
+                    match res {
+                        Ok(()) => {
+                            let client = server;
+                            server = create_pipe_server(false)?;
+                            tokio::spawn(serve_client(client));
+                        }
+                        Err(e) => {
+                            log_message(format!("pipe connect error: {e}"));
+                            server = create_pipe_server(false)?;
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+pub async fn run_service_with_shutdown(shutdown: Arc<Notify>) -> anyhow::Result<()> {
+    #[cfg(windows)]
+    {
+        win_pipe::run_pipe_server(shutdown).await
+    }
+    #[cfg(not(windows))]
+    {
+        shutdown.notified().await;
+        Ok(())
+    }
+}
+
+#[allow(dead_code)]
 pub async fn run_service() -> anyhow::Result<()> {
-    // `/ping` now only confirms the helper accepted our token (returns "ok")
-    // instead of echoing the token back to whoever asked.
-    let api_ping = warp::get()
-        .and(warp::path("ping"))
-        .and(auth_guard())
-        .map(|| "ok");
+    run_service_with_shutdown(Arc::new(Notify::new())).await
+}
 
-    let api_start = warp::post()
-        .and(warp::path("start"))
-        .and(auth_guard())
-        .and(warp::body::json())
-        .map(|start_params: StartParams| start(start_params));
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-    let api_stop = warp::post()
-        .and(warp::path("stop"))
-        .and(auth_guard())
-        .map(|| stop());
+    #[test]
+    fn valid_pipe_arg_accepts_only_core_pipe_digits() {
+        assert!(is_valid_pipe_arg(r"\\.\pipe\LongyunCore_1234"));
+        assert!(!is_valid_pipe_arg(r"\\.\pipe\LongyunCore_"));
+        assert!(!is_valid_pipe_arg(r"\\.\pipe\LongyunCore_1234 --help"));
+        assert!(!is_valid_pipe_arg(r"\\.\pipe\Other_1234"));
+        assert!(!is_valid_pipe_arg(r"C:\evil.exe"));
+    }
 
-    let api_logs = warp::get()
-        .and(warp::path("logs"))
-        .and(auth_guard())
-        .map(|| get_logs());
+    #[test]
+    fn constant_time_eq_checks_exact_match() {
+        assert!(constant_time_eq(b"abc123", b"abc123"));
+        assert!(!constant_time_eq(b"abc123", b"abc124"));
+        assert!(!constant_time_eq(b"abc", b"abcd"));
+    }
 
-    let routes = api_ping
-        .or(api_start)
-        .or(api_stop)
-        .or(api_logs)
-        .recover(handle_rejection);
+    #[test]
+    fn handle_request_supports_ping_and_rejects_unknown_action() {
+        let pong = handle_request(HelperRequest {
+            action: "ping".into(),
+            token: String::new(),
+            arg: String::new(),
+        });
+        assert!(pong.ok);
+        assert_eq!(pong.data, "ok");
 
-    warp::serve(routes).run(([127, 0, 0, 1], LISTEN_PORT)).await;
-
-    Ok(())
+        let unknown = handle_request(HelperRequest {
+            action: "nope".into(),
+            token: String::new(),
+            arg: String::new(),
+        });
+        assert!(!unknown.ok);
+        assert_eq!(unknown.error, "unknown action");
+    }
 }

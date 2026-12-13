@@ -15,6 +15,7 @@ import (
 	"errors"
 	"github.com/metacubex/mihomo/component/dialer"
 	"github.com/metacubex/mihomo/component/process"
+	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/dns"
 	"github.com/metacubex/mihomo/listener/sing_tun"
@@ -27,7 +28,10 @@ import (
 	"unsafe"
 )
 
-var eventListener unsafe.Pointer
+var (
+	eventListener   unsafe.Pointer
+	eventListenerMu sync.RWMutex
+)
 
 type TunHandler struct {
 	listener *sing_tun.Listener
@@ -107,7 +111,7 @@ func (th *TunHandler) initHook() {
 			return errBlocked
 		}
 		return conn.Control(func(fd uintptr) {
-			tunHandler.handleProtect(int(fd))
+			th.handleProtect(int(fd))
 		})
 	}
 	process.DefaultPackageNameResolver = func(metadata *constant.Metadata) (string, error) {
@@ -115,7 +119,7 @@ func (th *TunHandler) initHook() {
 		if src == nil || dst == nil {
 			return "", process.ErrInvalidNetwork
 		}
-		return tunHandler.handleResolveProcess(src, dst), nil
+		return th.handleResolveProcess(src, dst), nil
 	}
 }
 
@@ -134,7 +138,9 @@ func handleStopTun() {
 	tunLock.Lock()
 	defer tunLock.Unlock()
 	if tunHandler != nil {
+		resolver.StoreFakePoolState()
 		tunHandler.close()
+		tunHandler = nil
 	}
 }
 
@@ -148,6 +154,8 @@ func handleStartTun(callback unsafe.Pointer, fd int, stack, address, dns string)
 			limit:    semaphore.NewWeighted(4),
 		}
 		tunHandler.start(fd, stack, address, dns)
+	} else if callback != nil {
+		releaseObject(callback)
 	}
 }
 
@@ -160,13 +168,16 @@ func handleUpdateDns(value string) {
 }
 
 func (result ActionResult) send() {
+	if result.Method != messageMethod && result.callback != nil {
+		defer releaseObject(result.callback)
+	}
 	data, err := result.Json()
 	if err != nil {
+		logError("ActionResult marshal error: method=%s id=%s err=%v", result.Method, result.Id, err)
 		return
 	}
-	invokeResult(result.callback, string(data))
-	if result.Method != messageMethod {
-		releaseObject(result.callback)
+	if result.callback != nil {
+		invokeResult(result.callback, string(data))
 	}
 }
 
@@ -187,7 +198,10 @@ func invokeAction(callback unsafe.Pointer, paramsChar *C.char) {
 	var action = &Action{}
 	err := json.Unmarshal([]byte(params), action)
 	if err != nil {
-		invokeResult(callback, err.Error())
+		if callback != nil {
+			invokeResult(callback, err.Error())
+			releaseObject(callback)
+		}
 		return
 	}
 	result := ActionResult{
@@ -212,24 +226,34 @@ func startTUN(callback unsafe.Pointer, fd C.int, stackChar, addressChar, dnsChar
 //export quickSetup
 func quickSetup(callback unsafe.Pointer, initParamsChar *C.char, setupParamsChar *C.char) {
 	safeGo("quickSetup", func() {
+		if callback != nil {
+			defer releaseObject(callback)
+		}
 		initParamsString := takeCString(initParamsChar)
 		setupParamsString := takeCString(setupParamsChar)
 		if !handleInitClash(initParamsString) {
-			invokeResult(callback, "init failed")
+			if callback != nil {
+				invokeResult(callback, "init failed")
+			}
 			return
 		}
 		isRunning.Store(true)
 		message := handleSetupConfig([]byte(setupParamsString))
-		invokeResult(callback, message)
+		if callback != nil {
+			invokeResult(callback, message)
+		}
 	})
 }
 
 //export setEventListener
 func setEventListener(listener unsafe.Pointer) {
-	if eventListener != nil || listener == nil {
-		releaseObject(eventListener)
-	}
+	eventListenerMu.Lock()
+	prev := eventListener
 	eventListener = listener
+	eventListenerMu.Unlock()
+	if prev != nil {
+		releaseObject(prev)
+	}
 }
 
 //export getTotalTraffic
@@ -247,6 +271,8 @@ func getTraffic(onlyStatisticsProxy bool) *C.char {
 }
 
 func sendMessage(message Message) {
+	eventListenerMu.RLock()
+	defer eventListenerMu.RUnlock()
 	if eventListener == nil {
 		return
 	}

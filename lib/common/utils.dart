@@ -190,25 +190,35 @@ class Utils {
   // }
 
   String? getFileNameForDisposition(String? disposition) {
-    if (disposition == null) return null;
-    final parseValue = HeaderValue.parse(disposition);
-    final parameters = parseValue.parameters;
-    final fileNamePointKey = parameters.keys.firstWhere(
-      (key) => key == 'filename*',
-      orElse: () => '',
-    );
-    if (fileNamePointKey.isNotEmpty) {
-      final res = parameters[fileNamePointKey]?.split("''") ?? [];
-      if (res.length >= 2) {
-        return Uri.decodeComponent(res[1]);
+    if (disposition == null || disposition.trim().isEmpty) return null;
+    try {
+      final parseValue = HeaderValue.parse(disposition);
+      final parameters = parseValue.parameters;
+      final fileNamePointKey = parameters.keys.firstWhere(
+        (key) => key.toLowerCase() == 'filename*',
+        orElse: () => '',
+      );
+      if (fileNamePointKey.isNotEmpty) {
+        final raw = parameters[fileNamePointKey] ?? '';
+        final markerIndex = raw.indexOf("''");
+        if (markerIndex >= 0 && markerIndex + 2 < raw.length) {
+          final encoded = raw.substring(markerIndex + 2);
+          try {
+            return Uri.decodeComponent(encoded);
+          } catch (_) {
+            return encoded;
+          }
+        }
       }
+      final fileNameKey = parameters.keys.firstWhere(
+        (key) => key.toLowerCase() == 'filename',
+        orElse: () => '',
+      );
+      if (fileNameKey.isEmpty) return null;
+      return parameters[fileNameKey];
+    } catch (_) {
+      return null;
     }
-    final fileNameKey = parameters.keys.firstWhere(
-      (key) => key == 'filename',
-      orElse: () => '',
-    );
-    if (fileNameKey.isEmpty) return null;
-    return parameters[fileNameKey];
   }
 
   FlutterView getScreen() {

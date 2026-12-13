@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -7,6 +6,7 @@ import 'package:dio/io.dart';
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/models.dart';
+import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -16,20 +16,19 @@ class Request {
   late final Dio _clashDio;
 
   /// Same settings as [_clashDio] but never routed through the local proxy.
-  /// Used only as a fallback when that proxy refuses the connection.
+  /// Used as a fallback when that proxy refuses, stalls, or fails to relay.
   late final Dio _directDio;
   String? userAgent;
 
-  // Dio defaults every timeout to null, which means "wait forever". That is
-  // what made adding a subscription hang: the fetch sat behind a modal spinner
-  // with no timeout, no error and no way out whenever the connection stalled
-  // rather than failing outright — common on mobile networks, and on any
-  // request routed through the local proxy before the core is serving.
-  // Generous enough for a large subscription over slow mobile data, but
-  // bounded so a stall always becomes a visible error.
+  // Dio defaults every timeout to null, which means "wait forever".
+  // Keep _clashDio short so a stalled or broken proxy fails over quickly to
+  // _directDio instead of leaving the user on a spinner for a full minute.
   static const _connectTimeout = Duration(seconds: 15);
   static const _receiveTimeout = Duration(seconds: 60);
   static const _sendTimeout = Duration(seconds: 30);
+  static const _clashConnectTimeout = Duration(seconds: 10);
+  static const _clashReceiveTimeout = Duration(seconds: 10);
+  static const _clashSendTimeout = Duration(seconds: 10);
 
   Request() {
     dio = Dio(
@@ -44,9 +43,9 @@ class Request {
     // these, so large installer downloads are unaffected.
     _clashDio = Dio(
       BaseOptions(
-        connectTimeout: _connectTimeout,
-        receiveTimeout: _receiveTimeout,
-        sendTimeout: _sendTimeout,
+        connectTimeout: _clashConnectTimeout,
+        receiveTimeout: _clashReceiveTimeout,
+        sendTimeout: _clashSendTimeout,
       ),
     );
     _clashDio.httpClientAdapter = IOHttpClientAdapter(
@@ -170,35 +169,44 @@ class Request {
   @visibleForTesting
   BaseOptions get dioOptions => dio.options;
 
-  Future<Response<Uint8List>> getFileResponseForUrl(String url) async {
-    final options = Options(responseType: ResponseType.bytes);
+  bool _isProxiedUrl(String url) {
     final uri = Uri.tryParse(url);
-    final wasProxied = uri != null &&
-        LongyunHttpOverrides.handleFindProxy(uri) != 'DIRECT';
+    if (uri == null) return false;
     try {
-      return await _clashDio.get<Uint8List>(url, options: options);
+      return LongyunHttpOverrides.handleFindProxy(uri) != 'DIRECT';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<Response<T>> _getWithDirectFallback<T>(
+    String url, {
+    required ResponseType responseType,
+  }) async {
+    final options = Options(responseType: responseType);
+    final wasProxied = _isProxiedUrl(url);
+    try {
+      return await _clashDio.get<T>(url, options: options);
     } catch (error) {
-      // Once the app considers itself started, every request here is sent to
-      // localhost:<mixedPort>. The core is not always listening on it yet — no
-      // config loaded, or the listener still coming up — and the socket is then
-      // refused outright. That is fatal at exactly the wrong moment: fetching
-      // the very first subscription, which is what has to succeed before the
-      // core has anything to serve. Retry without the proxy rather than fail
-      // the import; the happy path is untouched, and a device that is simply
-      // offline still reports being offline because the retry fails too.
-      var e = error;
-      if (e is DioException && shouldRetryDirect(e, wasProxied: wasProxied)) {
+      if (error is DioException &&
+          shouldRetryDirect(error, wasProxied: wasProxied)) {
         commonPrint.log(
-          'subscription fetch failed through the local proxy '
-          '(${e.type.name}), retrying direct',
+          'request failed through the local proxy (${error.type.name}), retrying direct',
           logLevel: LogLevel.warning,
         );
-        try {
-          return await _directDio.get<Uint8List>(url, options: options);
-        } catch (retryError) {
-          e = retryError;
-        }
+        return _directDio.get<T>(url, options: options);
       }
+      rethrow;
+    }
+  }
+
+  Future<Response<Uint8List>> getFileResponseForUrl(String url) async {
+    try {
+      return await _getWithDirectFallback<Uint8List>(
+        url,
+        responseType: ResponseType.bytes,
+      );
+    } catch (e) {
       commonPrint.log('getFileResponseForUrl error ${e.toString()}');
       if (e is DioException) {
         if (e.type == DioExceptionType.unknown) {
@@ -221,7 +229,7 @@ class Request {
           // the user instead of something they can act on.
           throw currentAppLocalizations.timeout;
         }
-        throw e;
+        rethrow;
       }
       // Not a DioException at all — describe whatever it is rather than
       // reporting the same bare "unknown" for every possible cause.
@@ -231,20 +239,18 @@ class Request {
   }
 
   Future<Response<String>> getTextResponseForUrl(String url) async {
-    final response = await _clashDio.get<String>(
+    return _getWithDirectFallback<String>(
       url,
-      options: Options(responseType: ResponseType.plain),
+      responseType: ResponseType.plain,
     );
-    return response;
   }
 
   /// Downloads [url] to [savePath] (used for the in-app installer update).
   ///
   /// Returns true on success. Never throws: large GitHub release downloads can
   /// stall (especially on restricted networks), so this retries a few times
-  /// with a generous receive timeout, cleans up partial files, and reports
-  /// failure via the bool so the caller can fall back to opening the browser
-  /// instead of surfacing a raw socket error to the user.
+  /// (falling back to [_directDio] if the local proxy fails), cleans up
+  /// partial files, and reports failure via the bool.
   Future<bool> downloadFile(
     String url,
     String savePath, {
@@ -252,7 +258,22 @@ class Request {
     CancelToken? cancelToken,
     int retries = 3,
   }) async {
+    Future<void> deletePartial() async {
+      try {
+        final file = File(savePath);
+        if (await file.exists()) await file.delete();
+      } catch (_) {}
+    }
+
+    final downloadOptions = Options(
+      headers: {'User-Agent': browserUa},
+      followRedirects: true,
+      sendTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(minutes: 15),
+    );
+
     for (var attempt = 1; attempt <= retries; attempt++) {
+      final wasProxied = _isProxiedUrl(url);
       try {
         await dio.download(
           url,
@@ -260,30 +281,52 @@ class Request {
           onReceiveProgress: onProgress,
           cancelToken: cancelToken,
           deleteOnError: true,
-          options: Options(
-            headers: {'User-Agent': browserUa},
-            followRedirects: true,
-            sendTimeout: const Duration(seconds: 30),
-            receiveTimeout: const Duration(minutes: 15),
-          ),
+          options: downloadOptions,
         );
         return true;
       } catch (e) {
-        // A cancellation is a deliberate user action, not a transport failure —
-        // retrying it would ignore the user and download the file anyway.
         final cancelled = e is DioException &&
             e.type == DioExceptionType.cancel;
-        commonPrint.log(
-          cancelled
-              ? 'downloadFile cancelled'
-              : 'downloadFile attempt $attempt/$retries failed: $e',
-          logLevel: LogLevel.warning,
-        );
-        try {
-          final file = File(savePath);
-          if (await file.exists()) await file.delete();
-        } catch (_) {}
-        if (cancelled) return false;
+        if (!cancelled &&
+            e is DioException &&
+            shouldRetryDirect(e, wasProxied: wasProxied)) {
+          await deletePartial();
+          commonPrint.log(
+            'downloadFile failed through proxy (${e.type.name}), retrying direct',
+            logLevel: LogLevel.warning,
+          );
+          try {
+            await _directDio.download(
+              url,
+              savePath,
+              onReceiveProgress: onProgress,
+              cancelToken: cancelToken,
+              deleteOnError: true,
+              options: downloadOptions,
+            );
+            return true;
+          } catch (directError) {
+            final directCancelled = directError is DioException &&
+                directError.type == DioExceptionType.cancel;
+            commonPrint.log(
+              directCancelled
+                  ? 'downloadFile cancelled'
+                  : 'downloadFile direct fallback $attempt/$retries failed: $directError',
+              logLevel: LogLevel.warning,
+            );
+            await deletePartial();
+            if (directCancelled) return false;
+          }
+        } else {
+          commonPrint.log(
+            cancelled
+                ? 'downloadFile cancelled'
+                : 'downloadFile attempt $attempt/$retries failed: $e',
+            logLevel: LogLevel.warning,
+          );
+          await deletePartial();
+          if (cancelled) return false;
+        }
         if (attempt < retries) {
           await Future.delayed(const Duration(seconds: 2));
         }
@@ -303,61 +346,168 @@ class Request {
     return MemoryImage(data);
   }
 
+  String? _activeSubscribeToken() {
+    try {
+      final ref = globalState.rootRef;
+      final subToken = ref.read(authProvider).subscribeInfo?.effectiveToken;
+      if (subToken != null && subToken.isNotEmpty) return subToken;
+      final profileUrl = ref.read(currentProfileProvider)?.url;
+      if (profileUrl != null && profileUrl.isNotEmpty) {
+        return XboardSubscribeInfo.extractToken(profileUrl);
+      }
+    } catch (_) {
+      // Tests or pre-init states may not have container ready.
+    }
+    return null;
+  }
+
+  @visibleForTesting
+  static Map<String, dynamic>? buildXboardUpdatePayload(
+    XboardAppVersion appVersion, {
+    required String currentVersion,
+    bool? isWindows,
+    bool? isMacOS,
+    bool? isAndroid,
+  }) {
+    final platformInfo = appVersion.forCurrentPlatform(
+      isWindows: isWindows,
+      isMacOS: isMacOS,
+      isAndroid: isAndroid,
+    );
+    if (platformInfo == null) return null;
+    final cleanRemote = platformInfo.version.replaceAll(
+      RegExp('^v', caseSensitive: false),
+      '',
+    );
+    if (cleanRemote.isEmpty) return null;
+    if (utils.compareVersions(cleanRemote, currentVersion) <= 0) {
+      return null;
+    }
+    return <String, dynamic>{
+      'tag_name': 'v$cleanRemote',
+      'body': '',
+      if (platformInfo.downloadUrl != null) 'html_url': platformInfo.downloadUrl,
+      // Intentionally omit executable assets when digest is unavailable so the
+      // updater opens the download link safely instead of launching unhashed binaries.
+      'assets': const <Map<String, dynamic>>[],
+    };
+  }
+
   /// Fetches the newest release, or null when this build is already it.
   ///
-  /// Throws when the check could not be *made*. That distinction used to be
-  /// lost: every failure — a rate-limited API, no network, a malformed tag —
-  /// returned null, and the caller reports null as "already the latest
-  /// version". So a check that never happened told the user they were up to
-  /// date, and someone on an old build had no way to discover a new one.
-  ///
-  /// The rate limit is the likely one in practice. GitHub allows 60
-  /// unauthenticated calls an hour per IP, and while the VPN is connected this
-  /// request leaves from the exit node — an address shared by every user on
-  /// that node, so the quota is spent collectively and the API answers 403.
+  /// Throws when the check could not be *made*. Falls back across proxy vs
+  /// direct routes and Xboard's `/client/app/getVersion` when GitHub is
+  /// rate-limited or blocked on the current exit IP.
   Future<Map<String, dynamic>?> checkForUpdate() async {
-    final Response<dynamic> response;
+    const githubUrl = 'https://api.github.com/repos/$repository/releases/latest';
+    final githubOptions = Options(
+      responseType: ResponseType.json,
+      validateStatus: (_) => true,
+    );
+
+    Future<Response<dynamic>> fetchGithub(Dio client) =>
+        client.get(githubUrl, options: githubOptions);
+
+    Response<dynamic>? response;
+    String? githubFailure;
+    final wasProxied = _isProxiedUrl(githubUrl);
+
     try {
-      response = await dio.get(
-        'https://api.github.com/repos/$repository/releases/latest',
-        options: Options(
-          responseType: ResponseType.json,
-          // Read the body ourselves rather than letting dio throw, so a 403
-          // can be named as a rate limit instead of a generic failure.
-          validateStatus: (_) => true,
-        ),
-      );
-    } catch (e) {
-      commonPrint.log('checkForUpdate failed: $e', logLevel: LogLevel.warning);
-      throw describeNetworkError(e is DioException ? e.error ?? e : e);
-    }
-    final status = response.statusCode;
-    if (status != 200) {
+      response = await fetchGithub(dio);
+      final status = response.statusCode;
       final isRateLimited =
           status == 403 &&
           response.headers.value('x-ratelimit-remaining') == '0';
-      final reason = isRateLimited
-          ? 'GitHub rate limit reached for this IP address. Try again later, '
-                'or disconnect the VPN and retry.'
-          : 'GitHub returned HTTP $status';
-      commonPrint.log('checkForUpdate: $reason', logLevel: LogLevel.warning);
-      throw reason;
+      if (isRateLimited && wasProxied) {
+        commonPrint.log(
+          'checkForUpdate hit GitHub rate limit via proxy, retrying direct',
+          logLevel: LogLevel.warning,
+        );
+        try {
+          response = await fetchGithub(_directDio);
+        } catch (_) {}
+      }
+    } catch (e) {
+      if (e is DioException &&
+          shouldRetryDirect(e, wasProxied: wasProxied)) {
+        commonPrint.log(
+          'checkForUpdate failed through proxy (${e.type.name}), retrying direct',
+          logLevel: LogLevel.warning,
+        );
+        try {
+          response = await fetchGithub(_directDio);
+        } catch (directError) {
+          githubFailure = describeNetworkError(
+            directError is DioException
+                ? directError.error ?? directError
+                : directError,
+          );
+        }
+      } else {
+        githubFailure = describeNetworkError(
+          e is DioException ? e.error ?? e : e,
+        );
+      }
     }
-    final data = response.data;
-    if (data is! Map<String, dynamic>) {
-      throw 'GitHub returned an unexpected response';
+
+    if (response != null) {
+      final status = response.statusCode;
+      if (status == 200) {
+        final data = response.data;
+        if (data is! Map<String, dynamic>) {
+          githubFailure = 'GitHub returned an unexpected response';
+        } else {
+          final remoteVersion = data['tag_name'];
+          if (remoteVersion is! String || remoteVersion.isEmpty) {
+            githubFailure = 'The latest release has no version tag';
+          } else {
+            final version = globalState.packageInfo.version;
+            final hasUpdate =
+                utils.compareVersions(
+                  remoteVersion.replaceAll('v', ''),
+                  version,
+                ) >
+                0;
+            return hasUpdate ? data : null;
+          }
+        }
+      } else {
+        final isRateLimited =
+            status == 403 &&
+            response.headers.value('x-ratelimit-remaining') == '0';
+        githubFailure = isRateLimited
+            ? 'GitHub rate limit reached for this IP address. Try again later, '
+                  'or disconnect the VPN and retry.'
+            : 'GitHub returned HTTP $status';
+      }
     }
-    // Guard against a malformed/empty tag: calling replaceAll on a null (or
-    // non-String) tag_name used to throw and get swallowed as "no update".
-    final remoteVersion = data['tag_name'];
-    if (remoteVersion is! String || remoteVersion.isEmpty) {
-      throw 'The latest release has no version tag';
+
+    final token = _activeSubscribeToken();
+    if (token != null && token.isNotEmpty) {
+      try {
+        final appVersion = await xboardApi.getAppVersion(
+          subscribeToken: token,
+        );
+        if (appVersion != null) {
+          final currentVersion = globalState.packageInfo.version;
+          if (appVersion.forCurrentPlatform() != null) {
+            return buildXboardUpdatePayload(
+              appVersion,
+              currentVersion: currentVersion,
+            );
+          }
+        }
+      } catch (e) {
+        commonPrint.log(
+          'checkForUpdate Xboard fallback failed: $e',
+          logLevel: LogLevel.info,
+        );
+      }
     }
-    final version = globalState.packageInfo.version;
-    final hasUpdate =
-        utils.compareVersions(remoteVersion.replaceAll('v', ''), version) > 0;
-    if (!hasUpdate) return null;
-    return data;
+
+    final reason = githubFailure ?? 'Unable to check for updates';
+    commonPrint.log('checkForUpdate: $reason', logLevel: LogLevel.warning);
+    throw reason;
   }
 
   final Map<String, IpInfo Function(Map<String, dynamic>)> _ipInfoSources = {
@@ -414,30 +564,18 @@ class Request {
     return res;
   }
 
-  /// The privileged helper authenticates every request against the core SHA256
-  /// (embedded in the app at build time as `CORE_SHA256`). Sending it as the
-  /// Authorization header is what lets a legitimate local call through while a
-  /// cross-origin browser request — which can't set this header without a CORS
-  /// preflight the helper never approves — is rejected.
-  Options _helperOptions() => Options(
-        responseType: ResponseType.plain,
-        headers: {'Authorization': globalState.coreSHA256},
-      );
-
+  /// The privileged helper authenticates callers over a DACL-protected Named
+  /// Pipe (`\\.\pipe\LongyunVPNHelper`) using the core SHA256 baked into both
+  /// binaries (`CORE_SHA256` / `TOKEN`). Debug builds skip token/path checks so
+  /// `flutter run` against a dev helper keeps working.
   Future<bool> pingHelper() async {
     if (kDebugMode) return true;
     try {
-      final response = await dio
-          .get(
-        'http://$localhost:$helperPort/ping',
-        options: _helperOptions(),
-      )
-          .timeout(const Duration(milliseconds: 2000));
-      if (response.statusCode != HttpStatus.ok) {
-        return false;
-      }
-      // The helper replies "ok" once it has accepted our token.
-      return (response.data as String).trim() == 'ok';
+      final resp = await HelperPipeClient.call(
+        action: 'ping',
+        token: globalState.coreSHA256,
+      );
+      return resp != null && resp.ok && resp.data.trim() == 'ok';
     } catch (_) {
       return false;
     }
@@ -445,18 +583,12 @@ class Request {
 
   Future<bool> startCoreByHelper(String arg) async {
     try {
-      final response = await dio
-          .post(
-        'http://$localhost:$helperPort/start',
-        data: json.encode({'path': appPath.corePath, 'arg': arg}),
-        options: _helperOptions(),
-      )
-          .timeout(const Duration(milliseconds: 2000));
-      if (response.statusCode != HttpStatus.ok) {
-        return false;
-      }
-      final data = response.data as String;
-      return data.isEmpty;
+      final resp = await HelperPipeClient.call(
+        action: 'start',
+        token: globalState.coreSHA256,
+        arg: arg,
+      );
+      return resp != null && resp.ok && resp.data.isEmpty;
     } catch (_) {
       return false;
     }
@@ -464,17 +596,11 @@ class Request {
 
   Future<bool> stopCoreByHelper() async {
     try {
-      final response = await dio
-          .post(
-        'http://$localhost:$helperPort/stop',
-        options: _helperOptions(),
-      )
-          .timeout(const Duration(milliseconds: 2000));
-      if (response.statusCode != HttpStatus.ok) {
-        return false;
-      }
-      final data = response.data as String;
-      return data.isEmpty;
+      final resp = await HelperPipeClient.call(
+        action: 'stop',
+        token: globalState.coreSHA256,
+      );
+      return resp != null && resp.ok && resp.data.isEmpty;
     } catch (_) {
       return false;
     }

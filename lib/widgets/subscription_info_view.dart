@@ -12,12 +12,12 @@ class SubscriptionInfoView extends StatelessWidget {
     if (subscriptionInfo == null) {
       return Container();
     }
-    if (subscriptionInfo?.total == 0) {
+    if (subscriptionInfo!.total <= 0) {
       return Container();
     }
     final use = subscriptionInfo!.upload + subscriptionInfo!.download;
     final total = subscriptionInfo!.total;
-    final progress = use / total;
+    final progress = (use / total).clamp(0.0, 1.0);
 
     final useShow = use.traffic.show;
     final totalShow = total.traffic.show;

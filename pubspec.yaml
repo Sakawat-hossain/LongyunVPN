@@ -19,7 +19,7 @@ dependencies:
   window_manager:
     git:
       url: https://github.com/Sakawat-hossain/window_manager
-      ref: 5a489acfe5799c38909e3e96abd11b78354f1809
+      ref: 4c7dcf9b6b0658a83ce77ad8c3e480952d190d3a
       path: packages/window_manager
   dynamic_color: ^1.8.1
   proxy:
@@ -54,12 +54,11 @@ dependencies:
   re_editor:
     git:
       url: https://github.com/Sakawat-hossain/re-editor
-      ref: 78e7671dfd7c411add6acce23a5d9afa3fcdfb5b
+      ref: 76d9f5f631ecb57a090a6218e51dbc8dde01a93e
   re_highlight: ^0.0.3
   archive: ^4.0.7
   emoji_regex: ^0.0.5
   hotkey_manager: ^0.2.3
-  uni_platform: ^0.1.3
   device_info_plus: ^12.2.0
   # Pinned, not ranged. 7.3.1 fails to compile on macOS —
   #   SwiftCompile normal ... ConnectivityPlusPlugin.swift,
@@ -77,7 +76,7 @@ dependencies:
   flutter_js:
     git:
       url: https://github.com/Sakawat-hossain/flutter_js
-      ref: c0e10a5dab0e22cd616ec92ae71471d76369cbfe
+      ref: d33368900b74153e8a89d1965b9d3487e3f51925
   flutter_svg: ^2.1.0
   flutter_cache_manager: ^3.4.1
   crypto: ^3.0.3
@@ -105,34 +104,15 @@ dependencies:
   # returns early anywhere else - so the plugin was linked in and never called.
   # The fork removes the windows: platform entry and nothing else; name and
   # version are unchanged so crashlytics/analytics (^4.13.0) still resolve.
-  firebase_core: ^4.13.0
-  firebase_crashlytics: ^5.2.7
-  firebase_analytics: ^12.4.6
+  firebase_core: ^4.15.2
+  firebase_crashlytics: ^5.3.0
+  firebase_analytics: ^12.5.0
 dependency_overrides:
-  # Overridden rather than swapped: firebase_crashlytics and firebase_analytics
-  # both declare a hosted "firebase_core: ^4.13.0", and pub refuses to satisfy a
-  # hosted constraint from a git source. An override is the only way to redirect
-  # it without also forking those two packages.
-  #
-  # The fork is 4.13.0 with the "windows:" platform entry removed, and nothing
-  # else. Upstream declares Windows support, so Flutter registered the plugin
-  # into Windows builds, where it links Google's Firebase C++ SDK — and that SDK
-  # ships x64/x86 libraries only. A native arm64 build pulled the x64
-  # firebase_app.lib into an ARM64 target and died:
-  #
-  #   firebase_app.lib : warning LNK4272: library machine type 'x64' conflicts
-  #                      with target machine type 'ARM64'
-  #   LongyunVPN.exe   : fatal error LNK1120: 4 unresolved externals
-  #
-  # That is what kept windows-arm64 from ever publishing. Firebase runs only on
-  # Android and macOS here — FirebaseService.init() returns early anywhere else —
-  # so the plugin was linked in and never called; dropping it changes no
-  # behaviour. Linux was never affected, as firebase_core declares no Linux
-  # support.
+  # Vendored Windows-stripped copy of firebase_core (see plugins/firebase_core/FORK_NOTES.md)
+  # so windows-arm64 builds succeed without linking x64-only Firebase C++ SDKs and
+  # pub/Dependabot avoid cloning the full flutterfire git history.
   firebase_core:
-    git:
-      url: https://github.com/Sakawat-hossain/firebase_core
-      ref: 18d60ef48f5bbf5d460acbafcf20a261e3c2cda4
+    path: plugins/firebase_core
 
 dev_dependencies:
   flutter_test:
@@ -146,12 +126,12 @@ dev_dependencies:
   riverpod_lint: ^3.1.3
 
   drift_dev: ^2.31.0
-  intl_utils: ^2.8.14
   test: ^1.30.0
   mocktail: ^1.0.4
   flutter_launcher_icons: ^0.14.1
 
 flutter:
+  generate: true
   uses-material-design: true
   assets:
     - assets/data/
@@ -170,11 +150,6 @@ flutter:
     - family: Icons
       fonts:
         - asset: assets/fonts/Icons.ttf
-flutter_intl:
-  enabled: true
-  class_name: AppLocalizations
-  arb_dir: arb
-  output_dir: lib/l10n
 
 # Android launcher/adaptive icons are generated from the LongyunVPN shield so the
 # whole set stays consistent. Regenerate after changing the source art with:

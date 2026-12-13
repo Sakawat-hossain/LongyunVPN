@@ -1,5 +1,6 @@
 // ignore_for_file: constant_identifier_names
 
+import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
 
@@ -29,6 +30,28 @@ const appBrandColor = Color(0xFFEC1B23);
 const xboardBaseUrl = 'https://admin.jsssbd.com/api/v1';
 const xboardPanelUrl = 'https://admin.jsssbd.com/';
 
+/// Optional comma-separated mirror API base URLs supplied at build time via
+/// `--dart-define=XBOARD_MIRRORS=https://mirror1.example.com/api/v1,...`.
+const _xboardMirrorsEnv = String.fromEnvironment('XBOARD_MIRRORS');
+
+/// Ordered Xboard API base URLs tried sequentially on transport failures.
+List<String> buildXboardBaseUrls([List<String> extraMirrors = const []]) {
+  final candidates = <String>[
+    xboardBaseUrl,
+    ..._xboardMirrorsEnv
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty),
+    ...extraMirrors.map((e) => e.trim()).where((e) => e.isNotEmpty),
+  ];
+  final seen = <String>{};
+  return [
+    for (final url in candidates)
+      if (seen.add(url.replaceAll(RegExp(r'/+$'), '')))
+        url.replaceAll(RegExp(r'/+$'), ''),
+  ];
+}
+
 /// The public marketing site, linked from Tools.
 const appWebsiteUrl = 'https://longyunvpn.com';
 const appHelperService = 'LongyunVPNHelperService';
@@ -43,8 +66,19 @@ const browserUa =
 // `Components.PACKAGE_NAME`). Must stay equal to it — it names the `…/app` and
 // `…/tile` channels and the ComponentName class prefix for the quick-settings tile.
 const packageName = 'com.longyunvpn.app';
-final unixSocketPath = '/tmp/LongyunSocket_${Random().nextInt(10000)}.sock';
-final windowsPipeName = '\\\\.\\pipe\\LongyunCore_${Random().nextInt(10000)}';
+String _buildUnixSocketPath() {
+  final suffix = Random.secure().nextInt(0x7fffffff).toRadixString(16);
+  final runtimeDir = Platform.environment['XDG_RUNTIME_DIR'];
+  final baseDir = (runtimeDir != null && runtimeDir.isNotEmpty)
+      ? runtimeDir
+      : Directory.systemTemp.path;
+  final sep = baseDir.endsWith('/') ? '' : '/';
+  return '$baseDir${sep}LongyunSocket_$suffix.sock';
+}
+
+final unixSocketPath = _buildUnixSocketPath();
+final windowsPipeName =
+    '\\\\.\\pipe\\LongyunCore_${Random.secure().nextInt(0x7fffffff)}';
 const helperPort = 47890;
 const maxTextScale = 1.4;
 const minTextScale = 0.8;

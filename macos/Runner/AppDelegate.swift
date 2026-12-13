@@ -4,13 +4,29 @@ import window_ext
 
 @main
 class AppDelegate: FlutterAppDelegate {
-    
+    private var isSystemPowerOff = false
+
+    override func applicationDidFinishLaunching(_ notification: Notification) {
+        super.applicationDidFinishLaunching(notification)
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willPowerOffNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.isSystemPowerOff = true
+            WindowExtPlugin.instance?.handleShouldTerminate()
+        }
+    }
+
     override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return false
     }
     
     override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         WindowExtPlugin.instance?.handleShouldTerminate()
+        if isSystemPowerOff {
+            return .terminateNow
+        }
         return .terminateCancel
     }
 

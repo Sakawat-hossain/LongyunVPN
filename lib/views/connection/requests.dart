@@ -1,4 +1,5 @@
 import 'package:longyunvpn/common/common.dart';
+import 'package:longyunvpn/core/controller.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
@@ -38,6 +39,7 @@ class _RequestsViewState extends ConsumerState<RequestsView> {
   @override
   void initState() {
     super.initState();
+    coreController.startRequests();
     _requests = ref.read(requestsProvider).list;
     _scrollController = ScrollController(initialScrollOffset: double.maxFinite);
     _requestsStateNotifier.value = _requestsStateNotifier.value.copyWith(
@@ -54,6 +56,7 @@ class _RequestsViewState extends ConsumerState<RequestsView> {
 
   @override
   void dispose() {
+    coreController.stopRequests();
     _requestsStateNotifier.dispose();
     _scrollController.dispose();
     super.dispose();

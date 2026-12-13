@@ -52,6 +52,7 @@ class GoBuilder {
     final env = <String, String>{
       'GOOS': target.goos,
       'GOARCH': target.goarch,
+      if (target.goarch == 'amd64') 'GOAMD64': 'v2',
     };
 
     final ldflags = [
@@ -70,6 +71,7 @@ class GoBuilder {
 
     final args = [
       'build',
+      '-trimpath',
       '-ldflags=$ldflags',
       '-tags=${config.tags}',
       if (target.isLib) '-buildmode=c-shared',

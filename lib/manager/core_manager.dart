@@ -21,6 +21,7 @@ class CoreManager extends ConsumerStatefulWidget {
 
 class _CoreContainerState extends ConsumerState<CoreManager>
     with CoreEventListener {
+  bool _clockSkewNotified = false;
   @override
   Widget build(BuildContext context) {
     return widget.child;
@@ -42,6 +43,16 @@ class _CoreContainerState extends ConsumerState<CoreManager>
         ref.read(setupActionProvider.notifier).updateConfigDebounce();
       }
     });
+    ref.listenManual(
+      patchClashConfigProvider.select((state) => state.splitTunnel),
+      (prev, next) {
+        if (prev != next) {
+          ref
+              .read(setupActionProvider.notifier)
+              .applyProfileDebounce(silence: true);
+        }
+      },
+    );
     ref.listenManual(appSettingProvider.select((state) => state.openLogs), (
       prev,
       next,
@@ -120,5 +131,16 @@ class _CoreContainerState extends ConsumerState<CoreManager>
     // if the user still intends to be connected.
     ref.read(coreActionProvider.notifier).scheduleReconnect();
     super.onCrash(message);
+  }
+
+  @override
+  void onClockSkew(int offsetSeconds) {
+    if (!_clockSkewNotified && offsetSeconds.abs() >= 15) {
+      _clockSkewNotified = true;
+      globalState.showNotifier(
+        'Device clock is off by ${offsetSeconds.abs()}s; compensated automatically by NTP.',
+      );
+    }
+    super.onClockSkew(offsetSeconds);
   }
 }

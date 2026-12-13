@@ -19,22 +19,29 @@ import (
 	"github.com/metacubex/mihomo/hub/executor"
 	"github.com/metacubex/mihomo/listener"
 	"github.com/metacubex/mihomo/log"
+	"github.com/metacubex/mihomo/ntp"
 	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 	"golang.org/x/exp/slices"
 	"net"
 	"os"
+	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 )
 
 var (
-	isInit            atomic.Bool
-	externalProviders = map[string]cp.Provider{}
-	logSubscriber     observable.Subscription[log.Event]
+	isInit              atomic.Bool
+	externalProviders   = map[string]cp.Provider{}
+	externalProvidersMu sync.RWMutex
+	logSubscriber       observable.Subscription[log.Event]
+	logMu               sync.Mutex
+	logEnabled          atomic.Bool
+	requestsNotify      atomic.Bool
 )
 
 func handleInitClash(paramsString string) bool {
@@ -82,6 +89,8 @@ func handleForceGC() {
 }
 
 func handleShutdown() bool {
+	requestsNotify.Store(false)
+	handleStopLog()
 	stopListeners()
 	executor.Shutdown()
 	handleForceGC()
@@ -140,12 +149,18 @@ func handleGetProxies() ProxiesData {
 
 func handleChangeProxy(data string, fn func(string string)) {
 	runLock.Lock()
-	safeGo("changeProxy", func() {
+	safeGoWithCleanup("changeProxy", func() {
+		fn("internal panic")
+	}, func() {
 		defer runLock.Unlock()
 		var params = &ChangeProxyParams{}
 		err := json.Unmarshal([]byte(data), params)
 		if err != nil {
 			fn(err.Error())
+			return
+		}
+		if params.GroupName == nil || params.ProxyName == nil {
+			fn("missing group-name or proxy-name")
 			return
 		}
 		groupName := *params.GroupName
@@ -156,7 +171,11 @@ func handleChangeProxy(data string, fn func(string string)) {
 			fn("Not found group")
 			return
 		}
-		adapterProxy := group.(*adapter.Proxy)
+		adapterProxy, ok := group.(*adapter.Proxy)
+		if !ok {
+			fn("Invalid proxy group")
+			return
+		}
 		selector, ok := adapterProxy.ProxyAdapter.(outboundgroup.SelectAble)
 		if !ok {
 			fn("Group is not selectable")
@@ -173,7 +192,6 @@ func handleChangeProxy(data string, fn func(string string)) {
 		}
 
 		fn("")
-		return
 	})
 }
 
@@ -207,6 +225,23 @@ func handleGetTotalTraffic(onlyStatisticsProxy bool) string {
 
 func handleResetTraffic() {
 	statistic.DefaultManager.ResetStatistic()
+}
+
+func handleGetNodeTraffic() string {
+	raw := statistic.DefaultManager.NodeTraffic()
+	out := make(map[string]map[string]int64, len(raw))
+	for chain, stats := range raw {
+		out[chain] = map[string]int64{
+			"up":   stats.Upload,
+			"down": stats.Download,
+		}
+	}
+	data, err := json.Marshal(out)
+	if err != nil {
+		logError("Error: %s", err)
+		return "{}"
+	}
+	return string(data)
 }
 
 func handleAsyncTestDelay(paramsString string, fn func(string)) {
@@ -339,10 +374,15 @@ func handleCloseConnection(connectionId string) bool {
 
 func handleGetExternalProviders() string {
 	runLock.Lock()
-	defer runLock.Unlock()
-	externalProviders = getExternalProvidersRaw()
-	eps := make([]ExternalProvider, 0)
-	for _, p := range externalProviders {
+	providersMap := getExternalProvidersRaw()
+	runLock.Unlock()
+
+	externalProvidersMu.Lock()
+	externalProviders = providersMap
+	externalProvidersMu.Unlock()
+
+	eps := make([]ExternalProvider, 0, len(providersMap))
+	for _, p := range providersMap {
 		externalProvider, err := toExternalProvider(p)
 		if err != nil {
 			continue
@@ -360,13 +400,15 @@ func handleGetExternalProviders() string {
 }
 
 func handleGetExternalProvider(externalProviderName string) string {
-	runLock.Lock()
-	defer runLock.Unlock()
+	externalProvidersMu.RLock()
 	externalProvider, exist := externalProviders[externalProviderName]
+	externalProvidersMu.RUnlock()
 	if !exist {
 		return ""
 	}
+	runLock.Lock()
 	e, err := toExternalProvider(externalProvider)
+	runLock.Unlock()
 	if err != nil {
 		return ""
 	}
@@ -378,7 +420,9 @@ func handleGetExternalProvider(externalProviderName string) string {
 }
 
 func handleUpdateGeoData(geoType string, geoName string, fn func(value string)) {
-	safeGo("updateGeoData", func() {
+	safeGoWithCleanup("updateGeoData", func() {
+		fn("internal panic")
+	}, func() {
 		path := constant.Path.Resolve(geoName)
 		switch geoType {
 		case "MMDB":
@@ -411,8 +455,12 @@ func handleUpdateGeoData(geoType string, geoName string, fn func(value string)) 
 }
 
 func handleUpdateExternalProvider(providerName string, fn func(value string)) {
-	safeGo("updateExternalProvider", func() {
+	safeGoWithCleanup("updateExternalProvider", func() {
+		fn("internal panic")
+	}, func() {
+		externalProvidersMu.RLock()
 		externalProvider, exist := externalProviders[providerName]
+		externalProvidersMu.RUnlock()
 		if !exist {
 			fn("external provider is not exist")
 			return
@@ -427,15 +475,19 @@ func handleUpdateExternalProvider(providerName string, fn func(value string)) {
 }
 
 func handleSideLoadExternalProvider(providerName string, data []byte, fn func(value string)) {
-	safeGo("sideLoadExternalProvider", func() {
-		runLock.Lock()
-		defer runLock.Unlock()
+	safeGoWithCleanup("sideLoadExternalProvider", func() {
+		fn("internal panic")
+	}, func() {
+		externalProvidersMu.RLock()
 		externalProvider, exist := externalProviders[providerName]
+		externalProvidersMu.RUnlock()
 		if !exist {
 			fn("external provider is not exist")
 			return
 		}
+		runLock.Lock()
 		err := sideUpdateExternalProvider(externalProvider, data)
+		runLock.Unlock()
 		if err != nil {
 			fn(err.Error())
 			return
@@ -446,6 +498,7 @@ func handleSideLoadExternalProvider(providerName string, data []byte, fn func(va
 
 func handleSuspend(suspended bool) bool {
 	if suspended {
+		resolver.StoreFakePoolState()
 		tunnel.OnSuspend()
 	} else {
 		tunnel.OnRunning()
@@ -454,13 +507,18 @@ func handleSuspend(suspended bool) bool {
 }
 
 func handleStartLog() {
+	logMu.Lock()
 	if logSubscriber != nil {
 		log.UnSubscribe(logSubscriber)
 		logSubscriber = nil
 	}
-	logSubscriber = log.Subscribe()
+	sub := log.Subscribe()
+	logSubscriber = sub
+	logEnabled.Store(true)
+	logMu.Unlock()
+
 	safeGo("logSubscriber", func() {
-		for logData := range logSubscriber {
+		for logData := range sub {
 			if logData.LogLevel < log.Level() {
 				continue
 			}
@@ -474,6 +532,9 @@ func handleStartLog() {
 }
 
 func handleStopLog() {
+	logMu.Lock()
+	defer logMu.Unlock()
+	logEnabled.Store(false)
 	if logSubscriber != nil {
 		log.UnSubscribe(logSubscriber)
 		logSubscriber = nil
@@ -481,7 +542,9 @@ func handleStopLog() {
 }
 
 func handleGetCountryCode(ip string, fn func(value string)) {
-	safeGo("getCountryCode", func() {
+	safeGoWithCleanup("getCountryCode", func() {
+		fn("")
+	}, func() {
 		runLock.Lock()
 		defer runLock.Unlock()
 		codes := mmdb.IPInstance().LookupCode(net.ParseIP(ip))
@@ -494,7 +557,9 @@ func handleGetCountryCode(ip string, fn func(value string)) {
 }
 
 func handleGetMemory(fn func(value string)) {
-	safeGo("getMemory", func() {
+	safeGoWithCleanup("getMemory", func() {
+		fn("")
+	}, func() {
 		fn(strconv.FormatUint(statistic.DefaultManager.Memory(), 10))
 	})
 }
@@ -526,23 +591,34 @@ func handleUpdateConfig(bytes []byte) string {
 }
 
 func handleDelFile(path string, result ActionResult) {
-	safeGo("deleteFile", func() {
-		fileInfo, err := os.Stat(path)
+	safeGoWithCleanup("deleteFile", func() {
+		result.error("internal panic")
+	}, func() {
+		homeDir := filepath.Clean(constant.Path.HomeDir())
+		cleaned := filepath.Clean(constant.Path.Resolve(path))
+		// Strictly confine deletion inside the core's configured home directory
+		// and refuse deleting the home directory root itself.
+		if homeDir == "" || homeDir == "." || cleaned == homeDir || !isStrictSubpath(homeDir, cleaned) {
+			result.success("forbidden path")
+			return
+		}
+		fileInfo, err := os.Stat(cleaned)
 		if err != nil {
 			if !os.IsNotExist(err) {
 				result.success(err.Error())
+				return
 			}
 			result.success("")
 			return
 		}
 		if fileInfo.IsDir() {
-			err = os.RemoveAll(path)
+			err = os.RemoveAll(cleaned)
 			if err != nil {
 				result.success(err.Error())
 				return
 			}
 		} else {
-			err = os.Remove(path)
+			err = os.Remove(cleaned)
 			if err != nil {
 				result.success(err.Error())
 				return
@@ -550,6 +626,14 @@ func handleDelFile(path string, result ActionResult) {
 		}
 		result.success("")
 	})
+}
+
+func isStrictSubpath(baseDir string, target string) bool {
+	rel, err := filepath.Rel(baseDir, target)
+	if err != nil || rel == "." || rel == ".." {
+		return false
+	}
+	return filepath.IsLocal(rel)
 }
 
 func handleSetupConfig(bytes []byte) string {
@@ -593,6 +677,9 @@ func init() {
 		})
 	}
 	statistic.DefaultRequestNotify = func(c statistic.Tracker) {
+		if !requestsNotify.Load() && !logEnabled.Load() {
+			return
+		}
 		sendMessage(Message{
 			Type: RequestMessage,
 			Data: c,
@@ -604,4 +691,10 @@ func init() {
 			Data: providerName,
 		})
 	}
+	ntp.SetSkewCallback(func(offset time.Duration) {
+		sendMessage(Message{
+			Type: ClockSkewMessage,
+			Data: int64(offset.Seconds()),
+		})
+	})
 }

@@ -38,6 +38,11 @@ void SetWebView2UserDataFolder() {
   ::SetEnvironmentVariableW(L"WEBVIEW2_USER_DATA_FOLDER", folder.c_str());
 }
 
+LONG WINAPI RestoreProxyOnCrash(EXCEPTION_POINTERS* /*exception_info*/) {
+  system_proxy::Restore(0);
+  return EXCEPTION_CONTINUE_SEARCH;
+}
+
 }  // namespace
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -56,6 +61,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
 
   SetWebView2UserDataFolder();
+  ::SetUnhandledExceptionFilter(RestoreProxyOnCrash);
 
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.

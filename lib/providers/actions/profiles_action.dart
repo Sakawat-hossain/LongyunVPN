@@ -250,10 +250,12 @@ class ProfilesAction extends _$ProfilesAction {
       profileId.toString(),
     );
     final profileFile = File(profilePath);
-    final isExists = await profileFile.exists();
-    if (isExists) {
+    if (await profileFile.exists()) {
       await profileFile.safeDelete(recursive: true);
     }
-    await coreController.deleteFile(providersDirPath);
+    final providersDir = Directory(providersDirPath);
+    if (await providersDir.exists()) {
+      await providersDir.safeDelete(recursive: true);
+    }
   }
 }

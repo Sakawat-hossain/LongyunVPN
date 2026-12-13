@@ -89,14 +89,14 @@ func sideUpdateExternalProvider(p cp.Provider, bytes []byte) error {
 	case *provider.ProxySetProvider:
 		psp := p.(*provider.ProxySetProvider)
 		_, _, err := psp.SideUpdate(bytes)
-		if err == nil {
+		if err != nil {
 			return err
 		}
 		return nil
-	case rp.RuleSetProvider:
+	case *rp.RuleSetProvider:
 		rsp := p.(*rp.RuleSetProvider)
 		_, _, err := rsp.SideUpdate(bytes)
-		if err == nil {
+		if err != nil {
 			return err
 		}
 		return nil
@@ -192,6 +192,9 @@ func updateConfig(params *UpdateParams) {
 		return
 	}
 	general := currentConfig.General
+	if params.AllowLan != nil {
+		general.AllowLan = *params.AllowLan
+	}
 	if params.MixedPort != nil {
 		general.MixedPort = *params.MixedPort
 	}
@@ -242,6 +245,9 @@ func updateConfig(params *UpdateParams) {
 		if params.Tun.AutoRoute != nil {
 			general.Tun.AutoRoute = *params.Tun.AutoRoute
 		}
+		if params.Tun.StrictRoute != nil {
+			general.Tun.StrictRoute = *params.Tun.StrictRoute
+		}
 		if params.Tun.Device != nil {
 			general.Tun.Device = *params.Tun.Device
 		}
@@ -277,6 +283,8 @@ func updateConfig(params *UpdateParams) {
 func registerGeoUpdater() {
 	if updater.GeoAutoUpdate() {
 		updater.RegisterGeoUpdaterWithCancel()
+	} else {
+		updater.CancelGeoUpdater()
 	}
 }
 
@@ -346,12 +354,19 @@ func UnmarshalJson(data []byte, v any) error {
 // unanswered, but the caller times out against a core that is alive instead of
 // one that is gone.
 func safeGo(name string, fn func()) {
+	safeGoWithCleanup(name, nil, fn)
+}
+
+func safeGoWithCleanup(name string, onPanic func(), fn func()) {
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
 				buf := make([]byte, 4096)
 				n := runtime.Stack(buf, false)
 				logError("panic in %s: %v\n%s", name, r, buf[:n])
+				if onPanic != nil {
+					onPanic()
+				}
 			}
 		}()
 		fn()

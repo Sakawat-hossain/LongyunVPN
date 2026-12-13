@@ -92,7 +92,7 @@ Map<String, dynamic> _$ProxyProviderToJson(_ProxyProvider instance) =>
     <String, dynamic>{'name': instance.name};
 
 _Sniffer _$SnifferFromJson(Map<String, dynamic> json) => _Sniffer(
-  enable: json['enable'] as bool? ?? false,
+  enable: json['enable'] as bool? ?? true,
   overrideDest: json['override-destination'] as bool? ?? true,
   sniffing:
       (json['sniffing'] as List<dynamic>?)?.map((e) => e as String).toList() ??
@@ -226,7 +226,7 @@ _Dns _$DnsFromJson(Map<String, dynamic> json) => _Dns(
   preferH3: json['prefer-h3'] as bool? ?? false,
   useHosts: json['use-hosts'] as bool? ?? true,
   useSystemHosts: json['use-system-hosts'] as bool? ?? true,
-  respectRules: json['respect-rules'] as bool? ?? false,
+  respectRules: json['respect-rules'] as bool? ?? true,
   ipv6: json['ipv6'] as bool? ?? false,
   defaultNameserver:
       (json['default-nameserver'] as List<dynamic>?)
@@ -263,7 +263,7 @@ _Dns _$DnsFromJson(Map<String, dynamic> json) => _Dns(
       (json['proxy-server-nameserver'] as List<dynamic>?)
           ?.map((e) => e as String)
           .toList() ??
-      const ['https://doh.pub/dns-query'],
+      const ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'],
   fallbackFilter: json['fallback-filter'] == null
       ? const FallbackFilter()
       : FallbackFilter.fromJson(

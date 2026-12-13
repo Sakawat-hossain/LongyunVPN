@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/providers/providers.dart';
+import 'package:longyunvpn/views/captcha_modal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -90,7 +91,8 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
     final whitelist = _config?.emailWhitelistSuffix ?? const [];
     if (whitelist.isNotEmpty) {
       final domain = email.split('@').last.toLowerCase();
-      if (!whitelist.contains(domain)) {
+      final allowed = whitelist.any((w) => w.trim().toLowerCase() == domain);
+      if (!allowed) {
         return l.emailDomainNotAllowed(whitelist.join(', '));
       }
     }
@@ -125,12 +127,26 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
       setState(() => _sendCodeError = emailError);
       return;
     }
+    String? captchaToken;
+    var captchaField = 'recaptcha_data';
+    if (_config?.isCaptcha == true) {
+      captchaField = _config!.captchaRequestField;
+      captchaToken = await showCaptchaChallengeDialog(
+        context,
+        config: _config!,
+      );
+      if (captchaToken == null || !mounted) return;
+    }
     setState(() {
       _isSendingCode = true;
       _sendCodeError = null;
     });
     try {
-      await xboardApi.sendEmailVerifyCode(_emailController.text.trim());
+      await xboardApi.sendEmailVerifyCode(
+        _emailController.text.trim(),
+        captchaField: captchaField,
+        captchaToken: captchaToken,
+      );
       // Backing out while the code is being sent disposes this state, and
       // setState on a disposed State throws.
       if (mounted) _startCooldown();
@@ -162,6 +178,17 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
     setState(() => _submitError = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    String? captchaToken;
+    var captchaField = 'recaptcha_data';
+    if (_config?.isCaptcha == true) {
+      captchaField = _config!.captchaRequestField;
+      captchaToken = await showCaptchaChallengeDialog(
+        context,
+        config: _config!,
+      );
+      if (captchaToken == null || !mounted) return;
+    }
+
     // On success, AuthGate reacts to the auth state change and swaps to
     // HomePage automatically — no navigation needed here.
     await ref
@@ -171,6 +198,8 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
           _passwordController.text,
           emailCode: _emailCodeController.text.trim(),
           inviteCode: _inviteCodeController.text.trim(),
+          captchaField: captchaField,
+          captchaToken: captchaToken,
         );
   }
 
@@ -217,11 +246,29 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
                           ),
                           if (_configError != null) ...[
                             const SizedBox(height: 12),
-                            Text(
-                              context.appLocalizations.signupConfigError(
-                                _configError!,
-                              ),
-                              style: TextStyle(color: colorScheme.error),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    context.appLocalizations.signupConfigError(
+                                      _configError!,
+                                    ),
+                                    style: TextStyle(color: colorScheme.error),
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: () {
+                                    setState(() {
+                                      _configError = null;
+                                      _isLoadingConfig = true;
+                                    });
+                                    _loadConfig();
+                                  },
+                                  icon: const Icon(Icons.refresh, size: 18),
+                                  label: Text(context.appLocalizations.retry),
+                                ),
+                              ],
                             ),
                           ],
                           const SizedBox(height: 24),

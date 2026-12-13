@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/core/core.dart';
@@ -7,6 +8,7 @@ import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/views/proxies/common.dart';
+import 'unlock_probe_sheet.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -285,12 +287,24 @@ enum NodeHealthStatus { online, offline, unknown }
 
 class _HealthRunner {
   static const _tcpTimeout = Duration(seconds: 5);
+  static const _udpOnlyTypes = {
+    'hysteria2',
+    'hysteria',
+    'tuic',
+    'wireguard',
+    'shadowquic',
+  };
 
-  /// Runs a TCP connect (host → node, bypassing the proxy) and an HTTP delay
-  /// test (through the proxy) for a single node, mutating it in place.
+  /// Runs a TCP connect (host → node, bypassing the proxy, skipped for UDP/QUIC
+  /// protocols) and an HTTP delay test (through the proxy) for a single node,
+  /// mutating it in place.
   static Future<void> check(_NodeInfo node) async {
-    // 1. TCP connectivity to the node's server:port.
-    if (node.server != null && node.server!.isNotEmpty && node.port != null) {
+    final isUdpOnly = _udpOnlyTypes.contains(node.type.toLowerCase());
+    // 1. TCP connectivity to the node's server:port (not applicable to QUIC/UDP).
+    if (!isUdpOnly &&
+        node.server != null &&
+        node.server!.isNotEmpty &&
+        node.port != null) {
       final sw = Stopwatch()..start();
       try {
         final socket = await Socket.connect(
@@ -308,6 +322,7 @@ class _HealthRunner {
       }
     } else {
       node.tcpOk = null;
+      node.tcpMs = null;
     }
 
     // 2. HTTP delay through the proxy (reuses the core's URLTest).
@@ -389,35 +404,48 @@ class _NodeStatusViewState extends ConsumerState<NodeStatusView> {
         });
         return;
       }
-      final doc = loadYaml(await file.readAsString());
-      final proxies = (doc is YamlMap) ? doc['proxies'] : null;
+      final parsed = await Isolate.run(() async {
+        final content = await File(path).readAsString();
+        final doc = loadYaml(content);
+        final proxies = (doc is YamlMap) ? doc['proxies'] : null;
+        final result = <({String name, String type, String? server, int? port})>[];
+        if (proxies is YamlList) {
+          for (final p in proxies) {
+            if (p is! YamlMap) continue;
+            final name = p['name']?.toString() ?? '';
+            if (name.isEmpty) continue;
+            final portRaw = p['port'];
+            result.add((
+              name: name,
+              type: p['type']?.toString() ?? '',
+              server: p['server']?.toString(),
+              port: portRaw is int
+                  ? portRaw
+                  : int.tryParse(portRaw?.toString() ?? ''),
+            ));
+          }
+        }
+        return result;
+      });
       final previous = {for (final n in _nodes) n.name: n};
       final nodes = <_NodeInfo>[];
-      if (proxies is YamlList) {
-        for (final p in proxies) {
-          if (p is! YamlMap) continue;
-          final name = p['name']?.toString() ?? '';
-          if (name.isEmpty) continue;
-          // Show real servers only — skip the panel's traffic/expiry/reset
-          // info entries that are injected into the proxy list.
-          if (!isRealServerNode(name)) continue;
-          final portRaw = p['port'];
-          // Carry over the last health result so a reload doesn't wipe status.
-          final prev = previous[name];
-          nodes.add(_NodeInfo(
-            name: name,
-            type: p['type']?.toString() ?? '',
-            server: p['server']?.toString(),
-            port: portRaw is int
-                ? portRaw
-                : int.tryParse(portRaw?.toString() ?? ''),
-            tcpOk: prev?.tcpOk,
-            httpOk: prev?.httpOk,
-            latencyMs: prev?.latencyMs,
-            tcpMs: prev?.tcpMs,
-            checkedAt: prev?.checkedAt,
-          ));
-        }
+      for (final p in parsed) {
+        // Show real servers only — skip the panel's traffic/expiry/reset
+        // info entries that are injected into the proxy list.
+        if (!isRealServerNode(p.name)) continue;
+        // Carry over the last health result so a reload doesn't wipe status.
+        final prev = previous[p.name];
+        nodes.add(_NodeInfo(
+          name: p.name,
+          type: p.type,
+          server: p.server,
+          port: p.port,
+          tcpOk: prev?.tcpOk,
+          httpOk: prev?.httpOk,
+          latencyMs: prev?.latencyMs,
+          tcpMs: prev?.tcpMs,
+          checkedAt: prev?.checkedAt,
+        ));
       }
       if (!mounted) return;
       setState(() {
@@ -547,6 +575,8 @@ class _NodeStatusViewState extends ConsumerState<NodeStatusView> {
                   itemBuilder: (_, index) => _NodeCard(
                     node: visible[index],
                     onTap: () => _recheckOne(visible[index]),
+                    onUnlockProbe: () =>
+                        showNodeUnlockProbeSheet(context, visible[index].name),
                   ),
                 ),
         ),
@@ -700,8 +730,13 @@ class _Stat extends StatelessWidget {
 class _NodeCard extends StatelessWidget {
   final _NodeInfo node;
   final VoidCallback onTap;
+  final VoidCallback onUnlockProbe;
 
-  const _NodeCard({required this.node, required this.onTap});
+  const _NodeCard({
+    required this.node,
+    required this.onTap,
+    required this.onUnlockProbe,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -718,6 +753,7 @@ class _NodeCard extends StatelessWidget {
 
     return CommonCard(
       onPressed: onTap,
+      onLongPress: onUnlockProbe,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -806,6 +842,22 @@ class _NodeCard extends StatelessWidget {
                 _CheckChip(label: 'TCP', ok: node.tcpOk),
                 const SizedBox(width: 6),
                 _CheckChip(label: 'HTTP', ok: node.httpOk),
+                const SizedBox(width: 6),
+                Tooltip(
+                  message: 'Streaming & AI Unlock Probe',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: onUnlockProbe,
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        Icons.auto_awesome_outlined,
+                        size: 16,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                ),
                 const Spacer(),
                 Text(
                   node.checkedAt == null

@@ -129,6 +129,7 @@ class CommonAction extends _$CommonAction {
       final textTheme = context.textTheme;
 
       final installerAsset = await _installerAssetFor(data['assets']);
+      final fallbackUrl = data['html_url']?.toString();
       final sizeText = installerAsset != null && installerAsset['size'] is num
           ? ' (${_formatSize((installerAsset['size'] as num).toInt())})'
           : '';
@@ -151,9 +152,12 @@ class CommonAction extends _$CommonAction {
       );
       if (res == true) {
         if (canInstall) {
-          await _downloadAndLaunchInstaller(installerAsset);
+          await _downloadAndLaunchInstaller(
+            installerAsset,
+            fallbackUrl: fallbackUrl,
+          );
         } else {
-          _openReleasesPage();
+          _openReleasesPage(fallbackUrl);
         }
       } else if (!isUser && res == false && tagName.isNotEmpty) {
         // "Skip this version": suppress only this tag on future auto-checks —
@@ -168,8 +172,14 @@ class CommonAction extends _$CommonAction {
     }
   }
 
-  void _openReleasesPage() {
-    launchUrl(Uri.parse('https://github.com/$repository/releases/latest'));
+  void _openReleasesPage([String? url]) {
+    final target = (url != null && url.isNotEmpty)
+        ? url
+        : 'https://github.com/$repository/releases/latest';
+    final uri = Uri.tryParse(target);
+    if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
+      launchUrl(uri);
+    }
   }
 
   /// Picks the release asset that can update *this* build in place: the Windows
@@ -259,24 +269,20 @@ class CommonAction extends _$CommonAction {
     return path;
   }
 
-  /// Directory containing [path]. Only ever used for the Linux AppImage path,
-  /// so a '/' split is enough and saves pulling package:path into this library.
-  String _parentDirOf(String path) {
-    final index = path.lastIndexOf('/');
-    return index <= 0 ? '/' : path.substring(0, index);
-  }
-
   /// Removes installers left behind by previous updates. They are tens of
   /// megabytes each and nothing else ever cleans them up, so without this the
   /// data directory grows by one installer per release. Only ever touches the
-  /// two extensions the updater itself writes.
+  /// extensions the updater itself writes.
   Future<void> _cleanStaleDownloads(String dirPath, String keepPath) async {
     try {
       await for (final entity in Directory(dirPath).list(followLinks: false)) {
         if (entity is! File) continue;
         if (entity.path == keepPath) continue;
         final lower = entity.path.toLowerCase();
-        if (lower.endsWith('.exe') || lower.endsWith('.apk')) {
+        if (lower.endsWith('.exe') ||
+            lower.endsWith('.apk') ||
+            lower.endsWith('.exe.part') ||
+            lower.endsWith('.apk.part')) {
           await entity.safeDelete();
         }
       }
@@ -294,60 +300,61 @@ class CommonAction extends _$CommonAction {
   /// Downloads the release installer and launches it. User settings, session
   /// and profiles survive because they live in the app's data directory, which
   /// the installer doesn't touch. Falls back to the releases page on failure.
-  Future<void> _downloadAndLaunchInstaller(Map<String, dynamic> asset) async {
+  Future<void> _downloadAndLaunchInstaller(
+    Map<String, dynamic> asset, {
+    String? fallbackUrl,
+  }) async {
     final l = currentAppLocalizations;
     final url = asset['browser_download_url']?.toString();
-    final name = asset['name']?.toString();
-    if (url == null || name == null) {
-      _openReleasesPage();
+    final rawName = asset['name']?.toString();
+    final name = rawName == null ? null : p.basename(rawName.trim());
+    if (url == null ||
+        name == null ||
+        name.isEmpty ||
+        name == '.' ||
+        name == '..') {
+      _openReleasesPage(fallbackUrl);
       return;
     }
     // Save to the app's private data dir rather than the world-writable system
     // temp, so no other user/process can swap the file between verification and
     // launch (closes the TOCTOU window).
-    // An AppImage is replaced by an atomic rename, and rename only works within
-    // a single filesystem — so that download lands beside the image it will
-    // replace rather than in the app's data directory.
+    // Download to a `.part` staging path first so an interrupted or tampered
+    // transfer never replaces the target before digest/signature verification.
     final appImagePath = _runningAppImagePath();
-    final dir = appImagePath != null
-        ? _parentDirOf(appImagePath)
-        : await appPath.homeDirPath;
-    final savePath = '$dir${Platform.pathSeparator}$name';
+    final savePath = appImagePath ??
+        p.join(await appPath.homeDirPath, name);
+    final partPath = '$savePath.part';
     if (appImagePath == null) {
       // Only sweep our own data directory. The AppImage's directory belongs to
       // the user and may hold anything.
-      await _cleanStaleDownloads(dir, savePath);
+      await _cleanStaleDownloads(p.dirname(savePath), savePath);
+    } else {
+      await File(partPath).safeDelete();
     }
-    // Show real progress rather than an indeterminate spinner: the installer is
-    // tens of megabytes, and the old blocking "please wait" gave no sign of
-    // life and no way to back out. downloadFile never throws — it returns false
-    // after retrying (or immediately, if cancelled), so the user never sees a
-    // raw socket error.
     final cancelToken = CancelToken();
     final ok = await globalState.showCommonDialog<bool>(
       dismissible: false,
       child: UpdateProgressDialog(
         url: url,
-        savePath: savePath,
+        savePath: partPath,
         cancelToken: cancelToken,
       ),
     );
     if (ok != true) {
-      // Cancelling is a deliberate choice — don't nag with an error or push the
-      // user to the browser; just leave them where they were.
+      await File(partPath).safeDelete();
       if (!cancelToken.isCancelled) {
         globalState.showNotifier(l.updateDownloadFailed);
-        _openReleasesPage();
+        _openReleasesPage(fallbackUrl);
       }
       return;
     }
     // Never execute an unverified binary. GitHub publishes a server-side SHA256
     // for each asset ("sha256:<hex>"); the download must match it. If the hash
     // differs (tampering / MITM / a truncated file), or GitHub gave us no digest
-    // to check against, delete the file and hand off to the browser instead of
-    // launching it.
+    // to check against, delete the staged file and hand off to the browser.
     final expectedSha = _expectedSha256(asset['digest']);
-    final actualSha = await _sha256OfFile(savePath);
+    final actualSha = await _sha256OfFile(partPath);
     if (expectedSha == null ||
         actualSha == null ||
         actualSha.toLowerCase() != expectedSha.toLowerCase()) {
@@ -355,41 +362,39 @@ class CommonAction extends _$CommonAction {
         'installer verification failed: expected=$expectedSha actual=$actualSha',
         logLevel: LogLevel.warning,
       );
-      await File(savePath).safeDelete();
+      await File(partPath).safeDelete();
       globalState.showNotifier(l.updateVerificationFailed);
-      _openReleasesPage();
+      _openReleasesPage(fallbackUrl);
+      return;
+    }
+    if (Platform.isWindows && !await _verifyWindowsInstallerSignature(partPath)) {
+      await File(partPath).safeDelete();
+      globalState.showNotifier(l.updateVerificationFailed);
+      _openReleasesPage(fallbackUrl);
       return;
     }
     if (appImagePath != null) {
       // Replace the running AppImage with the verified one and relaunch. The
       // rename is atomic and the running process keeps the old inode open, so
-      // this is safe to do to ourselves; if any step fails, the image on disk
-      // is either untouched or already fully replaced — never half-written.
-      // Settings and profiles live in ~/.local/share, which this doesn't touch.
+      // if any step fails, the image on disk is untouched.
       try {
-        // Dart can't chmod, and an AppImage that isn't executable won't start.
-        final chmod = await Process.run('chmod', ['+x', savePath]);
+        final chmod = await Process.run('chmod', ['+x', partPath]);
         if (chmod.exitCode != 0) {
-          throw ProcessException('chmod', ['+x', savePath], chmod.stderr
+          throw ProcessException('chmod', ['+x', partPath], chmod.stderr
               .toString());
         }
-        await File(savePath).rename(appImagePath);
+        await File(partPath).rename(appImagePath);
       } catch (e) {
-        // Read-only mount, an image owned by another user, /tmp mounted noexec:
-        // nothing has changed, so leave the user on the working version.
         commonPrint.log(
           'AppImage self-update failed: $e',
           logLevel: LogLevel.warning,
         );
-        await File(savePath).safeDelete();
+        await File(partPath).safeDelete();
         globalState.showNotifier(l.updateDownloadFailed);
-        _openReleasesPage();
+        _openReleasesPage(fallbackUrl);
         return;
       }
       globalState.showNotifier(l.installerLaunched);
-      // Start the new image before quitting: the single-instance lock retries
-      // for six seconds and this process force-exits after three, so the new
-      // instance waits out the handover exactly as it does after "Clear Data".
       try {
         await Process.start(
           appImagePath,
@@ -397,8 +402,6 @@ class CommonAction extends _$CommonAction {
           mode: ProcessStartMode.detached,
         );
       } catch (e) {
-        // The update is already installed at this point — the user just has to
-        // start it themselves, so don't tear the running app down.
         commonPrint.log(
           'AppImage relaunch failed: $e',
           logLevel: LogLevel.warning,
@@ -409,39 +412,27 @@ class CommonAction extends _$CommonAction {
       return;
     }
 
+    try {
+      await File(partPath).rename(savePath);
+    } catch (e) {
+      commonPrint.log(
+        'installer rename failed: $e',
+        logLevel: LogLevel.warning,
+      );
+      await File(partPath).safeDelete();
+      globalState.showNotifier(l.updateDownloadFailed);
+      _openReleasesPage(fallbackUrl);
+      return;
+    }
+
     if (Platform.isAndroid) {
-      // Android does the installing itself: hand the verified APK to the system
-      // package installer, which shows its own confirmation screen. It upgrades
-      // the app in place, so settings, profiles and the session survive, and it
-      // only accepts a package signed with the same key — a tampered or
-      // differently-signed APK is rejected by the OS, on top of the SHA256
-      // check above.
       final handedOff = await app!.installApk(savePath);
       if (!handedOff) {
-        // Either "install unknown apps" isn't granted for us — in which case
-        // the plugin has just opened the settings screen that grants it — or
-        // the handover failed outright. The running app is untouched either
-        // way, and the verified APK stays on disk so a retry doesn't have to
-        // download it again.
         globalState.showNotifier(l.installPermissionRequired);
       }
       return;
     }
     try {
-      // One click, not two. The installer used to open its wizard and wait for
-      // the user to click through it; run it silently instead so the update
-      // completes on its own.
-      //
-      // /SILENT keeps the progress window (the app is about to be closed and
-      // reopened, so some visible sign that something is happening is worth
-      // keeping) while skipping every page that needs an answer.
-      // /SUPPRESSMSGBOXES answers the prompts that would otherwise block a
-      // silent run, and /NORESTART stops setup deciding to reboot the machine.
-      //
-      // Setup closes this app itself and relaunches it from its [Run] section,
-      // so nothing here needs to exit or restart anything. Deliberately NOT
-      // exiting first: if the user declines the elevation prompt, the update
-      // simply doesn't happen and they are left with a working app.
       await Process.start(savePath, const [
         '/SILENT',
         '/SUPPRESSMSGBOXES',
@@ -450,7 +441,59 @@ class CommonAction extends _$CommonAction {
       globalState.showNotifier(l.installerLaunched);
     } catch (_) {
       globalState.showNotifier(l.updateDownloadFailed);
-      _openReleasesPage();
+      _openReleasesPage(fallbackUrl);
+    }
+  }
+
+  /// Verifies Authenticode signature integrity on Windows installers.
+  ///
+  /// Rejects corrupted/tampered signatures outright; when the currently running
+  /// executable itself carries a valid Authenticode signature, also requires
+  /// the downloaded installer to carry a matching valid signature.
+  Future<bool> _verifyWindowsInstallerSignature(String filePath) async {
+    try {
+      final result = await Process.run('powershell', [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        r'''
+$ErrorActionPreference = 'Stop'
+$target = Get-AuthenticodeSignature -LiteralPath $env:LONGYUN_VERIFY_TARGET
+if ($target.Status -eq 'HashMismatch' -or $target.Status -eq 'UnknownError' -or $target.Status -eq 'NotTrusted') {
+  Write-Error "Invalid Authenticode status: $($target.Status)"
+  exit 2
+}
+$self = Get-AuthenticodeSignature -LiteralPath $env:LONGYUN_VERIFY_SELF
+if ($self.Status -eq 'Valid') {
+  if ($target.Status -ne 'Valid') {
+    Write-Error "Signed build refuses unsigned update ($($target.Status))"
+    exit 3
+  }
+  if ($self.SignerCertificate.Thumbprint -ne $target.SignerCertificate.Thumbprint) {
+    Write-Error "Signer mismatch"
+    exit 4
+  }
+}
+exit 0
+''',
+      ], environment: {
+        'LONGYUN_VERIFY_TARGET': filePath,
+        'LONGYUN_VERIFY_SELF': Platform.resolvedExecutable,
+      });
+      if (result.exitCode != 0) {
+        commonPrint.log(
+          'Windows Authenticode check failed (${result.exitCode}): ${result.stderr}',
+          logLevel: LogLevel.warning,
+        );
+        return false;
+      }
+      return true;
+    } catch (e) {
+      commonPrint.log(
+        'Windows Authenticode check error: $e',
+        logLevel: LogLevel.warning,
+      );
+      return false;
     }
   }
 

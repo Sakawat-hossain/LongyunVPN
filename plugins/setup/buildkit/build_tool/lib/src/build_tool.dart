@@ -169,14 +169,39 @@ class BuildWindowsCommand extends BuildCommand {
       final rustBuilder = RustBuilder(rootDir: _rootDir, config: config);
       await rustBuilder.build(targets.first, '', release: false);
     } else {
+      // Sign LongyunCore.exe BEFORE computing its SHA256 so the baked TOKEN in
+      // LongyunVPNHelperService.exe and CORE_SHA256 in env.json match the
+      // final signed binary shipped inside the ZIP / Inno installer.
+      await _signWindowsBinaryIfConfigured(corePaths.first);
       final coreSha256 = await calcSha256(corePaths.first);
       final rustBuilder = RustBuilder(rootDir: _rootDir, config: config);
-      await rustBuilder.build(targets.first, coreSha256);
+      final helperPath = await rustBuilder.build(targets.first, coreSha256);
+      await _signWindowsBinaryIfConfigured(helperPath);
       await File(p.join(_rootDir, 'core_sha256.json'))
           .writeAsString(jsonEncode({'CORE_SHA256': coreSha256}));
     }
 
     _log.info('Build complete: $corePaths');
+  }
+
+  Future<void> _signWindowsBinaryIfConfigured(String binaryPath) async {
+    final hasCert =
+        (Platform.environment['WINDOWS_CERT_BASE64'] ?? '').isNotEmpty ||
+        (Platform.environment['WINDOWS_SIGN_PFX'] ?? '').isNotEmpty;
+    if (!hasCert) return;
+
+    final signScript = p.join(_rootDir, 'windows', 'sign_binary.ps1');
+    if (!File(signScript).existsSync()) {
+      throw BuildException('Windows signing script missing: $signScript');
+    }
+    await runCommandStream('powershell', [
+      '-NoProfile',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      signScript,
+      binaryPath,
+    ]);
   }
 }
 

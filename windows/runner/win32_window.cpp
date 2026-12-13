@@ -4,6 +4,7 @@
 #include <flutter_windows.h>
 
 #include "resource.h"
+#include "../../plugins/proxy/windows/system_proxy.h"
 
 namespace {
 
@@ -215,6 +216,15 @@ Win32Window::MessageHandler(HWND hwnd,
 
     case WM_DWMCOLORIZATIONCOLORCHANGED:
       UpdateTheme(hwnd);
+      return 0;
+
+    case WM_QUERYENDSESSION:
+      return TRUE;
+
+    case WM_ENDSESSION:
+      if (wparam != FALSE) {
+        system_proxy::Restore(0);
+      }
       return 0;
   }
 

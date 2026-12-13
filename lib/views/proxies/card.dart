@@ -4,6 +4,7 @@ import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/views/proxies/common.dart';
+import 'unlock_probe_sheet.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -132,6 +133,7 @@ class ProxyCard extends StatelessWidget {
               onPressed: () {
                 _changeProxy(ref);
               },
+              onLongPress: () => showNodeUnlockProbeSheet(context, proxy.name),
               isSelected: selectedProxyName == proxy.name,
               child: child!,
             );
@@ -148,7 +150,23 @@ class ProxyCard extends StatelessWidget {
                 if (type == ProxyCardType.expand) ...[
                   SizedBox(
                     height: measure.bodySmallHeight,
-                    child: _ProxyDesc(proxy: proxy),
+                    child: Builder(
+                      builder: (context) {
+                        final multiplier = parseNodeMultiplier(proxy.name);
+                        return Row(
+                          children: [
+                            Expanded(child: _ProxyDesc(proxy: proxy)),
+                            if (multiplier != null) ...[
+                              const SizedBox(width: 4),
+                              _ProxyBadge(
+                                label: multiplier,
+                                highlight: true,
+                              ),
+                            ],
+                          ],
+                        );
+                      },
+                    ),
                   ),
                   const SizedBox(height: 6),
                   delayText,
@@ -161,18 +179,29 @@ class ProxyCard extends StatelessWidget {
                       children: [
                         Flexible(
                           flex: 1,
-                          child: TooltipText(
-                            text: Text(
-                              proxy.type,
-                              style: context.textTheme.bodySmall?.copyWith(
-                                overflow: TextOverflow.ellipsis,
-                                color: context
-                                    .textTheme
-                                    .bodySmall
-                                    ?.color
-                                    ?.opacity80,
-                              ),
-                            ),
+                          child: Builder(
+                            builder: (context) {
+                              final proto = shortProtocolLabel(proxy.type);
+                              final multiplier = parseNodeMultiplier(
+                                proxy.name,
+                              );
+                              return Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (proto.isNotEmpty)
+                                    Flexible(
+                                      child: _ProxyBadge(label: proto),
+                                    ),
+                                  if (multiplier != null) ...[
+                                    const SizedBox(width: 4),
+                                    _ProxyBadge(
+                                      label: multiplier,
+                                      highlight: true,
+                                    ),
+                                  ],
+                                ],
+                              );
+                            },
                           ),
                         ),
                         delayText,
@@ -190,6 +219,41 @@ class ProxyCard extends StatelessWidget {
             child: _ProxyComputedMark(groupName: groupName, proxy: proxy),
           ),
       ],
+    );
+  }
+}
+
+class _ProxyBadge extends StatelessWidget {
+  final String label;
+  final bool highlight;
+
+  const _ProxyBadge({required this.label, this.highlight = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      decoration: BoxDecoration(
+        color: highlight
+            ? colors.secondaryContainer
+            : colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontSize: 10,
+              height: 1.1,
+              fontWeight: FontWeight.w600,
+              color: highlight
+                  ? colors.onSecondaryContainer
+                  : colors.onSurfaceVariant,
+            ),
+      ),
     );
   }
 }

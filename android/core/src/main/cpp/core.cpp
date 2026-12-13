@@ -101,6 +101,9 @@ static jmethodID m_invoke_interface_result;
 
 
 static void release_jni_object_impl(void *obj) {
+    if (obj == nullptr) {
+        return;
+    }
     ATTACH_JNI();
     del_global(static_cast<jobject>(obj));
 }
@@ -110,6 +113,9 @@ static void free_string_impl(char *str) {
 }
 
 static void call_tun_interface_protect_impl(void *tun_interface, const int fd) {
+    if (tun_interface == nullptr) {
+        return;
+    }
     ATTACH_JNI();
     env->CallVoidMethod(static_cast<jobject>(tun_interface),
                         m_tun_interface_protect,
@@ -122,6 +128,9 @@ call_tun_interface_resolve_process_impl(void *tun_interface, const int protocol,
                                         const char *source,
                                         const char *target,
                                         const int uid) {
+    if (tun_interface == nullptr) {
+        return nullptr;
+    }
     ATTACH_JNI();
     const auto source_string = new_string(source);
     const auto target_string = new_string(target);
@@ -147,6 +156,9 @@ call_tun_interface_resolve_process_impl(void *tun_interface, const int protocol,
 }
 
 static void call_invoke_interface_result_impl(void *invoke_interface, const char *data) {
+    if (invoke_interface == nullptr) {
+        return;
+    }
     ATTACH_JNI();
     const auto value = new_string(data);
     env->CallVoidMethod(static_cast<jobject>(invoke_interface),

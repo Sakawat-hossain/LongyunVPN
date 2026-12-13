@@ -19,7 +19,7 @@ func Start(fd int, stack string, address, dns string) *sing_tun.Listener {
 	var prefix6 []netip.Prefix
 	tunStack, ok := constant.StackTypeMapping[strings.ToLower(stack)]
 	if !ok {
-		tunStack = constant.TunSystem
+		tunStack = constant.TunMixed
 	}
 	for _, a := range strings.Split(address, ",") {
 		a = strings.TrimSpace(a)
@@ -56,7 +56,7 @@ func Start(fd int, stack string, address, dns string) *sing_tun.Listener {
 		AutoDetectInterface: false,
 		Inet4Address:        prefix4,
 		Inet6Address:        prefix6,
-		MTU:                 9000,
+		MTU:                 1500,
 		FileDescriptor:      fd,
 	}
 

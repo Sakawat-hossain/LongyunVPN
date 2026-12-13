@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
@@ -204,6 +208,21 @@ class SplitTunnelView extends ConsumerWidget {
     _setList(ref, [...current, name]);
   }
 
+  Future<void> _pickRunningApp(
+    BuildContext context,
+    WidgetRef ref,
+    List<String> current,
+  ) async {
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _RunningAppsPickerSheet(existing: current.toSet()),
+    );
+    if (chosen == null || chosen.isEmpty || current.contains(chosen)) return;
+    _setList(ref, [...current, chosen]);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = _stringsFor(context);
@@ -251,11 +270,23 @@ class SplitTunnelView extends ConsumerWidget {
             const Divider(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text(
-                s.appsHeader,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      s.appsHeader,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                  if (system.isDesktop)
+                    TextButton.icon(
+                      icon: const Icon(Icons.apps, size: 18),
+                      label: const Text('Pick running app'),
+                      onPressed: () => _pickRunningApp(context, ref, list),
+                    ),
+                ],
               ),
             ),
             if (list.isEmpty)
@@ -321,6 +352,163 @@ class _ModeTile extends StatelessWidget {
       title: Text(label),
       subtitle: Text(description),
       onTap: onTap,
+    );
+  }
+}
+
+List<String> parseTasklistCsvProcesses(String stdoutText) {
+  const skipLower = {
+    'system idle process',
+    'system',
+    'registry',
+    'memory compression',
+    'smss.exe',
+    'csrss.exe',
+    'wininit.exe',
+    'services.exe',
+    'lsass.exe',
+    'fontdrvhost.exe',
+    'svchost.exe',
+    'conhost.exe',
+  };
+  final byLower = <String, String>{};
+  for (final rawLine in const LineSplitter().convert(stdoutText)) {
+    final line = rawLine.trim();
+    if (line.isEmpty) continue;
+    String name;
+    if (line.startsWith('"')) {
+      final endQuote = line.indexOf('"', 1);
+      if (endQuote <= 1) continue;
+      name = line.substring(1, endQuote).trim();
+    } else {
+      final comma = line.indexOf(',');
+      name = (comma > 0 ? line.substring(0, comma) : line).trim();
+    }
+    if (name.isEmpty) continue;
+    final lower = name.toLowerCase();
+    if (skipLower.contains(lower)) continue;
+    byLower.putIfAbsent(lower, () => name);
+  }
+  final out = byLower.values.toList()
+    ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  return out;
+}
+
+List<String> parsePsProcessNames(String stdoutText) {
+  final byLower = <String, String>{};
+  for (final rawLine in const LineSplitter().convert(stdoutText)) {
+    final trimmed = rawLine.trim();
+    if (trimmed.isEmpty) continue;
+    final base = trimmed.split('/').last.trim();
+    if (base.isEmpty || base.startsWith('(')) continue;
+    byLower.putIfAbsent(base.toLowerCase(), () => base);
+  }
+  final out = byLower.values.toList()
+    ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  return out;
+}
+
+Future<List<String>> listRunningProcessNames() async {
+  try {
+    if (Platform.isWindows) {
+      final res = await Process.run('tasklist', ['/FO', 'CSV', '/NH']);
+      if (res.exitCode == 0) {
+        return parseTasklistCsvProcesses('${res.stdout}');
+      }
+    } else if (Platform.isMacOS || Platform.isLinux) {
+      final res = await Process.run('ps', ['-eo', 'comm=']);
+      if (res.exitCode == 0) {
+        return parsePsProcessNames('${res.stdout}');
+      }
+    }
+  } catch (_) {}
+  return const [];
+}
+
+class _RunningAppsPickerSheet extends StatefulWidget {
+  final Set<String> existing;
+
+  const _RunningAppsPickerSheet({required this.existing});
+
+  @override
+  State<_RunningAppsPickerSheet> createState() =>
+      _RunningAppsPickerSheetState();
+}
+
+class _RunningAppsPickerSheetState extends State<_RunningAppsPickerSheet> {
+  final _searchController = TextEditingController();
+  List<String>? _apps;
+
+  @override
+  void initState() {
+    super.initState();
+    listRunningProcessNames().then((names) {
+      if (mounted) setState(() => _apps = names);
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _searchController.text.trim().toLowerCase();
+    final filtered = (_apps ?? const <String>[])
+        .where((name) => query.isEmpty || name.toLowerCase().contains(query))
+        .toList();
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.65,
+      minChildSize: 0.4,
+      maxChildSize: 0.9,
+      builder: (context, scrollController) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Filter running processes…',
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          Expanded(
+            child: _apps == null
+                ? const Center(child: CircularProgressIndicator())
+                : filtered.isEmpty
+                    ? const Center(child: Text('No matching running apps'))
+                    : ListView.builder(
+                        controller: scrollController,
+                        itemCount: filtered.length,
+                        itemBuilder: (_, index) {
+                          final name = filtered[index];
+                          final alreadyAdded = widget.existing.contains(name);
+                          return ListTile(
+                            leading: Icon(
+                              alreadyAdded
+                                  ? Icons.check_circle
+                                  : Icons.terminal,
+                              color: alreadyAdded
+                                  ? Theme.of(context).colorScheme.primary
+                                  : null,
+                            ),
+                            title: Text(name),
+                            enabled: !alreadyAdded,
+                            onTap: () => Navigator.of(context).pop(name),
+                          );
+                        },
+                      ),
+          ),
+        ],
+      ),
     );
   }
 }

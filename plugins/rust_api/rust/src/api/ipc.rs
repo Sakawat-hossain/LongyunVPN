@@ -4,6 +4,7 @@ use flutter_rust_bridge::frb;
 use interprocess::local_socket::prelude::*;
 use interprocess::local_socket::{GenericFilePath, ListenerNonblockingMode, ListenerOptions};
 use std::io::{self, Read, Write};
+#[cfg(unix)]
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
@@ -86,6 +87,7 @@ pub fn restart_ipc_server(
         .unwrap_or(None);
     if let Some(handle) = old_handle {
         ipc_debug!("[IPC] restart_ipc_server: joining old thread...");
+        cancel_windows_thread_io(&handle);
         let _ = handle.join();
         ipc_debug!("[IPC] restart_ipc_server: old thread joined");
     }
@@ -127,6 +129,23 @@ fn shutdown_old_fd() {
     }
 }
 
+#[cfg(windows)]
+fn cancel_windows_thread_io<T>(handle: &thread::JoinHandle<T>) {
+    use std::os::windows::io::AsRawHandle;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CancelSynchronousIo(h_thread: *mut std::ffi::c_void) -> i32;
+    }
+
+    unsafe {
+        CancelSynchronousIo(handle.as_raw_handle());
+    }
+}
+
+#[cfg(not(windows))]
+fn cancel_windows_thread_io<T>(_handle: &thread::JoinHandle<T>) {}
+
 #[cfg(not(unix))]
 fn shutdown_old_fd() {}
 
@@ -140,14 +159,15 @@ pub fn stop_ipc_server() -> Result<(), String> {
         return Err("IPC server is not running".into());
     }
 
-    shutdown_old_fd();
-
     RUNNING.store(false, Ordering::SeqCst);
     CONNECTED.store(false, Ordering::SeqCst);
+    shutdown_old_fd();
+
     if let Ok(mut guard) = STATE.lock() {
         guard.tx = None;
         if let Some(handle) = guard.handle.take() {
             ipc_debug!("[IPC] stop_ipc_server: joining old thread...");
+            cancel_windows_thread_io(&handle);
             let _ = handle.join();
             ipc_debug!("[IPC] stop_ipc_server: old thread joined");
         }
@@ -189,10 +209,18 @@ fn write_frame(mut writer: impl Write, data: &[u8]) -> io::Result<()> {
     writer.flush()
 }
 
+const MAX_IPC_FRAME_SIZE: usize = 32 * 1024 * 1024; // 32 MiB
+
 fn read_frame(mut reader: impl Read) -> io::Result<Vec<u8>> {
     let mut len_buf = [0u8; 4];
     reader.read_exact(&mut len_buf)?;
     let len = u32::from_le_bytes(len_buf) as usize;
+    if len > MAX_IPC_FRAME_SIZE {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("IPC frame exceeds max size ({len} bytes)"),
+        ));
+    }
     let mut payload = vec![0u8; len];
     reader.read_exact(&mut payload)?;
     Ok(payload)
@@ -253,6 +281,14 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>, gen: u64) {
             return;
         }
     };
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Err(e) = std::fs::set_permissions(&name, std::fs::Permissions::from_mode(0o600)) {
+            ipc_debug!("[IPC] io_loop[{gen}]: chmod 0600 error: {e}");
+        }
+    }
 
     if let Err(e) = listener.set_nonblocking(ListenerNonblockingMode::Accept) {
         ipc_debug!("[IPC] io_loop[{gen}]: set_nonblocking error: {e}");

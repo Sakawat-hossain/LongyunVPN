@@ -58,18 +58,19 @@ class CoreService extends CoreHandlerInterface {
     _transport.dataStream
         .transform(uint8ListToListIntConverter)
         .transform(utf8.decoder)
+        .asyncMap((data) async {
+          try {
+            final dataJson = await data.trim().commonToJSON<dynamic>();
+            await handleResult(ActionResult.fromJson(dataJson));
+          } catch (e) {
+            commonPrint.log(
+              'Failed to parse transport data: $e',
+              logLevel: LogLevel.error,
+            );
+          }
+        })
         .listen(
-          (data) async {
-            try {
-              final dataJson = await data.trim().commonToJSON<dynamic>();
-              handleResult(ActionResult.fromJson(dataJson));
-            } catch (e) {
-              commonPrint.log(
-                'Failed to parse transport data: $e',
-                logLevel: LogLevel.error,
-              );
-            }
-          },
+          null,
           onError: (error) {
             commonPrint.log(
               'Transport data stream error: $error',
@@ -171,7 +172,7 @@ class CoreService extends CoreHandlerInterface {
 
   Future<void> sendMessage(String message) async {
     await _transport.connectionCompleter.future;
-    _transport.send(message);
+    await _transport.send(message);
   }
 
   @override
@@ -185,7 +186,15 @@ class CoreService extends CoreHandlerInterface {
     _process = null;
     _clearCompleter();
     if (isUser) {
-      return _shutdownCompleter.future;
+      return _shutdownCompleter.future.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () {
+          if (!_shutdownCompleter.isCompleted) {
+            _shutdownCompleter.complete(true);
+          }
+          return true;
+        },
+      );
     } else {
       return true;
     }
@@ -209,9 +218,18 @@ class CoreService extends CoreHandlerInterface {
     Duration? timeout,
   }) async {
     final id = '${method.name}#${utils.id}';
-    _callbackCompleterMap[id] = Completer<T?>();
-    sendMessage(json.encode(Action(id: id, method: method, data: data)));
-    return (_callbackCompleterMap[id] as Completer<T?>).future.withTimeout(
+    final completer = Completer<T?>();
+    _callbackCompleterMap[id] = completer;
+    sendMessage(json.encode(Action(id: id, method: method, data: data)))
+        .catchError((e) {
+          commonPrint.log(
+            'Failed to send IPC action $id: $e',
+            logLevel: LogLevel.warning,
+          );
+          _callbackCompleterMap.remove(id);
+          completer.safeCompleter(null);
+        });
+    return completer.future.withTimeout(
       timeout: timeout,
       onLast: () {
         final completer = _callbackCompleterMap[id];

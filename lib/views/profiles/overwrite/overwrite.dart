@@ -41,7 +41,7 @@ class _OverwriteViewState extends ConsumerState<OverwriteView> {
     return ProfileIdProvider(
       profileId: widget.profileId,
       child: CommonScaffold(
-        title: appLocalizations.override,
+        title: appLocalizations.overrideConfig,
         actions: [
           CommonMinFilledButtonTheme(
             child: FilledButton(

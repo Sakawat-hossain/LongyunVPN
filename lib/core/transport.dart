@@ -62,8 +62,11 @@ class IPCCoreTransport {
             _dataController.add(payload);
             break;
           case _typeError:
-            final msg = utf8.decode(payload);
+            final msg = utf8.decode(payload, allowMalformed: true);
             commonPrint.log('IPC error: $msg', logLevel: LogLevel.error);
+            if (!_readyCompleter.isCompleted) {
+              _readyCompleter.completeError(StateError(msg));
+            }
             break;
           default:
             commonPrint.log(
@@ -72,8 +75,18 @@ class IPCCoreTransport {
             );
         }
       },
-      onError: (error) {
+      onError: (error, stackTrace) {
         commonPrint.log('IPC error: $error', logLevel: LogLevel.error);
+        if (!_readyCompleter.isCompleted) {
+          _readyCompleter.completeError(error, stackTrace);
+        }
+      },
+      onDone: () {
+        if (!_readyCompleter.isCompleted) {
+          _readyCompleter.completeError(
+            StateError('IPC server stream closed before ready'),
+          );
+        }
       },
       cancelOnError: false,
     );
@@ -87,8 +100,13 @@ class IPCCoreTransport {
     }
   }
 
-  void send(String message) {
-    sendIpcMessage(data: utf8.encode(message));
+  Future<void> send(String message) async {
+    try {
+      await sendIpcMessage(data: utf8.encode(message));
+    } catch (e) {
+      commonPrint.log('IPC send error: $e', logLevel: LogLevel.error);
+      rethrow;
+    }
   }
 
   void disconnected() {

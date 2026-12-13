@@ -142,7 +142,7 @@ class ApplicationState extends ConsumerState<Application> {
           debugShowCheckedModeBanner: false,
           navigatorKey: globalState.navigatorKey,
           localizationsDelegates: const [
-            AppLocalizations.delegate,
+            trackingAppLocalizationsDelegate,
             GlobalMaterialLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
@@ -159,7 +159,7 @@ class ApplicationState extends ConsumerState<Application> {
           scrollBehavior: BaseScrollBehavior(),
           title: appName,
           locale: utils.getLocaleForString(locale),
-          supportedLocales: AppLocalizations.delegate.supportedLocales,
+          supportedLocales: AppLocalizations.supportedLocales,
           themeMode: themeProps.themeMode,
           theme: ThemeData(
             useMaterial3: true,
