@@ -20,10 +20,16 @@ class XboardApiException implements Exception {
   /// "the network is down" as "the session is invalid".
   final bool isNetworkError;
 
+  /// True when a non-idempotent request failed with an ambiguous transport
+  /// error after it may have reached the server. Callers should reconcile
+  /// panel state before letting the user resubmit.
+  final bool isAmbiguousWrite;
+
   XboardApiException(
     this.message, {
     this.statusCode,
     this.isNetworkError = false,
+    this.isAmbiguousWrite = false,
   });
 
   /// The panel rejected our credentials/token — the session really is dead.
@@ -32,6 +38,29 @@ class XboardApiException implements Exception {
   @override
   String toString() => message;
 }
+
+num? _parseNum(Object? value) {
+  if (value is num) return value;
+  if (value is String) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    return num.tryParse(trimmed);
+  }
+  return null;
+}
+
+int? _parseInt(Object? value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    return int.tryParse(trimmed) ?? num.tryParse(trimmed)?.toInt();
+  }
+  return null;
+}
+
+double? _parseDouble(Object? value) => _parseNum(value)?.toDouble();
 
 class XboardUserInfo {
   final String email;
@@ -63,11 +92,11 @@ class XboardUserInfo {
 
     return XboardUserInfo(
       email: json['email'] as String? ?? '',
-      balance: json['balance'] as num? ?? 0,
-      commissionBalance: json['commission_balance'] as num? ?? 0,
-      transferEnable: json['transfer_enable'] as num? ?? 0,
-      expiredAt: json['expired_at'] as int?,
-      planId: json['plan_id'] as int?,
+      balance: _parseNum(json['balance']) ?? 0,
+      commissionBalance: _parseNum(json['commission_balance']) ?? 0,
+      transferEnable: _parseNum(json['transfer_enable']) ?? 0,
+      expiredAt: _parseInt(json['expired_at']),
+      planId: _parseInt(json['plan_id']),
       remindExpire: readFlag(json['remind_expire'], 1),
       remindTraffic: readFlag(json['remind_traffic'], 1),
     );
@@ -101,9 +130,13 @@ class XboardSubscribeInfo {
   /// then the device row had nothing to show at all.
   final int? deviceLimit;
 
-  /// Day of the month the traffic counter resets, and the timestamp of the
-  /// next reset. Both are per-account and change as the subscription runs, so
-  /// they have to come from the live response to stay correct.
+  /// True when the response explicitly included `device_limit` (even as `null`,
+  /// which means unlimited for this account rather than inheriting [plan]).
+  final bool hasAccountDeviceLimit;
+
+  /// Remaining days until next traffic reset (per panel UserService::getResetDay)
+  /// and the UNIX timestamp of the next reset. Both are per-account and change
+  /// as the subscription runs, so they come from the live response.
   final int? resetDay;
   final int? nextResetAt;
 
@@ -116,9 +149,10 @@ class XboardSubscribeInfo {
     this.expiredAt,
     this.plan,
     this.deviceLimit,
+    bool? hasAccountDeviceLimit,
     this.resetDay,
     this.nextResetAt,
-  });
+  }) : hasAccountDeviceLimit = hasAccountDeviceLimit ?? (deviceLimit != null);
 
   /// Extracts a subscription token from a panel subscription URL such as
   /// `/api/v1/client/subscribe?token=...` or `/s/<token>`.
@@ -140,31 +174,33 @@ class XboardSubscribeInfo {
     return extractToken(subscribeUrl);
   }
 
-  /// Device allowance to display: the live value when the panel sent one,
-  /// otherwise the plan's default.
+  /// Device allowance to display: the account-level value when the panel
+  /// explicitly supplied `device_limit` (where `null` means unlimited),
+  /// otherwise the plan's default when `device_limit` was omitted.
   int? get effectiveDeviceLimit {
     if (deviceLimit != null) return deviceLimit;
-    final fromPlan = plan?['device_limit'];
-    if (fromPlan is num) return fromPlan.toInt();
-    return int.tryParse('${fromPlan ?? ''}');
+    if (hasAccountDeviceLimit) return null;
+    return _parseInt(plan?['device_limit']);
   }
 
   factory XboardSubscribeInfo.fromJson(Map<String, dynamic> json) {
     final subscribeUrl = json['subscribe_url'] as String? ?? '';
     final rawToken = json['token']?.toString().trim();
+    final hasDeviceLimitKey = json.containsKey('device_limit');
     return XboardSubscribeInfo(
       subscribeUrl: subscribeUrl,
       token: (rawToken != null && rawToken.isNotEmpty)
           ? rawToken
           : extractToken(subscribeUrl),
-      u: json['u'] as num?,
-      d: json['d'] as num?,
-      transferEnable: json['transfer_enable'] as num?,
-      expiredAt: json['expired_at'] as int?,
+      u: _parseNum(json['u']),
+      d: _parseNum(json['d']),
+      transferEnable: _parseNum(json['transfer_enable']),
+      expiredAt: _parseInt(json['expired_at']),
       plan: json['plan'] as Map<String, dynamic>?,
-      deviceLimit: (json['device_limit'] as num?)?.toInt(),
-      resetDay: (json['reset_day'] as num?)?.toInt(),
-      nextResetAt: (json['next_reset_at'] as num?)?.toInt(),
+      deviceLimit: _parseInt(json['device_limit']),
+      hasAccountDeviceLimit: hasDeviceLimitKey,
+      resetDay: _parseInt(json['reset_day']),
+      nextResetAt: _parseInt(json['next_reset_at']),
     );
   }
 
@@ -176,7 +212,8 @@ class XboardSubscribeInfo {
     'transfer_enable': transferEnable,
     'expired_at': expiredAt,
     'plan': plan,
-    'device_limit': deviceLimit,
+    if (hasAccountDeviceLimit || deviceLimit != null)
+      'device_limit': deviceLimit,
     'reset_day': resetDay,
     'next_reset_at': nextResetAt,
   };
@@ -321,18 +358,12 @@ class XboardOrder {
       // Xboard is loose with numeric types here — an amount can arrive as an
       // int, a string, or null on a fully-discounted order — so none of these
       // are cast hard. One unexpected type would take the whole list down.
-      totalAmount: _int(json['total_amount']) ?? 0,
-      status: _int(json['status']) ?? 0,
-      createdAt: _int(json['created_at']),
-      paidAt: _int(json['paid_at']),
+      totalAmount: _parseInt(json['total_amount']) ?? 0,
+      status: _parseInt(json['status']) ?? 0,
+      createdAt: _parseInt(json['created_at']),
+      paidAt: _parseInt(json['paid_at']),
       planName: plan is Map<String, dynamic> ? plan['name']?.toString() : null,
     );
-  }
-
-  static int? _int(Object? value) {
-    if (value is num) return value.toInt();
-    if (value is String) return int.tryParse(value);
-    return null;
   }
 }
 
@@ -372,9 +403,9 @@ class XboardPlan {
   factory XboardPlan.fromJson(Map<String, dynamic> json) {
     final periodPrices = <String, int>{};
     for (final key in xboardPeriods.keys) {
-      final value = json[key];
-      if (value is num) {
-        periodPrices[key] = value.toInt();
+      final value = _parseInt(json[key]);
+      if (value != null) {
+        periodPrices[key] = value;
       }
     }
     var features = <XboardPlanFeature>[];
@@ -397,20 +428,24 @@ class XboardPlan {
     final renew = rawRenew == null
         ? true
         : (rawRenew == true || rawRenew == 1 || rawRenew == '1');
+    final rawSell = json['sell'];
+    final sell = rawSell == null
+        ? true
+        : (rawSell == true || rawSell == 1 || rawSell == '1');
     return XboardPlan(
-      id: (json['id'] as num).toInt(),
+      id: _parseInt(json['id']) ?? 0,
       name: json['name'] as String? ?? '',
       tags:
           (json['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
           const [],
       features: features,
       periodPrices: periodPrices,
-      transferEnable: json['transfer_enable'] as num?,
-      speedLimit: json['speed_limit'] as num?,
-      deviceLimit: json['device_limit'] as int?,
-      sell: (json['sell'] as bool?) ?? true,
+      transferEnable: _parseNum(json['transfer_enable']),
+      speedLimit: _parseNum(json['speed_limit']),
+      deviceLimit: _parseInt(json['device_limit']),
+      sell: sell,
       renew: renew,
-      resetPrice: (json['reset_price'] as num?)?.toInt(),
+      resetPrice: _parseInt(json['reset_price']),
     );
   }
 }
@@ -434,12 +469,11 @@ class XboardPaymentMethod {
 
   factory XboardPaymentMethod.fromJson(Map<String, dynamic> json) {
     return XboardPaymentMethod(
-      id: (json['id'] as num).toInt(),
+      id: _parseInt(json['id']) ?? 0,
       name: json['name'] as String? ?? '',
       icon: json['icon'] as String?,
-      handlingFeeFixed: (json['handling_fee_fixed'] as num?)?.toInt() ?? 0,
-      handlingFeePercent:
-          (json['handling_fee_percent'] as num?)?.toDouble() ?? 0,
+      handlingFeeFixed: _parseInt(json['handling_fee_fixed']) ?? 0,
+      handlingFeePercent: _parseDouble(json['handling_fee_percent']) ?? 0,
     );
   }
 }
@@ -448,12 +482,18 @@ class XboardCheckoutResult {
   /// Panel checkout type: `-1` = free/balance paid, `0` = QR payload, `1` = redirect URL.
   final int type;
   final String? payload;
+  final bool isPaid;
 
-  const XboardCheckoutResult({required this.type, this.payload});
+  const XboardCheckoutResult({
+    required this.type,
+    this.payload,
+    this.isPaid = false,
+  });
 
-  bool get isPaid => type == -1 || payload == null || payload!.isEmpty;
-  bool get isQr => type == 0 && payload != null && payload!.isNotEmpty;
-  bool get isUrl => type != 0 && payload != null && payload!.isNotEmpty;
+  bool get isQr => !isPaid && type == 0 && payload != null && payload!.isNotEmpty;
+  bool get isUrl =>
+      !isPaid && type == 1 && payload != null && payload!.isNotEmpty;
+  bool get isUnknown => !isPaid && !isQr && !isUrl;
 }
 
 class XboardCommConfig {
@@ -581,11 +621,11 @@ class XboardCoupon {
 
   factory XboardCoupon.fromJson(Map<String, dynamic> json) {
     return XboardCoupon(
-      id: (json['id'] as num?)?.toInt(),
+      id: _parseInt(json['id']),
       code: json['code']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
-      type: (json['type'] as num?)?.toInt() ?? 1,
-      value: (json['value'] as num?) ?? 0,
+      type: _parseInt(json['type']) ?? 1,
+      value: _parseNum(json['value']) ?? 0,
       limitPlanIds:
           (json['limit_plan_ids'] as List?)?.map((e) => e.toString()).toList() ??
           const [],
@@ -698,10 +738,10 @@ class XboardTicketMessage {
 
   factory XboardTicketMessage.fromJson(Map<String, dynamic> json) {
     return XboardTicketMessage(
-      id: (json['id'] as num?)?.toInt() ?? 0,
+      id: _parseInt(json['id']) ?? 0,
       message: json['message']?.toString() ?? '',
       isMe: json['is_me'] == true || json['is_me'] == 1,
-      createdAt: (json['created_at'] as num?)?.toInt() ?? 0,
+      createdAt: _parseInt(json['created_at']) ?? 0,
     );
   }
 }
@@ -738,13 +778,13 @@ class XboardTicket {
               .toList()
         : const <XboardTicketMessage>[];
     return XboardTicket(
-      id: (json['id'] as num?)?.toInt() ?? 0,
+      id: _parseInt(json['id']) ?? 0,
       subject: json['subject']?.toString() ?? '',
-      level: (json['level'] as num?)?.toInt() ?? 0,
-      status: (json['status'] as num?)?.toInt() ?? 0,
-      replyStatus: (json['reply_status'] as num?)?.toInt() ?? 0,
-      createdAt: (json['created_at'] as num?)?.toInt() ?? 0,
-      updatedAt: (json['updated_at'] as num?)?.toInt() ?? 0,
+      level: _parseInt(json['level']) ?? 0,
+      status: _parseInt(json['status']) ?? 0,
+      replyStatus: _parseInt(json['reply_status']) ?? 0,
+      createdAt: _parseInt(json['created_at']) ?? 0,
+      updatedAt: _parseInt(json['updated_at']) ?? 0,
       messages: messages,
     );
   }
@@ -775,13 +815,13 @@ class XboardNotice {
         ? rawTags.map((e) => e.toString()).toList()
         : const <String>[];
     return XboardNotice(
-      id: (json['id'] as num?)?.toInt() ?? 0,
+      id: _parseInt(json['id']) ?? 0,
       title: json['title']?.toString() ?? '',
       content: json['content']?.toString() ?? '',
       imgUrl: json['img_url']?.toString(),
       tags: tags,
-      updatedAt: (json['updated_at'] as num?)?.toInt() ?? 0,
-      createdAt: (json['created_at'] as num?)?.toInt() ?? 0,
+      updatedAt: _parseInt(json['updated_at']) ?? 0,
+      createdAt: _parseInt(json['created_at']) ?? 0,
     );
   }
 }
@@ -803,10 +843,10 @@ class XboardTrafficLog {
 
   factory XboardTrafficLog.fromJson(Map<String, dynamic> json) {
     return XboardTrafficLog(
-      u: (json['u'] as num?)?.toInt() ?? 0,
-      d: (json['d'] as num?)?.toInt() ?? 0,
-      recordAt: (json['record_at'] as num?)?.toInt() ?? 0,
-      serverRate: (json['server_rate'] as num?) ?? 1,
+      u: _parseInt(json['u']) ?? 0,
+      d: _parseInt(json['d']) ?? 0,
+      recordAt: _parseInt(json['record_at']) ?? 0,
+      serverRate: _parseNum(json['server_rate']) ?? 1,
     );
   }
 }
@@ -827,9 +867,9 @@ class XboardInviteCode {
   factory XboardInviteCode.fromJson(Map<String, dynamic> json) {
     return XboardInviteCode(
       code: json['code']?.toString() ?? '',
-      pv: (json['pv'] as num?)?.toInt() ?? 0,
-      status: (json['status'] as num?)?.toInt() ?? 0,
-      createdAt: (json['created_at'] as num?)?.toInt() ?? 0,
+      pv: _parseInt(json['pv']) ?? 0,
+      status: _parseInt(json['status']) ?? 0,
+      createdAt: _parseInt(json['created_at']) ?? 0,
     );
   }
 }
@@ -851,11 +891,11 @@ class XboardCommissionLog {
 
   factory XboardCommissionLog.fromJson(Map<String, dynamic> json) {
     return XboardCommissionLog(
-      id: (json['id'] as num?)?.toInt() ?? 0,
-      orderAmount: (json['order_amount'] as num?) ?? 0,
+      id: _parseInt(json['id']) ?? 0,
+      orderAmount: _parseNum(json['order_amount']) ?? 0,
       tradeNo: json['trade_no']?.toString() ?? '',
-      getAmount: (json['get_amount'] as num?) ?? 0,
-      createdAt: (json['created_at'] as num?)?.toInt() ?? 0,
+      getAmount: _parseNum(json['get_amount']) ?? 0,
+      createdAt: _parseInt(json['created_at']) ?? 0,
     );
   }
 }
@@ -883,8 +923,7 @@ class XboardInviteSummary {
         .map(XboardInviteCode.fromJson)
         .toList();
     final stat = json['stat'] as List? ?? const [];
-    int statAt(int i) =>
-        i < stat.length && stat[i] is num ? (stat[i] as num).toInt() : 0;
+    int statAt(int i) => i < stat.length ? (_parseInt(stat[i]) ?? 0) : 0;
     return XboardInviteSummary(
       codes: codesList,
       registeredCount: statAt(0),
@@ -908,8 +947,7 @@ class XboardAccountStat {
   });
 
   factory XboardAccountStat.fromList(List<dynamic> data) {
-    int at(int i) =>
-        i < data.length && data[i] is num ? (data[i] as num).toInt() : 0;
+    int at(int i) => i < data.length ? (_parseInt(data[i]) ?? 0) : 0;
     return XboardAccountStat(
       pendingOrders: at(0),
       openTickets: at(1),
@@ -924,6 +962,7 @@ class XboardApi {
   final List<String> _baseUrls;
   final String Function(Uri uri) _proxyResolver;
   String _activeBaseUrl;
+  bool _preferProxy = false;
   String? _token;
 
   // Dio's timeouts default to null - wait forever. Every account call went out
@@ -1068,8 +1107,29 @@ class XboardApi {
 
   Future<Response<dynamic>> _execute(
     String path,
-    Future<Response<dynamic>> Function(Dio client, String target) call,
-  ) async {
+    Future<Response<dynamic>> Function(Dio client, String target) call, {
+    bool retryable = false,
+  }) async {
+    if (!retryable) {
+      final baseUrl = _activeBaseUrl;
+      final uri = Uri.tryParse('$baseUrl$path');
+      final useProxy =
+          _preferProxy && uri != null && _proxyResolver(uri) != 'DIRECT';
+      final client = useProxy ? _proxyDio : _dio;
+      try {
+        return await call(client, _targetFor(client, baseUrl, path));
+      } catch (e) {
+        if (_isTransportError(e)) {
+          throw XboardApiException(
+            'Connection interrupted while submitting the request. Please refresh and check the latest status before trying again.',
+            isNetworkError: true,
+            isAmbiguousWrite: true,
+          );
+        }
+        rethrow;
+      }
+    }
+
     final mirrors = _orderedBaseUrls();
     Object? lastError;
 
@@ -1077,6 +1137,7 @@ class XboardApi {
       try {
         final response = await call(_dio, _targetFor(_dio, baseUrl, path));
         _activeBaseUrl = baseUrl;
+        _preferProxy = false;
         return response;
       } catch (e) {
         lastError = e;
@@ -1093,6 +1154,7 @@ class XboardApi {
           _targetFor(_proxyDio, baseUrl, path),
         );
         _activeBaseUrl = baseUrl;
+        _preferProxy = true;
         return response;
       } catch (e) {
         lastError = e;
@@ -1106,6 +1168,7 @@ class XboardApi {
   /// Wraps a raw error, preserving whether it was a panel rejection (has a
   /// status code) or a transport failure (no response at all).
   XboardApiException _toApiException(Object error) {
+    if (error is XboardApiException) return error;
     if (error is DioException) {
       return XboardApiException(
         _extractErrorMessage(error),
@@ -1193,6 +1256,7 @@ class XboardApi {
       final response = await _execute(
         '/guest/comm/config',
         (client, target) => client.get(target),
+        retryable: true,
       );
       final data = response.data['data'] as Map<String, dynamic>;
       return XboardCommConfig.fromJson(data);
@@ -1263,6 +1327,7 @@ class XboardApi {
       final response = await _execute(
         '/user/info',
         (client, target) => client.get(target),
+        retryable: true,
       );
       final data = response.data['data'] as Map<String, dynamic>;
       return XboardUserInfo.fromJson(data);
@@ -1276,6 +1341,7 @@ class XboardApi {
       final response = await _execute(
         '/user/getSubscribe',
         (client, target) => client.get(target),
+        retryable: true,
       );
       final data = response.data['data'] as Map<String, dynamic>;
       return XboardSubscribeInfo.fromJson(data);
@@ -1296,6 +1362,7 @@ class XboardApi {
           target,
           queryParameters: {'token': token},
         ),
+        retryable: true,
       );
       final data = response.data is Map ? response.data['data'] : null;
       if (data is Map<String, dynamic>) {
@@ -1340,6 +1407,7 @@ class XboardApi {
       final response = await _execute(
         endpoint,
         (client, target) => client.get(target),
+        retryable: true,
       );
       final data = response.data['data'] as List<dynamic>;
       final plans = data
@@ -1357,6 +1425,7 @@ class XboardApi {
               target,
               queryParameters: {'id': currentPlanId},
             ),
+            retryable: true,
           );
           final currentData = currentRes.data['data'];
           if (currentData is Map<String, dynamic>) {
@@ -1379,6 +1448,7 @@ class XboardApi {
       final response = await _execute(
         '/user/order/getPaymentMethod',
         (client, target) => client.get(target),
+        retryable: true,
       );
       final data = response.data['data'] as List<dynamic>;
       return data
@@ -1438,12 +1508,15 @@ class XboardApi {
         ),
       );
       final body = response.data;
-      final type = (body is Map ? body['type'] as num? : null)?.toInt() ?? 1;
+      final type = body is Map ? _parseInt(body['type']) : null;
       final data = body is Map ? body['data'] : null;
-      if (type == -1 || data is! String || data.isEmpty) {
-        return const XboardCheckoutResult(type: -1);
+      if (type == -1 && data == true) {
+        return const XboardCheckoutResult(type: -1, isPaid: true);
       }
-      return XboardCheckoutResult(type: type, payload: data);
+      if ((type == 0 || type == 1) && data is String && data.trim().isNotEmpty) {
+        return XboardCheckoutResult(type: type!, payload: data.trim());
+      }
+      return XboardCheckoutResult(type: type ?? -2);
     } catch (e) {
       throw _toApiException(e);
     }
@@ -1456,6 +1529,7 @@ class XboardApi {
       final response = await _execute(
         '/user/order/fetch',
         (client, target) => client.get(target),
+        retryable: true,
       );
       final data = response.data['data'];
       if (data is! List) return const [];
@@ -1490,10 +1564,9 @@ class XboardApi {
           target,
           queryParameters: {'trade_no': tradeNo},
         ),
+        retryable: true,
       );
-      final data = response.data['data'];
-      if (data is num) return data.toInt();
-      return -1;
+      return _parseInt(response.data['data']) ?? -1;
     } catch (e) {
       throw _toApiException(e);
     }
@@ -1511,6 +1584,7 @@ class XboardApi {
           target,
           data: {'code': code, 'plan_id': planId, 'period': period},
         ),
+        retryable: true,
       );
       final data = response.data['data'] as Map<String, dynamic>;
       return XboardCoupon.fromJson(data);
@@ -1524,6 +1598,7 @@ class XboardApi {
       final response = await _execute(
         '/user/gift-card/check',
         (client, target) => client.post(target, data: {'code': code}),
+        retryable: true,
       );
       final data = response.data['data'] as Map<String, dynamic>;
       return XboardGiftCardCheck.fromJson(data);
@@ -1553,6 +1628,7 @@ class XboardApi {
       final response = await _execute(
         '/user/gift-card/history',
         (client, target) => client.get(target),
+        retryable: true,
       );
       final data = response.data['data'];
       if (data is! List) return const [];
@@ -1570,6 +1646,7 @@ class XboardApi {
       final response = await _execute(
         '/user/getActiveSession',
         (client, target) => client.get(target),
+        retryable: true,
       );
       final data = response.data['data'];
       if (data is! List) return const [];
@@ -1672,6 +1749,7 @@ class XboardApi {
       final response = await _execute(
         '/user/getStat',
         (client, target) => client.get(target),
+        retryable: true,
       );
       final data = response.data['data'];
       if (data is List) return XboardAccountStat.fromList(data);
@@ -1693,6 +1771,7 @@ class XboardApi {
           target,
           queryParameters: {'current': current},
         ),
+        retryable: true,
       );
       final data = response.data['data'];
       if (data is! List) return const [];
@@ -1710,6 +1789,7 @@ class XboardApi {
       final response = await _execute(
         '/user/ticket/fetch',
         (client, target) => client.get(target),
+        retryable: true,
       );
       final data = response.data['data'];
       if (data is! List) return const [];
@@ -1730,6 +1810,7 @@ class XboardApi {
           target,
           queryParameters: {'id': id},
         ),
+        retryable: true,
       );
       final data = response.data['data'] as Map<String, dynamic>;
       return XboardTicket.fromJson(data);
@@ -1789,6 +1870,7 @@ class XboardApi {
       final response = await _execute(
         '/user/stat/getTrafficLog',
         (client, target) => client.get(target),
+        retryable: true,
       );
       final data = response.data['data'];
       if (data is! List) return const [];
@@ -1806,6 +1888,7 @@ class XboardApi {
       final response = await _execute(
         '/user/invite/fetch',
         (client, target) => client.get(target),
+        retryable: true,
       );
       final data = response.data['data'] as Map<String, dynamic>;
       return XboardInviteSummary.fromJson(data);
@@ -1836,6 +1919,7 @@ class XboardApi {
           target,
           queryParameters: {'current': current, 'page_size': pageSize},
         ),
+        retryable: true,
       );
       final data = response.data['data'];
       if (data is! List) return const [];

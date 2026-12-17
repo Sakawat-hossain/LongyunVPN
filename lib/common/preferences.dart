@@ -20,6 +20,8 @@ class Preferences {
   static const _xboardTokenKey = 'xboardToken';
   static const _xboardUserSnapshotKey = 'xboardUserSnapshot';
   static const _xboardSubscribeSnapshotKey = 'xboardSubscribeSnapshot';
+  static const _xboardSnapshotSavedAtKey = 'xboardSnapshotSavedAtMs';
+  static const _xboardPendingTradeNoKey = 'xboardPendingTradeNo';
   static const _macosOriginDnsKey = 'macosOriginDns';
   // No AndroidOptions: the EncryptedSharedPreferences backend we used to ask
   // for is gone. Google deprecated Jetpack Security, so flutter_secure_storage
@@ -33,9 +35,9 @@ class Preferences {
       await sharedPreferencesCompleter.future != null;
 
   Preferences._internal() {
-    SharedPreferences.getInstance()
+    Future.sync(SharedPreferences.getInstance)
         .then((value) => sharedPreferencesCompleter.complete(value))
-        .onError((_, _) => sharedPreferencesCompleter.complete(null));
+        .catchError((Object _) => sharedPreferencesCompleter.complete(null));
   }
 
   factory Preferences() {
@@ -198,10 +200,37 @@ class Preferences {
     );
   }
 
+  Future<int?> getXboardSnapshotSavedAtMs() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    return preferences?.getInt(_xboardSnapshotSavedAtKey);
+  }
+
+  Future<void> setXboardSnapshotSavedAtMs(int ms) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    await preferences?.setInt(_xboardSnapshotSavedAtKey, ms);
+  }
+
+  Future<String?> getXboardPendingTradeNo() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    final raw = preferences?.getString(_xboardPendingTradeNoKey);
+    return (raw == null || raw.isEmpty) ? null : raw;
+  }
+
+  Future<void> setXboardPendingTradeNo(String? tradeNo) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    if (tradeNo == null || tradeNo.isEmpty) {
+      await preferences?.remove(_xboardPendingTradeNoKey);
+    } else {
+      await preferences?.setString(_xboardPendingTradeNoKey, tradeNo);
+    }
+  }
+
   Future<void> clearXboardSessionSnapshots() async {
     final preferences = await sharedPreferencesCompleter.future;
     await preferences?.remove(_xboardUserSnapshotKey);
     await preferences?.remove(_xboardSubscribeSnapshotKey);
+    await preferences?.remove(_xboardSnapshotSavedAtKey);
+    await preferences?.remove(_xboardPendingTradeNoKey);
   }
 
   /// The release tag the user chose to skip in the update dialog. Automatic

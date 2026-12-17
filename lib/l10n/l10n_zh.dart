@@ -2485,6 +2485,121 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get splitTunnelNoMatchingApps => '没有匹配的运行中应用';
+
+  @override
+  String get orderCredited => '已作升级抵扣';
+
+  @override
+  String get orderCreditedHint => '此订单金额已用于抵扣其他升级订单。';
+
+  @override
+  String get orderStatusUnknownHint => '暂时无法确认此订单状态，请稍后重试。';
+
+  @override
+  String get statusTrafficExhausted => '流量已用尽';
+
+  @override
+  String get trafficExhaustedBannerHint => '本周期流量已用完。请重置流量或升级套餐后重新连接。';
+
+  @override
+  String get trafficExhaustedServersMessage =>
+      '当前套餐可用流量已用尽。\n请重置流量、等待下次自动重置，或升级套餐后重新连接。';
+
+  @override
+  String get deviceLimit => '设备限制';
+
+  @override
+  String get unlimited => '无限制';
+
+  @override
+  String get resetsToday => '今日重置';
+
+  @override
+  String resetsInDays(Object count) {
+    return '$count 天后重置';
+  }
+
+  @override
+  String get resetsInOneDay => '1 天后重置';
+
+  @override
+  String get dailyTraffic => '每日流量';
+
+  @override
+  String get hideChart => '收起图表';
+
+  @override
+  String get announcements => '公告';
+
+  @override
+  String get offlineCachedJustNow => '离线 · 刚刚缓存';
+
+  @override
+  String offlineCachedMinutesAgo(Object count) {
+    return '离线 · 缓存于 $count 分钟前';
+  }
+
+  @override
+  String offlineCachedHoursAgo(Object count) {
+    return '离线 · 缓存于 $count 小时前';
+  }
+
+  @override
+  String offlineCachedDaysAgo(Object count) {
+    return '离线 · 缓存于 $count 天前';
+  }
+
+  @override
+  String get offlineCachedSnapshot => '离线 · 已缓存数据';
+
+  @override
+  String get resumePayment => '继续支付';
+
+  @override
+  String get paymentReceivedUpdatingAccess => '已收到付款 · 正在更新访问权限…';
+
+  @override
+  String get accessSyncFailedHint => '付款已确认，但您的账号配置尚未同步成功。';
+
+  @override
+  String get retrySync => '重试同步';
+
+  @override
+  String get planSwitchConfirm => '切换到其他套餐将按升级规则替换当前有效订阅，是否继续？';
+
+  @override
+  String get scanWithPaymentApp => '请使用支付应用扫码完成结账：';
+
+  @override
+  String get applyCoupon => '应用';
+
+  @override
+  String couponApplied(Object name) {
+    return '已应用优惠券：$name';
+  }
+
+  @override
+  String get planPrice => '套餐价格';
+
+  @override
+  String get couponDiscount => '优惠券折扣';
+
+  @override
+  String get paymentFee => '支付手续费';
+
+  @override
+  String paymentFeeLabel(Object fee) {
+    return '手续费：$fee';
+  }
+
+  @override
+  String get totalLabel => '合计';
+
+  @override
+  String get commissionLabel => '佣金';
+
+  @override
+  String get preferencesSaved => '偏好设置已保存';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -4968,6 +5083,121 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get splitTunnelNoMatchingApps => '没有匹配的运行中应用';
+
+  @override
+  String get orderCredited => '已作升级抵扣';
+
+  @override
+  String get orderCreditedHint => '此订单金额已用于抵扣其他升级订单。';
+
+  @override
+  String get orderStatusUnknownHint => '暂时无法确认此订单状态，请稍后重试。';
+
+  @override
+  String get statusTrafficExhausted => '流量已用尽';
+
+  @override
+  String get trafficExhaustedBannerHint => '本周期流量已用完。请重置流量或升级套餐后重新连接。';
+
+  @override
+  String get trafficExhaustedServersMessage =>
+      '当前套餐可用流量已用尽。\n请重置流量、等待下次自动重置，或升级套餐后重新连接。';
+
+  @override
+  String get deviceLimit => '设备限制';
+
+  @override
+  String get unlimited => '无限制';
+
+  @override
+  String get resetsToday => '今日重置';
+
+  @override
+  String resetsInDays(Object count) {
+    return '$count 天后重置';
+  }
+
+  @override
+  String get resetsInOneDay => '1 天后重置';
+
+  @override
+  String get dailyTraffic => '每日流量';
+
+  @override
+  String get hideChart => '收起图表';
+
+  @override
+  String get announcements => '公告';
+
+  @override
+  String get offlineCachedJustNow => '离线 · 刚刚缓存';
+
+  @override
+  String offlineCachedMinutesAgo(Object count) {
+    return '离线 · 缓存于 $count 分钟前';
+  }
+
+  @override
+  String offlineCachedHoursAgo(Object count) {
+    return '离线 · 缓存于 $count 小时前';
+  }
+
+  @override
+  String offlineCachedDaysAgo(Object count) {
+    return '离线 · 缓存于 $count 天前';
+  }
+
+  @override
+  String get offlineCachedSnapshot => '离线 · 已缓存数据';
+
+  @override
+  String get resumePayment => '继续支付';
+
+  @override
+  String get paymentReceivedUpdatingAccess => '已收到付款 · 正在更新访问权限…';
+
+  @override
+  String get accessSyncFailedHint => '付款已确认，但您的账号配置尚未同步成功。';
+
+  @override
+  String get retrySync => '重试同步';
+
+  @override
+  String get planSwitchConfirm => '切换到其他套餐将按升级规则替换当前有效订阅，是否继续？';
+
+  @override
+  String get scanWithPaymentApp => '请使用支付应用扫码完成结账：';
+
+  @override
+  String get applyCoupon => '应用';
+
+  @override
+  String couponApplied(Object name) {
+    return '已应用优惠券：$name';
+  }
+
+  @override
+  String get planPrice => '套餐价格';
+
+  @override
+  String get couponDiscount => '优惠券折扣';
+
+  @override
+  String get paymentFee => '支付手续费';
+
+  @override
+  String paymentFeeLabel(Object fee) {
+    return '手续费：$fee';
+  }
+
+  @override
+  String get totalLabel => '合计';
+
+  @override
+  String get commissionLabel => '佣金';
+
+  @override
+  String get preferencesSaved => '偏好设置已保存';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -7485,4 +7715,119 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get splitTunnelNoMatchingApps => '找不到符合的執行中應用程式';
+
+  @override
+  String get orderCredited => '已作升級折抵';
+
+  @override
+  String get orderCreditedHint => '此訂單金額已用於折抵其他升級訂單。';
+
+  @override
+  String get orderStatusUnknownHint => '暫時無法確認此訂單狀態，請稍後重試。';
+
+  @override
+  String get statusTrafficExhausted => '流量已用盡';
+
+  @override
+  String get trafficExhaustedBannerHint => '本週期流量已用完。請重置流量或升級方案後重新連線。';
+
+  @override
+  String get trafficExhaustedServersMessage =>
+      '目前方案可用流量已用盡。\n請重置流量、等待下次自動重置，或升級方案後重新連線。';
+
+  @override
+  String get deviceLimit => '裝置限制';
+
+  @override
+  String get unlimited => '無限制';
+
+  @override
+  String get resetsToday => '今日重置';
+
+  @override
+  String resetsInDays(Object count) {
+    return '$count 天後重置';
+  }
+
+  @override
+  String get resetsInOneDay => '1 天後重置';
+
+  @override
+  String get dailyTraffic => '每日流量';
+
+  @override
+  String get hideChart => '收起圖表';
+
+  @override
+  String get announcements => '公告';
+
+  @override
+  String get offlineCachedJustNow => '離線 · 剛剛快取';
+
+  @override
+  String offlineCachedMinutesAgo(Object count) {
+    return '離線 · 快取於 $count 分鐘前';
+  }
+
+  @override
+  String offlineCachedHoursAgo(Object count) {
+    return '離線 · 快取於 $count 小時前';
+  }
+
+  @override
+  String offlineCachedDaysAgo(Object count) {
+    return '離線 · 快取於 $count 天前';
+  }
+
+  @override
+  String get offlineCachedSnapshot => '離線 · 已快取資料';
+
+  @override
+  String get resumePayment => '繼續付款';
+
+  @override
+  String get paymentReceivedUpdatingAccess => '已收到付款 · 正在更新存取權限…';
+
+  @override
+  String get accessSyncFailedHint => '付款已確認，但您的帳號設定檔尚未同步成功。';
+
+  @override
+  String get retrySync => '重試同步';
+
+  @override
+  String get planSwitchConfirm => '切換至其他方案將依升級規則取代目前有效訂閱，是否繼續？';
+
+  @override
+  String get scanWithPaymentApp => '請使用付款應用程式掃描條碼完成結帳：';
+
+  @override
+  String get applyCoupon => '套用';
+
+  @override
+  String couponApplied(Object name) {
+    return '已套用優惠券：$name';
+  }
+
+  @override
+  String get planPrice => '方案價格';
+
+  @override
+  String get couponDiscount => '優惠券折扣';
+
+  @override
+  String get paymentFee => '付款手續費';
+
+  @override
+  String paymentFeeLabel(Object fee) {
+    return '手續費：$fee';
+  }
+
+  @override
+  String get totalLabel => '總計';
+
+  @override
+  String get commissionLabel => '佣金';
+
+  @override
+  String get preferencesSaved => '偏好設定已儲存';
 }

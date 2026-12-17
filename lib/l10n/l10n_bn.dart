@@ -2629,4 +2629,126 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get splitTunnelNoMatchingApps => 'কোনো মিল থাকা চলমান অ্যাপ নেই';
+
+  @override
+  String get orderCredited => 'ক্রেডিট হিসেবে সমন্বিত';
+
+  @override
+  String get orderCreditedHint =>
+      'এই অর্ডারটি অন্য একটি আপগ্রেডে ক্রেডিট হিসেবে সমন্বয় করা হয়েছে।';
+
+  @override
+  String get orderStatusUnknownHint =>
+      'এই অর্ডারের অবস্থা যাচাই করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।';
+
+  @override
+  String get statusTrafficExhausted => 'ডেটা শেষ';
+
+  @override
+  String get trafficExhaustedBannerHint =>
+      'এই চক্রের সব ডেটা ব্যবহার হয়ে গেছে। পুনরায় সংযোগ করতে ট্র্যাফিক রিসেট বা আপগ্রেড করুন।';
+
+  @override
+  String get trafficExhaustedServersMessage =>
+      'আপনার প্ল্যানের সব ডেটা শেষ হয়ে গেছে।\nআবার সংযোগ করতে ট্র্যাফিক রিসেট করুন, পরবর্তী রিসেটের জন্য অপেক্ষা করুন, অথবা প্ল্যান আপগ্রেড করুন।';
+
+  @override
+  String get deviceLimit => 'ডিভাইস সীমা';
+
+  @override
+  String get unlimited => 'সীমাহীন';
+
+  @override
+  String get resetsToday => 'আজ রিসেট হবে';
+
+  @override
+  String resetsInDays(Object count) {
+    return '$count দিন পর রিসেট';
+  }
+
+  @override
+  String get resetsInOneDay => '১ দিন পর রিসেট';
+
+  @override
+  String get dailyTraffic => 'দৈনিক ট্র্যাফিক';
+
+  @override
+  String get hideChart => 'চার্ট লুকান';
+
+  @override
+  String get announcements => 'ঘোষণা';
+
+  @override
+  String get offlineCachedJustNow => 'অফলাইন · এইমাত্র ক্যাশ করা';
+
+  @override
+  String offlineCachedMinutesAgo(Object count) {
+    return 'অফলাইন · $count মি. আগে ক্যাশ করা';
+  }
+
+  @override
+  String offlineCachedHoursAgo(Object count) {
+    return 'অফলাইন · $count ঘ. আগে ক্যাশ করা';
+  }
+
+  @override
+  String offlineCachedDaysAgo(Object count) {
+    return 'অফলাইন · $count দিন আগে ক্যাশ করা';
+  }
+
+  @override
+  String get offlineCachedSnapshot => 'অফলাইন · ক্যাশ করা ডেটা';
+
+  @override
+  String get resumePayment => 'পেমেন্ট চালিয়ে যান';
+
+  @override
+  String get paymentReceivedUpdatingAccess =>
+      'পেমেন্ট গৃহীত · অ্যাক্সেস আপডেট হচ্ছে…';
+
+  @override
+  String get accessSyncFailedHint =>
+      'পেমেন্ট নিশ্চিত হয়েছে, কিন্তু আপনার অ্যাকাউন্ট প্রোফাইল এখনও আপডেট হয়নি।';
+
+  @override
+  String get retrySync => 'আবার সিঙ্ক করুন';
+
+  @override
+  String get planSwitchConfirm =>
+      'অন্য প্ল্যানে পরিবর্তন করলে আপগ্রেড নিয়ম অনুযায়ী আপনার বর্তমান সক্রিয় সাবস্ক্রিপশনটি প্রতিস্থাপিত হবে। চালিয়ে যাবেন?';
+
+  @override
+  String get scanWithPaymentApp =>
+      'চেকআউট সম্পূর্ণ করতে আপনার পেমেন্ট অ্যাপ দিয়ে স্ক্যান করুন:';
+
+  @override
+  String get applyCoupon => 'প্রয়োগ';
+
+  @override
+  String couponApplied(Object name) {
+    return 'কুপন প্রয়োগ হয়েছে: $name';
+  }
+
+  @override
+  String get planPrice => 'প্ল্যানের মূল্য';
+
+  @override
+  String get couponDiscount => 'কুপন ছাড়';
+
+  @override
+  String get paymentFee => 'পেমেন্ট ফি';
+
+  @override
+  String paymentFeeLabel(Object fee) {
+    return 'ফি: $fee';
+  }
+
+  @override
+  String get totalLabel => 'মোট';
+
+  @override
+  String get commissionLabel => 'কমিশন';
+
+  @override
+  String get preferencesSaved => 'পছন্দসমূহ সংরক্ষিত হয়েছে';
 }

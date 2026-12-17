@@ -2503,4 +2503,121 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get splitTunnelNoMatchingApps => '一致する実行中のアプリはありません';
+
+  @override
+  String get orderCredited => 'アップグレード充当済み';
+
+  @override
+  String get orderCreditedHint => 'この注文は別のアップグレードへのクレジットとして充当されました。';
+
+  @override
+  String get orderStatusUnknownHint => 'この注文の状態を確認できませんでした。もう一度お試しください。';
+
+  @override
+  String get statusTrafficExhausted => '通信量上限到達';
+
+  @override
+  String get trafficExhaustedBannerHint =>
+      'この期間の通信量を使い切りました。通信量をリセットするかプランをアップグレードしてください。';
+
+  @override
+  String get trafficExhaustedServersMessage =>
+      '現在のプランの利用可能な通信量を使い切りました。\n通信量をリセットするか、次回のリセットを待つか、プランをアップグレードして再接続してください。';
+
+  @override
+  String get deviceLimit => 'デバイス上限';
+
+  @override
+  String get unlimited => '無制限';
+
+  @override
+  String get resetsToday => '本日リセット';
+
+  @override
+  String resetsInDays(Object count) {
+    return '$count日後にリセット';
+  }
+
+  @override
+  String get resetsInOneDay => '1日後にリセット';
+
+  @override
+  String get dailyTraffic => '日別通信量';
+
+  @override
+  String get hideChart => 'グラフを隠す';
+
+  @override
+  String get announcements => 'お知らせ';
+
+  @override
+  String get offlineCachedJustNow => 'オフライン · たった今キャッシュ';
+
+  @override
+  String offlineCachedMinutesAgo(Object count) {
+    return 'オフライン · $count分前にキャッシュ';
+  }
+
+  @override
+  String offlineCachedHoursAgo(Object count) {
+    return 'オフライン · $count時間前にキャッシュ';
+  }
+
+  @override
+  String offlineCachedDaysAgo(Object count) {
+    return 'オフライン · $count日前にキャッシュ';
+  }
+
+  @override
+  String get offlineCachedSnapshot => 'オフライン · キャッシュ済みデータ';
+
+  @override
+  String get resumePayment => '支払いを再開';
+
+  @override
+  String get paymentReceivedUpdatingAccess => 'お支払いを確認しました · アクセス権を更新中…';
+
+  @override
+  String get accessSyncFailedHint => 'お支払いは確認されましたが、アカウントプロファイルの更新がまだ完了していません。';
+
+  @override
+  String get retrySync => '同期を再試行';
+
+  @override
+  String get planSwitchConfirm =>
+      '別のプランに切り替えると、アップグレード規則に従って現在の有効なサブスクリプションが置き換わります。続行しますか？';
+
+  @override
+  String get scanWithPaymentApp => '決済アプリでスキャンして支払いを完了してください：';
+
+  @override
+  String get applyCoupon => '適用';
+
+  @override
+  String couponApplied(Object name) {
+    return 'クーポン適用済み：$name';
+  }
+
+  @override
+  String get planPrice => 'プラン料金';
+
+  @override
+  String get couponDiscount => 'クーポン割引';
+
+  @override
+  String get paymentFee => '決済手数料';
+
+  @override
+  String paymentFeeLabel(Object fee) {
+    return '手数料：$fee';
+  }
+
+  @override
+  String get totalLabel => '合計';
+
+  @override
+  String get commissionLabel => 'コミッション';
+
+  @override
+  String get preferencesSaved => '設定を保存しました';
 }

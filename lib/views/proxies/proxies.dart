@@ -186,7 +186,9 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
       return CommonScaffold(
         key: _scaffoldKey,
         title: context.appLocalizations.proxies,
-        body: const NoSubscriptionView(),
+        body: NoSubscriptionView(
+          trafficExhausted: auth.isTrafficExhausted,
+        ),
       );
     }
     final rawGroups = ref.watch(groupsProvider);

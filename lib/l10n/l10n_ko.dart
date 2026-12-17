@@ -2537,4 +2537,121 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get splitTunnelNoMatchingApps => '일치하는 실행 중인 앱이 없습니다';
+
+  @override
+  String get orderCredited => '크레딧으로 차감됨';
+
+  @override
+  String get orderCreditedHint => '이 주문은 다른 업그레이드 주문의 크레딧으로 반영되었습니다.';
+
+  @override
+  String get orderStatusUnknownHint => '이 주문 상태를 확인할 수 없습니다. 다시 시도해 주세요.';
+
+  @override
+  String get statusTrafficExhausted => '트래픽 소진됨';
+
+  @override
+  String get trafficExhaustedBannerHint =>
+      '이번 주기 데이터를 모두 사용했습니다. 트래픽을 초기화하거나 업그레이드 후 다시 연결하세요.';
+
+  @override
+  String get trafficExhaustedServersMessage =>
+      '요금제의 사용 가능한 데이터를 모두 사용했습니다.\n트래픽을 초기화하거나 다음 초기화까지 기다리거나 요금제를 업그레이드해 다시 연결하세요.';
+
+  @override
+  String get deviceLimit => '기기 제한';
+
+  @override
+  String get unlimited => '무제한';
+
+  @override
+  String get resetsToday => '오늘 초기화';
+
+  @override
+  String resetsInDays(Object count) {
+    return '$count일 후 초기화';
+  }
+
+  @override
+  String get resetsInOneDay => '1일 후 초기화';
+
+  @override
+  String get dailyTraffic => '일일 트래픽';
+
+  @override
+  String get hideChart => '차트 숨기기';
+
+  @override
+  String get announcements => '공지사항';
+
+  @override
+  String get offlineCachedJustNow => '오프라인 · 방금 캐시됨';
+
+  @override
+  String offlineCachedMinutesAgo(Object count) {
+    return '오프라인 · $count분 전 캐시됨';
+  }
+
+  @override
+  String offlineCachedHoursAgo(Object count) {
+    return '오프라인 · $count시간 전 캐시됨';
+  }
+
+  @override
+  String offlineCachedDaysAgo(Object count) {
+    return '오프라인 · $count일 전 캐시됨';
+  }
+
+  @override
+  String get offlineCachedSnapshot => '오프라인 · 캐시된 데이터';
+
+  @override
+  String get resumePayment => '결제 계속하기';
+
+  @override
+  String get paymentReceivedUpdatingAccess => '결제 확인됨 · 액세스 권한 업데이트 중…';
+
+  @override
+  String get accessSyncFailedHint => '결제는 확인되었으나 계정 프로필이 아직 동기화되지 않았습니다.';
+
+  @override
+  String get retrySync => '동기화 재시도';
+
+  @override
+  String get planSwitchConfirm =>
+      '다른 요금제로 전환하면 업그레이드 규정에 따라 현재 활성 구독이 대체됩니다. 계속할까요?';
+
+  @override
+  String get scanWithPaymentApp => '결제 앱으로 스캔하여 결제를 완료하세요:';
+
+  @override
+  String get applyCoupon => '적용';
+
+  @override
+  String couponApplied(Object name) {
+    return '쿠폰 적용됨: $name';
+  }
+
+  @override
+  String get planPrice => '요금제 가격';
+
+  @override
+  String get couponDiscount => '쿠폰 할인';
+
+  @override
+  String get paymentFee => '결제 수수료';
+
+  @override
+  String paymentFeeLabel(Object fee) {
+    return '수수료: $fee';
+  }
+
+  @override
+  String get totalLabel => '합계';
+
+  @override
+  String get commissionLabel => '커미션';
+
+  @override
+  String get preferencesSaved => '환경설정이 저장되었습니다';
 }

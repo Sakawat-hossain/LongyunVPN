@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:longyunvpn/common/common.dart';
+import 'package:longyunvpn/l10n/l10n.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/widgets/qr_code_view.dart';
@@ -9,8 +10,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:longyunvpn/views/dashboard/subscription_status.dart';
 import 'package:longyunvpn/views/in_app_browser.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+/// Filters the catalog for PremiumView: sellable plans, plus the user's current
+/// plan whenever it still allows renewal or traffic reset (even if `sell` is
+/// disabled for new purchases).
+List<XboardPlan> filterDisplayPlans(
+  List<XboardPlan> plans, {
+  int? currentPlanId,
+}) {
+  return plans
+      .where(
+        (p) =>
+            (p.sell && p.periodPrices.isNotEmpty) ||
+            (p.id == currentPlanId &&
+                ((p.renew && p.periodPrices.isNotEmpty) ||
+                    (p.resetPrice ?? 0) > 0)),
+      )
+      .toList();
+}
 
 class PremiumView extends ConsumerStatefulWidget {
   const PremiumView({super.key});
@@ -51,17 +71,13 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
     final authBefore = ref.read(authProvider);
     final isPlanSwitch =
         period != xboardResetPeriod &&
-        authBefore.hasActiveSubscription &&
+        authBefore.hasPaidPlan &&
         authBefore.userInfo?.planId != null &&
         authBefore.userInfo?.planId != plan.id;
     if (isPlanSwitch) {
       final confirmed = await globalState.showMessage(
         title: l.renewUpgrade,
-        message: const TextSpan(
-          text:
-              'Switching to a different plan will replace your current active '
-              'subscription under upgrade rules. Continue?',
-        ),
+        message: TextSpan(text: l.planSwitchConfirm),
       );
       if (confirmed != true || !mounted) return;
     }
@@ -103,8 +119,14 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
     if (!mounted) return;
     // _safe returns null on error; distinguish from a legitimately-null URL by
     // checking the notifier's error.
-    final error = ref.read(premiumProvider).error;
-    if (error != null || checkout == null) return;
+    final premiumState = ref.read(premiumProvider);
+    final error = premiumState.error;
+    if (error != null || checkout == null) {
+      if (premiumState.pendingTradeNo != null) {
+        unawaited(ref.read(premiumProvider.notifier).loadOrders());
+      }
+      return;
+    }
 
     await _handleCheckoutFlow(checkout);
   }
@@ -134,6 +156,9 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
         title: l.premium,
         autoCloseOnReturnUrl: true,
       );
+    } else {
+      await _onRefresh();
+      return;
     }
     if (!mounted) return;
 
@@ -186,6 +211,11 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
       () => ref.read(premiumProvider.notifier).verifyPendingOrder(),
     );
     if (!mounted || result == null) return;
+    if (result == PendingOrderResult.activated &&
+        ref.read(premiumProvider).accessSyncFailed) {
+      globalState.showNotifier(l.accessSyncFailedHint);
+      return;
+    }
     // Say what is actually true of the order. Reporting success because the
     // account happens to hold a plan is how an unpaid order used to look paid.
     globalState.showNotifier(switch (result) {
@@ -193,8 +223,21 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
       PendingOrderResult.processing => l.orderProcessingHint,
       PendingOrderResult.unpaid => l.orderNotPaidYet,
       PendingOrderResult.cancelled => l.orderWasCancelled,
+      PendingOrderResult.credited => l.orderCreditedHint,
+      PendingOrderResult.unknown => l.orderStatusUnknownHint,
       PendingOrderResult.noSubscription => l.noActiveSubscriptionYet,
     });
+  }
+
+  Future<void> _onRetrySync() async {
+    final l = context.appLocalizations;
+    final ok = await _safe(
+      () => ref.read(premiumProvider.notifier).retryAccessSync(),
+    );
+    if (!mounted || ok == null) return;
+    globalState.showNotifier(
+      ok ? l.subscriptionActiveImported : l.accessSyncFailedHint,
+    );
   }
 
   /// Runs an async panel call, surfacing any error as a notifier without
@@ -236,21 +279,18 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
         onRetry: () => ref.read(premiumProvider.notifier).loadPlans(),
       );
     }
-    // The user's current plan id — its card gets the extra "Reset traffic"
-    // period chip (resetting traffic only makes sense for the plan you own).
-    final activePlanId = auth.hasActiveSubscription
-        ? auth.userInfo?.planId
-        : null;
+    // The user's current plan id — its card gets the "Reset traffic" period chip
+    // independently of whether renewal is enabled. Paid-but-exhausted users
+    // keep their plan id here so they can reset traffic or upgrade.
+    final activePlanId = auth.hasPaidPlan ? auth.userInfo?.planId : null;
 
-    // Plans buyable as new/renewal, plus the user's current unsellable plan if
-    // it still offers a traffic reset.
-    final sellablePlans = state.plans
-        .where(
-          (p) =>
-              (p.sell && p.periodPrices.isNotEmpty) ||
-              (p.id == activePlanId && (p.resetPrice ?? 0) > 0),
-        )
-        .toList();
+    // Plans buyable as new/renewal, plus the user's current plan if it allows
+    // renewal or offers a traffic reset even when closed to new sales.
+    final sellablePlans = filterDisplayPlans(
+      state.plans,
+      currentPlanId: activePlanId,
+    );
+    final pendingOrder = state.pendingOrder;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -264,7 +304,20 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
               _StatusBanner(auth: auth),
               if (state.pendingTradeNo != null) ...[
                 const SizedBox(height: 12),
-                _PendingBanner(busy: state.isPurchasing, onRefresh: _onRefresh),
+                _PendingBanner(
+                  tradeNo: state.pendingTradeNo!,
+                  pendingOrder: pendingOrder,
+                  busy: state.isPurchasing,
+                  isSyncingAccess: state.isSyncingAccess,
+                  accessSyncFailed: state.accessSyncFailed,
+                  onResumePayment: () => _onPayTradeNo(
+                    state.pendingTradeNo!,
+                    orderAmountCents: pendingOrder?.totalAmount,
+                  ),
+                  onCancel: () => _onCancelTradeNo(state.pendingTradeNo!),
+                  onRefresh: _onRefresh,
+                  onRetrySync: _onRetrySync,
+                ),
               ],
               const SizedBox(height: 16),
               SegmentedButton<_PremiumTab>(
@@ -391,7 +444,12 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
   /// Backing out of the payment page used to strand the order: the banner was
   /// the only route to it, and once that was gone there was no way to pay it
   /// from inside the app at all.
-  Future<void> _onPayOrder(XboardOrder order) async {
+  Future<void> _onPayOrder(XboardOrder order) => _onPayTradeNo(
+    order.tradeNo,
+    orderAmountCents: order.totalAmount,
+  );
+
+  Future<void> _onPayTradeNo(String tradeNo, {int? orderAmountCents}) async {
     final l = context.appLocalizations;
     final methods = await _safe(
       () => ref.read(premiumProvider.notifier).loadPaymentMethods(),
@@ -407,7 +465,7 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
       builder: (_) => _CheckoutSheet(
         methods: methods,
         showCoupon: false,
-        orderAmountCents: order.totalAmount,
+        orderAmountCents: orderAmountCents,
         formatPrice: _formatPrice,
       ),
     );
@@ -416,23 +474,26 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
     final checkout = await _safe(
       () => ref
           .read(premiumProvider.notifier)
-          .checkoutExisting(tradeNo: order.tradeNo, methodId: result.method.id),
+          .checkoutExisting(tradeNo: tradeNo, methodId: result.method.id),
     );
     if (!mounted || checkout == null) return;
     await _handleCheckoutFlow(checkout);
   }
 
-  Future<void> _onCancelOrder(XboardOrder order) async {
+  Future<void> _onCancelOrder(XboardOrder order) =>
+      _onCancelTradeNo(order.tradeNo);
+
+  Future<void> _onCancelTradeNo(String tradeNo) async {
     final l = context.appLocalizations;
     final confirmed = await globalState.showMessage(
       title: l.cancelOrder,
-      message: TextSpan(text: order.tradeNo),
+      message: TextSpan(text: tradeNo),
     );
     if (confirmed != true || !mounted) return;
     // _safe reports failure as null, which a void result cannot express, so the
     // call returns a value of its own.
     final done = await _safe(() async {
-      await ref.read(premiumProvider.notifier).cancelOrder(order.tradeNo);
+      await ref.read(premiumProvider.notifier).cancelOrder(tradeNo);
       return true;
     });
     if (!mounted || done != true) return;
@@ -501,7 +562,7 @@ class _OrderTile extends StatelessWidget {
       1 => (l.orderProcessing, scheme.primary),
       2 => (l.orderCancelled, scheme.outline),
       3 => (l.orderCompleted, const Color(0xFF43A047)),
-      4 => (l.orderDiscounted, scheme.outline),
+      4 => (l.orderCredited, scheme.tertiary),
       _ => ('', scheme.outline),
     };
   }
@@ -614,10 +675,20 @@ class _StatusBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final active = auth.hasActiveSubscription;
-    final expiredAt = auth.userInfo?.expiredAt;
+    final paidPlan = auth.hasPaidPlan;
+    final exhausted = auth.isTrafficExhausted;
+    final expiredAt = auth.subscribeInfo?.expiredAt ?? auth.userInfo?.expiredAt;
     final l = context.appLocalizations;
-    String subtitle;
-    if (active) {
+    final String title;
+    final String subtitle;
+    if (exhausted) {
+      title = l.statusTrafficExhausted;
+      final resetText = resolveResetSchedule(auth.subscribeInfo).format(l);
+      subtitle = resetText != null
+          ? '${l.trafficExhaustedBannerHint} ($resetText)'
+          : l.trafficExhaustedBannerHint;
+    } else if (paidPlan && active) {
+      title = l.subscriptionActive;
       if (expiredAt == null) {
         subtitle = l.lifetimePlan;
       } else {
@@ -625,12 +696,13 @@ class _StatusBanner extends StatelessWidget {
         subtitle = l.expiresDate(DateFormat.yMMMd().format(date));
       }
     } else {
+      title = l.noSubscription;
       subtitle = l.noActivePlanChoose;
     }
-    final color = active
+    final color = (paidPlan && active)
         ? theme.colorScheme.primaryContainer
         : theme.colorScheme.errorContainer;
-    final onColor = active
+    final onColor = (paidPlan && active)
         ? theme.colorScheme.onPrimaryContainer
         : theme.colorScheme.onErrorContainer;
     return Card(
@@ -641,7 +713,9 @@ class _StatusBanner extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              active ? Icons.verified_user : Icons.info_outline,
+              (paidPlan && active)
+                  ? Icons.verified_user
+                  : Icons.info_outline,
               color: onColor,
             ),
             const SizedBox(width: 12),
@@ -650,7 +724,7 @@ class _StatusBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    active ? l.subscriptionActive : l.noSubscription,
+                    title,
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: onColor,
                     ),
@@ -671,33 +745,98 @@ class _StatusBanner extends StatelessWidget {
 }
 
 class _PendingBanner extends StatelessWidget {
+  final String tradeNo;
+  final XboardOrder? pendingOrder;
   final bool busy;
+  final bool isSyncingAccess;
+  final bool accessSyncFailed;
+  final VoidCallback onResumePayment;
+  final VoidCallback onCancel;
   final VoidCallback onRefresh;
+  final VoidCallback onRetrySync;
 
-  const _PendingBanner({required this.busy, required this.onRefresh});
+  const _PendingBanner({
+    required this.tradeNo,
+    required this.pendingOrder,
+    required this.busy,
+    required this.isSyncingAccess,
+    required this.accessSyncFailed,
+    required this.onResumePayment,
+    required this.onCancel,
+    required this.onRefresh,
+    required this.onRetrySync,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l = context.appLocalizations;
+    final isProcessing = pendingOrder?.status == 1;
+    final headline = isSyncingAccess
+        ? l.paymentReceivedUpdatingAccess
+        : (accessSyncFailed
+              ? l.accessSyncFailedHint
+              : (isProcessing
+                    ? l.orderProcessingHint
+                    : l.waitingForPayment));
     return Card(
       color: theme.colorScheme.secondaryContainer,
       elevation: 0,
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(
-                context.appLocalizations.waitingForPayment,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSecondaryContainer,
+            Row(
+              children: [
+                if (isSyncingAccess) ...[
+                  const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Text(
+                    headline,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
-            const SizedBox(width: 12),
-            FilledButton.tonal(
-              onPressed: busy ? null : onRefresh,
-              child: Text(context.appLocalizations.ivePaid),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
+              children: [
+                if (accessSyncFailed)
+                  FilledButton.tonal(
+                    onPressed: busy || isSyncingAccess ? null : onRetrySync,
+                    child: Text(l.retrySync),
+                  )
+                else if (isProcessing)
+                  FilledButton.tonal(
+                    onPressed: busy || isSyncingAccess ? null : onRefresh,
+                    child: Text(l.ivePaid),
+                  )
+                else if (!isSyncingAccess) ...[
+                  TextButton(
+                    onPressed: busy ? null : onCancel,
+                    child: Text(l.cancelOrder),
+                  ),
+                  OutlinedButton(
+                    onPressed: busy ? null : onResumePayment,
+                    child: Text(l.resumePayment),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: busy ? null : onRefresh,
+                    child: Text(l.ivePaid),
+                  ),
+                ],
+              ],
             ),
           ],
         ),
@@ -877,17 +1016,18 @@ class _PlanCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final entry in plan.periodPrices.entries)
-                  ChoiceChip(
-                    selected: entry.key == selectedPeriod,
-                    onSelected: (busy || !canRenew)
-                        ? null
-                        : (_) => onPeriodChange(entry.key),
-                    label: Text(
-                      '${_periodLabel(context, entry.key)} · '
-                      '${formatPrice(entry.value)}',
+                if (canRenew)
+                  for (final entry in plan.periodPrices.entries)
+                    ChoiceChip(
+                      selected: entry.key == selectedPeriod,
+                      onSelected: busy
+                          ? null
+                          : (_) => onPeriodChange(entry.key),
+                      label: Text(
+                        '${_periodLabel(context, entry.key)} · '
+                        '${formatPrice(entry.value)}',
+                      ),
                     ),
-                  ),
                 if (resetPriceCents != null && resetPriceCents! > 0)
                   ChoiceChip(
                     selected: isReset,
@@ -1003,7 +1143,7 @@ class _QrPaymentDialogState extends State<_QrPaymentDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Scan with your payment app to finish checkout:',
+              l.scanWithPaymentApp,
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
@@ -1142,7 +1282,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
     }
   }
 
-  String? _feeSubtitle(XboardPaymentMethod method) {
+  String? _feeSubtitle(AppLocalizations l, XboardPaymentMethod method) {
     if (!method.hasFee) return null;
     final parts = <String>[
       if (method.handlingFeePercent > 0) '${method.handlingFeePercent}%',
@@ -1152,15 +1292,16 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
     final feeText = parts.join(' + ');
     final baseAmount = _discountedBaseCents;
     if (baseAmount == null || baseAmount <= 0) {
-      return 'Fee: +$feeText';
+      return l.paymentFeeLabel('+$feeText');
     }
     final feeCents = _feeCentsFor(method, baseAmount);
-    return 'Fee: +${widget.formatPrice(feeCents)} ($feeText)';
+    return l.paymentFeeLabel('+${widget.formatPrice(feeCents)} ($feeText)');
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l = context.appLocalizations;
     final baseCents = widget.orderAmountCents;
     final discountedBase = _discountedBaseCents;
     final feeCents = discountedBase != null
@@ -1183,18 +1324,18 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                context.appLocalizations.checkout,
+                l.checkout,
                 style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: 12),
               Text(
-                context.appLocalizations.paymentMethod,
+                l.paymentMethod,
                 style: theme.textTheme.labelLarge,
               ),
               const SizedBox(height: 4),
               for (final method in widget.methods)
                 () {
-                  final feeText = _feeSubtitle(method);
+                  final feeText = _feeSubtitle(l, method);
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
@@ -1236,7 +1377,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                           }
                         },
                         decoration: InputDecoration(
-                          labelText: context.appLocalizations.couponCodeOptional,
+                          labelText: l.couponCodeOptional,
                           prefixIcon: const Icon(Icons.local_offer_outlined),
                           border: const OutlineInputBorder(),
                           isDense: true,
@@ -1257,7 +1398,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Text('Apply'),
+                              : Text(l.applyCoupon),
                         ),
                       ),
                     ],
@@ -1266,7 +1407,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 if (_appliedCoupon != null) ...[
                   const SizedBox(height: 6),
                   Text(
-                    'Coupon applied: ${_appliedCoupon!.name}'
+                    '${l.couponApplied(_appliedCoupon!.name)}'
                     '${_discountCents > 0 ? ' (-${widget.formatPrice(_discountCents)})' : ''}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: Colors.green,
@@ -1287,23 +1428,23 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                   child: Column(
                     children: [
                       _PriceSummaryRow(
-                        label: 'Plan price',
+                        label: l.planPrice,
                         value: widget.formatPrice(baseCents),
                       ),
                       if (_discountCents > 0)
                         _PriceSummaryRow(
-                          label: 'Coupon discount',
+                          label: l.couponDiscount,
                           value: '-${widget.formatPrice(_discountCents)}',
                           valueColor: Colors.green,
                         ),
                       if (feeCents > 0)
                         _PriceSummaryRow(
-                          label: 'Payment fee',
+                          label: l.paymentFee,
                           value: '+${widget.formatPrice(feeCents)}',
                         ),
                       const Divider(height: 14),
                       _PriceSummaryRow(
-                        label: 'Total',
+                        label: l.totalLabel,
                         value: widget.formatPrice(totalDue),
                         bold: true,
                       ),
@@ -1323,7 +1464,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                           : _couponController.text.trim(),
                     ),
                   ),
-                  child: Text(context.appLocalizations.continueToPayment),
+                  child: Text(l.continueToPayment),
                 ),
               ),
             ],

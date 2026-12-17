@@ -1,11 +1,132 @@
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
+import 'package:longyunvpn/l10n/l10n.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/views/account_center.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+
+enum ResetScheduleKind { none, today, inDays }
+
+class ResetSchedule {
+  final ResetScheduleKind kind;
+  final int days;
+
+  const ResetSchedule.none() : kind = ResetScheduleKind.none, days = 0;
+  const ResetSchedule.today() : kind = ResetScheduleKind.today, days = 0;
+  const ResetSchedule.inDays(this.days) : kind = ResetScheduleKind.inDays;
+
+  bool get hasSchedule => kind != ResetScheduleKind.none;
+
+  String? format(AppLocalizations l) => switch (kind) {
+    ResetScheduleKind.none => null,
+    ResetScheduleKind.today => l.resetsToday,
+    ResetScheduleKind.inDays => days == 1 ? l.resetsInOneDay : l.resetsInDays(days),
+  };
+}
+
+/// Resolves the next reset schedule from [sub], preferring `nextResetAt` and
+/// falling back to the panel's `reset_day` (remaining days until reset).
+ResetSchedule resolveResetSchedule(
+  XboardSubscribeInfo? sub, {
+  DateTime? now,
+}) {
+  if (sub == null) return const ResetSchedule.none();
+  if (sub.nextResetAt != null && sub.nextResetAt! > 0) {
+    final nowSec = (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
+    final diffSec = sub.nextResetAt! - nowSec;
+    if (diffSec <= 0) {
+      return const ResetSchedule.today();
+    }
+    return ResetSchedule.inDays((diffSec / 86400).ceil());
+  }
+  final remainingDays = sub.resetDay;
+  if (remainingDays == null || remainingDays < 0) {
+    return const ResetSchedule.none();
+  }
+  if (remainingDays == 0) {
+    return const ResetSchedule.today();
+  }
+  return ResetSchedule.inDays(remainingDays);
+}
+
+class DailyTrafficPoint {
+  final String dateKey;
+  final String label;
+  final int totalBytes;
+
+  const DailyTrafficPoint({
+    required this.dateKey,
+    required this.label,
+    required this.totalBytes,
+  });
+}
+
+/// Groups traffic logs by the panel's `Asia/Shanghai` (UTC+8) accounting day
+/// so multiple rate rows on the same date combine once without re-applying
+/// `serverRate` (already billed by StatUserJob). Returns chronological order.
+List<DailyTrafficPoint> aggregateDailyTraffic(
+  List<XboardTrafficLog> logs, {
+  int maxDays = 30,
+}) {
+  if (logs.isEmpty) return const [];
+  final totalsByDay = <String, int>{};
+  final labelsByDay = <String, String>{};
+  for (final entry in logs) {
+    if (entry.recordAt <= 0) continue;
+    final shanghai = DateTime.fromMillisecondsSinceEpoch(
+      entry.recordAt * 1000,
+      isUtc: true,
+    ).add(const Duration(hours: 8));
+    final y = shanghai.year.toString().padLeft(4, '0');
+    final m = shanghai.month.toString().padLeft(2, '0');
+    final d = shanghai.day.toString().padLeft(2, '0');
+    final key = '$y-$m-$d';
+    totalsByDay[key] = (totalsByDay[key] ?? 0) + entry.totalBytes;
+    labelsByDay[key] = '$m-$d';
+  }
+  final sortedKeys = totalsByDay.keys.toList()..sort();
+  final sliced = sortedKeys.length > maxDays
+      ? sortedKeys.sublist(sortedKeys.length - maxDays)
+      : sortedKeys;
+  return [
+    for (final key in sliced)
+      DailyTrafficPoint(
+        dateKey: key,
+        label: labelsByDay[key]!,
+        totalBytes: totalsByDay[key]!,
+      ),
+  ];
+}
+
+/// Fetches dashboard notices and traffic logs independently so a failure or
+/// unexpected row in one call cannot discard the other's results.
+Future<({List<XboardNotice>? notices, List<XboardTrafficLog>? trafficLogs})>
+loadDashboardExtrasSafely({
+  required Future<List<XboardNotice>> Function() fetchNotices,
+  required Future<List<XboardTrafficLog>> Function() fetchTrafficLogs,
+}) async {
+  Future<List<XboardNotice>?> safeNotices() async {
+    try {
+      return await fetchNotices();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<XboardTrafficLog>?> safeLogs() async {
+    try {
+      return await fetchTrafficLogs();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  final results = await (safeNotices(), safeLogs()).wait;
+  return (notices: results.$1, trafficLogs: results.$2);
+}
 
 /// A premium-style subscription summary shown on the dashboard. It is purely
 /// additive — it watches [authProvider] and rebuilds automatically whenever the
@@ -39,33 +160,26 @@ class _SubscriptionStatusCardState
   }
 
   Future<void> _loadDashboardExtras() async {
-    try {
-      final results = await (
-        xboardApi.getNotices(),
-        xboardApi.getTrafficLogs(),
-      ).wait;
-      if (!mounted) return;
-      setState(() {
-        _noticeCount = results.$1.length;
-        _trafficLogs = results.$2;
-      });
-    } catch (_) {}
+    final extras = await loadDashboardExtrasSafely(
+      fetchNotices: () => xboardApi.getNotices(),
+      fetchTrafficLogs: () => xboardApi.getTrafficLogs(),
+    );
+    if (!mounted) return;
+    setState(() {
+      if (extras.notices != null) {
+        _noticeCount = extras.notices!.length;
+      }
+      if (extras.trafficLogs != null) {
+        _trafficLogs = extras.trafficLogs!;
+      }
+    });
   }
 
-  static String? _formatResetCountdown(XboardSubscribeInfo? sub) {
-    if (sub == null) return null;
-    if (sub.nextResetAt != null && sub.nextResetAt! > 0) {
-      final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      final diffSec = sub.nextResetAt! - nowSec;
-      if (diffSec > 0) {
-        final days = (diffSec / 86400).ceil();
-        return 'Resets in ${days}d';
-      }
-    }
-    if (sub.resetDay != null && sub.resetDay! > 0) {
-      return 'Resets monthly (day ${sub.resetDay})';
-    }
-    return null;
+  static String? _formatResetCountdown(
+    AppLocalizations l,
+    XboardSubscribeInfo? sub,
+  ) {
+    return resolveResetSchedule(sub).format(l);
   }
 
   static String _fmtBytes(num bytes) {
@@ -94,17 +208,20 @@ class _SubscriptionStatusCardState
     final daysLeft =
         expiryMs != null ? ((expiryMs - nowMs) / 86400000).ceil() : null;
     final active = auth.hasActiveSubscription;
+    final paidPlan = auth.hasPaidPlan;
+    final exhausted = auth.isTrafficExhausted;
 
     // Status → color/label.
     final (Color statusColor, String statusText) = switch (true) {
-      _ when !active || expired => (
-          const Color(0xFFE53935),
-          expired ? l.statusExpired : l.statusInactive
-        ),
+      _ when exhausted => (const Color(0xFFE53935), l.statusTrafficExhausted),
+      _ when !paidPlan || expired => (
+        const Color(0xFFE53935),
+        expired ? l.statusExpired : l.statusInactive,
+      ),
       _ when daysLeft != null && daysLeft <= 7 => (
-          const Color(0xFFFB8C00),
-          l.statusExpiringSoon
-        ),
+        const Color(0xFFFB8C00),
+        l.statusExpiringSoon,
+      ),
       _ => (const Color(0xFF43A047), l.statusActive),
     };
 
@@ -114,9 +231,10 @@ class _SubscriptionStatusCardState
     final hasTraffic = total > 0;
     final usedFraction = hasTraffic ? (used / total).clamp(0.0, 1.0) : 0.0;
     final remaining = (total - used).clamp(0, total);
-    // Surface a reset shortcut when an active plan is running low on data.
-    final lowTraffic = active && hasTraffic && usedFraction >= 0.9;
-    final resetLabel = _formatResetCountdown(sub);
+    // Surface a reset shortcut when a paid plan is running low or exhausted.
+    final lowTraffic =
+        exhausted || (active && hasTraffic && usedFraction >= 0.9);
+    final resetLabel = _formatResetCountdown(l, sub);
 
     // CommonCard keeps the radius, surface tone and grid spacing identical to
     // every other dashboard widget, and the status-tinted wash inside it gives
@@ -168,7 +286,7 @@ class _SubscriptionStatusCardState
                 ),
                 const Spacer(),
                 IconButton(
-                  tooltip: 'Announcements',
+                  tooltip: l.announcements,
                   visualDensity: VisualDensity.compact,
                   onPressed: () => showNoticesSheet(context),
                   icon: Badge(
@@ -266,7 +384,7 @@ class _SubscriptionStatusCardState
                           size: 16,
                         ),
                         label: Text(
-                          _showChart ? 'Hide chart' : 'Daily traffic',
+                          _showChart ? l.hideChart : l.dailyTraffic,
                           style: theme.textTheme.labelSmall,
                         ),
                       ),
@@ -299,7 +417,9 @@ class _SubscriptionStatusCardState
                         .read(currentPageLabelProvider.notifier)
                         .toPage(PageLabel.premium),
                     icon: const Icon(Icons.bolt, size: 20),
-                    label: Text(expired || !active ? l.renewNow : l.managePlan),
+                    label: Text(
+                      expired || !paidPlan ? l.renewNow : l.managePlan,
+                    ),
                   ),
                 ),
               ],
@@ -401,7 +521,8 @@ class _TrafficLogStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final recent = logs.take(30).toList().reversed.toList();
+    final recent = aggregateDailyTraffic(logs);
+    if (recent.isEmpty) return const SizedBox.shrink();
     var maxBytes = 1;
     for (final entry in recent) {
       if (entry.totalBytes > maxBytes) maxBytes = entry.totalBytes;
@@ -418,7 +539,7 @@ class _TrafficLogStrip extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 1.5),
                 child: Tooltip(
                   message:
-                      '${DateFormat('MM-dd').format(DateTime.fromMillisecondsSinceEpoch(entry.recordAt * 1000))}: '
+                      '${entry.label}: '
                       '${_SubscriptionStatusCardState._fmtBytes(entry.totalBytes)}',
                   child: FractionallySizedBox(
                     heightFactor: (entry.totalBytes / maxBytes).clamp(0.12, 1.0),

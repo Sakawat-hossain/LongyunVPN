@@ -11,15 +11,17 @@ import 'package:test/test.dart';
 /// never called. This is the mapping from its answer to what the user is told.
 void main() {
   group('PremiumNotifier.resultForStatus', () {
-    test('only a settled order counts as activated', () {
-      // 3 completed, 4 discounted (absorbed into an upgrade).
+    test('only a completed order (3) counts as activated', () {
       expect(
         PremiumNotifier.resultForStatus(3),
         PendingOrderResult.activated,
       );
+    });
+
+    test('an order absorbed as upgrade credit (4) maps to credited, not activated', () {
       expect(
         PremiumNotifier.resultForStatus(4),
-        PendingOrderResult.activated,
+        PendingOrderResult.credited,
       );
     });
 
@@ -38,31 +40,28 @@ void main() {
       expect(PremiumNotifier.resultForStatus(2), PendingOrderResult.cancelled);
     });
 
-    test('an unreadable answer is treated as unpaid, not as paid', () {
-      // getOrderStatus returns -1 when the panel's reply cannot be parsed.
-      // Guessing "paid" there would hand out service for nothing; guessing
-      // "unpaid" costs a user one more tap. Be wrong in that direction.
-      expect(PremiumNotifier.resultForStatus(-1), PendingOrderResult.unpaid);
+    test('an unreadable answer (-1) is treated as unknown, distinct from unpaid', () {
+      expect(PremiumNotifier.resultForStatus(-1), PendingOrderResult.unknown);
     });
 
-    test('a status the panel has not invented yet is treated as unpaid', () {
+    test('a status the panel has not invented yet is treated as unknown', () {
       for (final status in [5, 9, 42, -7]) {
         expect(
           PremiumNotifier.resultForStatus(status),
-          PendingOrderResult.unpaid,
+          PendingOrderResult.unknown,
           reason: 'status $status must not activate anything',
         );
       }
     });
 
-    test('activated is reachable from exactly two statuses', () {
+    test('activated is reachable ONLY from status 3', () {
       final activating = [
         for (var status = -5; status <= 20; status++)
           if (PremiumNotifier.resultForStatus(status) ==
               PendingOrderResult.activated)
             status,
       ];
-      expect(activating, [3, 4]);
+      expect(activating, [3]);
     });
   });
 }

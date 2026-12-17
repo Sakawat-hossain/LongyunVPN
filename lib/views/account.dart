@@ -72,7 +72,9 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
         remindTraffic: traffic,
       );
       await ref.read(authProvider.notifier).refresh();
-      if (mounted) globalState.showNotifier('Preferences saved');
+      if (mounted) {
+        globalState.showNotifier(context.appLocalizations.preferencesSaved);
+      }
     } catch (e) {
       if (mounted) globalState.showNotifier(e.toString());
     }
@@ -86,6 +88,9 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
       if (!mounted) return;
       await openInApp(context, url: url, title: appBrandName);
     } catch (e) {
+      if (e is XboardApiException && e.isAmbiguousWrite) {
+        await ref.read(authProvider.notifier).refresh();
+      }
       if (mounted) globalState.showNotifier(e.toString());
     } finally {
       if (mounted) setState(() => _openingSso = false);
@@ -117,6 +122,9 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
           .adoptAccountProfile(url, replacedUrl: oldUrl);
       if (mounted) globalState.showNotifier(l.resetSubscribeUrlSuccess);
     } catch (e) {
+      if (e is XboardApiException && e.isAmbiguousWrite) {
+        await ref.read(authProvider.notifier).refresh();
+      }
       if (mounted) globalState.showNotifier(e.toString());
     } finally {
       if (mounted) setState(() => _resetting = false);
@@ -155,21 +163,24 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
     }
 
     final sub = auth.subscribeInfo;
-    final active = auth.hasActiveSubscription;
+    final paidPlan = auth.hasPaidPlan;
+    final exhausted = auth.isTrafficExhausted;
     final expiredAt = sub?.expiredAt ?? user.expiredAt;
     final expiryMs = expiredAt != null ? expiredAt * 1000 : null;
     final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final expired = expiryMs != null && expiryMs < nowMs;
+    final expired = expiryMs != null && expiryMs <= nowMs;
     final daysLeft = expiryMs != null
         ? ((expiryMs - nowMs) / 86400000).ceil()
         : null;
 
-    final (Color statusColor, String statusText) = !active || expired
-        ? (
-            theme.colorScheme.error,
-            expired ? l.statusExpired : l.statusInactive,
-          )
-        : (Colors.green, l.statusActive);
+    final (Color statusColor, String statusText) = switch (true) {
+      _ when exhausted => (theme.colorScheme.error, l.statusTrafficExhausted),
+      _ when !paidPlan || expired => (
+        theme.colorScheme.error,
+        expired ? l.statusExpired : l.statusInactive,
+      ),
+      _ => (Colors.green, l.statusActive),
+    };
 
     final planName = sub?.plan?['name']?.toString() ?? '—';
     final deviceLimit = sub?.effectiveDeviceLimit;
@@ -229,6 +240,40 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
           ],
         ),
         const SizedBox(height: 20),
+
+        if (auth.isOffline) ...[
+          Card(
+            elevation: 0,
+            margin: EdgeInsets.zero,
+            color: theme.colorScheme.secondaryContainer,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.cloud_off_outlined,
+                    size: 18,
+                    color: theme.colorScheme.onSecondaryContainer,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      formatOfflineSnapshotLabel(l, auth.snapshotSavedAtMs),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => ref.read(authProvider.notifier).refresh(),
+                    child: Text(l.refresh),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
 
         // Data usage
         if (hasTraffic) ...[
@@ -294,13 +339,13 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
           value: expiryMs != null
               ? '${DateFormat.yMMMd().format(DateTime.fromMillisecondsSinceEpoch(expiryMs))}'
                     '${daysLeft != null && !expired ? '  ·  ${l.nDaysLeft(daysLeft)}' : ''}'
-              : (active ? l.noExpiry : '—'),
+              : (paidPlan ? l.noExpiry : '—'),
         ),
-        if (deviceLimit != null)
+        if (deviceLimit != null || sub?.hasAccountDeviceLimit == true)
           _InfoTile(
             icon: Icons.devices,
-            label: l.devices,
-            value: '$deviceLimit',
+            label: l.deviceLimit,
+            value: deviceLimit != null ? '$deviceLimit' : l.unlimited,
           ),
         _InfoTile(
           icon: Icons.account_balance_wallet,
@@ -310,7 +355,7 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
         if (user.commissionBalance > 0)
           _InfoTile(
             icon: Icons.payments_outlined,
-            label: 'Commission',
+            label: l.commissionLabel,
             value: '¥${(user.commissionBalance / 100).toStringAsFixed(2)}',
           ),
         const SizedBox(height: 12),
@@ -327,7 +372,7 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
             children: [
               ListTile(
                 leading: const Icon(Icons.campaign_outlined),
-                title: const Text('Announcements'),
+                title: Text(l.announcements),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => showNoticesSheet(context),
               ),
@@ -442,7 +487,7 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
               .read(currentPageLabelProvider.notifier)
               .toPage(PageLabel.premium),
           icon: const Icon(Icons.bolt, size: 20),
-          label: Text(active ? l.renewUpgrade : l.getAPlan),
+          label: Text(paidPlan ? l.renewUpgrade : l.getAPlan),
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(

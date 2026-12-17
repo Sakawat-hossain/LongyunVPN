@@ -4885,6 +4885,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No matching running apps'**
   String get splitTunnelNoMatchingApps;
+
+  /// No description provided for @orderCredited.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied as credit'**
+  String get orderCredited;
+
+  /// No description provided for @orderCreditedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This order was applied as credit toward another upgrade.'**
+  String get orderCreditedHint;
+
+  /// No description provided for @orderStatusUnknownHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not verify this order\'s status. Please try again.'**
+  String get orderStatusUnknownHint;
+
+  /// No description provided for @statusTrafficExhausted.
+  ///
+  /// In en, this message translates to:
+  /// **'Traffic exhausted'**
+  String get statusTrafficExhausted;
+
+  /// No description provided for @trafficExhaustedBannerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You have used all data for this cycle. Reset traffic or upgrade to reconnect.'**
+  String get trafficExhaustedBannerHint;
+
+  /// No description provided for @trafficExhaustedServersMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You have used all available data on your plan.\nReset traffic, wait for your next reset, or upgrade your plan to reconnect.'**
+  String get trafficExhaustedServersMessage;
+
+  /// No description provided for @deviceLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Device limit'**
+  String get deviceLimit;
+
+  /// No description provided for @unlimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlimited'**
+  String get unlimited;
+
+  /// No description provided for @resetsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Resets today'**
+  String get resetsToday;
+
+  /// No description provided for @resetsInDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Resets in {count} days'**
+  String resetsInDays(Object count);
+
+  /// No description provided for @resetsInOneDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Resets in 1 day'**
+  String get resetsInOneDay;
+
+  /// No description provided for @dailyTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily traffic'**
+  String get dailyTraffic;
+
+  /// No description provided for @hideChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide chart'**
+  String get hideChart;
+
+  /// No description provided for @announcements.
+  ///
+  /// In en, this message translates to:
+  /// **'Announcements'**
+  String get announcements;
+
+  /// No description provided for @offlineCachedJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · Cached just now'**
+  String get offlineCachedJustNow;
+
+  /// No description provided for @offlineCachedMinutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · Cached {count}m ago'**
+  String offlineCachedMinutesAgo(Object count);
+
+  /// No description provided for @offlineCachedHoursAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · Cached {count}h ago'**
+  String offlineCachedHoursAgo(Object count);
+
+  /// No description provided for @offlineCachedDaysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · Cached {count}d ago'**
+  String offlineCachedDaysAgo(Object count);
+
+  /// No description provided for @offlineCachedSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · Cached data'**
+  String get offlineCachedSnapshot;
+
+  /// No description provided for @resumePayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume payment'**
+  String get resumePayment;
+
+  /// No description provided for @paymentReceivedUpdatingAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment received · Updating access…'**
+  String get paymentReceivedUpdatingAccess;
+
+  /// No description provided for @accessSyncFailedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment confirmed, but your account profile hasn\'t updated yet.'**
+  String get accessSyncFailedHint;
+
+  /// No description provided for @retrySync.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry sync'**
+  String get retrySync;
+
+  /// No description provided for @planSwitchConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching to a different plan will replace your current active subscription under upgrade rules. Continue?'**
+  String get planSwitchConfirm;
+
+  /// No description provided for @scanWithPaymentApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan with your payment app to finish checkout:'**
+  String get scanWithPaymentApp;
+
+  /// No description provided for @applyCoupon.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get applyCoupon;
+
+  /// No description provided for @couponApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Coupon applied: {name}'**
+  String couponApplied(Object name);
+
+  /// No description provided for @planPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan price'**
+  String get planPrice;
+
+  /// No description provided for @couponDiscount.
+  ///
+  /// In en, this message translates to:
+  /// **'Coupon discount'**
+  String get couponDiscount;
+
+  /// No description provided for @paymentFee.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment fee'**
+  String get paymentFee;
+
+  /// No description provided for @paymentFeeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fee: {fee}'**
+  String paymentFeeLabel(Object fee);
+
+  /// No description provided for @totalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get totalLabel;
+
+  /// No description provided for @commissionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Commission'**
+  String get commissionLabel;
+
+  /// No description provided for @preferencesSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences saved'**
+  String get preferencesSaved;
 }
 
 class _AppLocalizationsDelegate

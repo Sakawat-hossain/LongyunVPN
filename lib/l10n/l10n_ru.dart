@@ -2640,4 +2640,126 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get splitTunnelNoMatchingApps =>
       'Нет подходящих запущенных приложений';
+
+  @override
+  String get orderCredited => 'Зачтено при апгрейде';
+
+  @override
+  String get orderCreditedHint =>
+      'Сумма этого заказа зачтена в счёт другого обновления тарифа.';
+
+  @override
+  String get orderStatusUnknownHint =>
+      'Не удалось проверить статус этого заказа. Попробуйте ещё раз.';
+
+  @override
+  String get statusTrafficExhausted => 'Трафик исчерпан';
+
+  @override
+  String get trafficExhaustedBannerHint =>
+      'Весь трафик за текущий период израсходован. Сбросьте трафик или обновите тариф для подключения.';
+
+  @override
+  String get trafficExhaustedServersMessage =>
+      'Доступный трафик по вашему тарифу израсходован.\nСбросьте трафик, дождитесь следующего сброса или обновите тариф.';
+
+  @override
+  String get deviceLimit => 'Лимит устройств';
+
+  @override
+  String get unlimited => 'Без ограничений';
+
+  @override
+  String get resetsToday => 'Сброс сегодня';
+
+  @override
+  String resetsInDays(Object count) {
+    return 'Сброс через $count дн.';
+  }
+
+  @override
+  String get resetsInOneDay => 'Сброс через 1 день';
+
+  @override
+  String get dailyTraffic => 'Трафик по дням';
+
+  @override
+  String get hideChart => 'Скрыть график';
+
+  @override
+  String get announcements => 'Объявления';
+
+  @override
+  String get offlineCachedJustNow => 'Офлайн · Кэшировано только что';
+
+  @override
+  String offlineCachedMinutesAgo(Object count) {
+    return 'Офлайн · Кэш $count мин назад';
+  }
+
+  @override
+  String offlineCachedHoursAgo(Object count) {
+    return 'Офлайн · Кэш $count ч назад';
+  }
+
+  @override
+  String offlineCachedDaysAgo(Object count) {
+    return 'Офлайн · Кэш $count дн. назад';
+  }
+
+  @override
+  String get offlineCachedSnapshot => 'Офлайн · Кэшированные данные';
+
+  @override
+  String get resumePayment => 'Продолжить оплату';
+
+  @override
+  String get paymentReceivedUpdatingAccess =>
+      'Оплата получена · Обновление доступа…';
+
+  @override
+  String get accessSyncFailedHint =>
+      'Оплата подтверждена, но профиль аккаунта ещё не обновился.';
+
+  @override
+  String get retrySync => 'Повторить синхронизацию';
+
+  @override
+  String get planSwitchConfirm =>
+      'Переход на другой тариф заменит текущую активную подписку по правилам апгрейда. Продолжить?';
+
+  @override
+  String get scanWithPaymentApp =>
+      'Отсканируйте код в платёжном приложении для завершения оплаты:';
+
+  @override
+  String get applyCoupon => 'Применить';
+
+  @override
+  String couponApplied(Object name) {
+    return 'Купон применён: $name';
+  }
+
+  @override
+  String get planPrice => 'Стоимость тарифа';
+
+  @override
+  String get couponDiscount => 'Скидка по купону';
+
+  @override
+  String get paymentFee => 'Комиссия оплаты';
+
+  @override
+  String paymentFeeLabel(Object fee) {
+    return 'Комиссия: $fee';
+  }
+
+  @override
+  String get totalLabel => 'Итого';
+
+  @override
+  String get commissionLabel => 'Комиссия';
+
+  @override
+  String get preferencesSaved => 'Настройки сохранены';
 }

@@ -7,6 +7,7 @@ import 'package:longyunvpn/core/core.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
+import 'package:longyunvpn/views/dashboard/subscription_status.dart';
 import 'package:longyunvpn/views/proxies/common.dart';
 import 'unlock_probe_sheet.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
@@ -90,8 +91,13 @@ String? _multiplier(String name) {
 /// the account, or (for no-nodes) re-download the subscription.
 class NoSubscriptionView extends ConsumerStatefulWidget {
   final bool noNodes;
+  final bool trafficExhausted;
 
-  const NoSubscriptionView({super.key, this.noNodes = false});
+  const NoSubscriptionView({
+    super.key,
+    this.noNodes = false,
+    this.trafficExhausted = false,
+  });
 
   @override
   ConsumerState<NoSubscriptionView> createState() => _NoSubscriptionViewState();
@@ -126,9 +132,21 @@ class _NoSubscriptionViewState extends ConsumerState<NoSubscriptionView> {
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final theme = Theme.of(context);
-    final title = widget.noNodes ? l.noNodesAvailable : l.noActiveSubscription;
-    final message =
-        widget.noNodes ? l.refreshSubscriptionHint : l.noSubscriptionServersMessage;
+    final auth = ref.watch(authProvider);
+    final resetLabel = widget.trafficExhausted
+        ? resolveResetSchedule(auth.subscribeInfo).format(l)
+        : null;
+    final title = widget.trafficExhausted
+        ? l.statusTrafficExhausted
+        : (widget.noNodes ? l.noNodesAvailable : l.noActiveSubscription);
+    final baseMessage = widget.trafficExhausted
+        ? l.trafficExhaustedServersMessage
+        : (widget.noNodes
+              ? l.refreshSubscriptionHint
+              : l.noSubscriptionServersMessage);
+    final message = resetLabel != null
+        ? '$baseMessage\n\n$resetLabel'
+        : baseMessage;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
@@ -144,9 +162,11 @@ class _NoSubscriptionViewState extends ConsumerState<NoSubscriptionView> {
                   color: theme.colorScheme.primary.withValues(alpha: 0.12),
                 ),
                 child: Icon(
-                  widget.noNodes
-                      ? Icons.cloud_off_outlined
-                      : Icons.workspace_premium_outlined,
+                  widget.trafficExhausted
+                      ? Icons.data_usage_outlined
+                      : (widget.noNodes
+                            ? Icons.cloud_off_outlined
+                            : Icons.workspace_premium_outlined),
                   size: 48,
                   color: theme.colorScheme.primary,
                 ),
@@ -175,7 +195,9 @@ class _NoSubscriptionViewState extends ConsumerState<NoSubscriptionView> {
                       .read(currentPageLabelProvider.notifier)
                       .toPage(PageLabel.premium),
                   icon: const Icon(Icons.bolt),
-                  label: Text(l.buyPremium),
+                  label: Text(
+                    widget.trafficExhausted ? l.managePlan : l.buyPremium,
+                  ),
                 ),
               ),
               const SizedBox(height: 12),

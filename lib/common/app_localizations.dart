@@ -87,3 +87,29 @@ String localizedMessageByKey(AppLocalizations l, String key) {
     _ => key,
   };
 }
+
+/// Formats how old the cached offline account snapshot is, falling back cleanly
+/// if no timestamp was recorded yet.
+String formatOfflineSnapshotLabel(
+  AppLocalizations l,
+  int? savedAtMs, {
+  DateTime? now,
+}) {
+  if (savedAtMs == null || savedAtMs <= 0) {
+    return l.offlineCachedSnapshot;
+  }
+  final reference = now ?? DateTime.now();
+  final diff = reference.difference(
+    DateTime.fromMillisecondsSinceEpoch(savedAtMs),
+  );
+  if (diff.isNegative || diff.inMinutes < 1) {
+    return l.offlineCachedJustNow;
+  }
+  if (diff.inHours < 1) {
+    return l.offlineCachedMinutesAgo(diff.inMinutes);
+  }
+  if (diff.inDays < 1) {
+    return l.offlineCachedHoursAgo(diff.inHours);
+  }
+  return l.offlineCachedDaysAgo(diff.inDays);
+}

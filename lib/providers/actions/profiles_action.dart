@@ -153,14 +153,10 @@ class ProfilesAction extends _$ProfilesAction {
   /// Imports (or refreshes) the account's subscription at [url] and makes it
   /// the selected profile, deleting any profile for [replacedUrl].
   ///
-  /// Importing alone is not enough: [putProfile] keeps whatever is already
-  /// selected. After "Reset subscription URL" that was the old profile, whose
-  /// credentials the reset had just revoked, so the device lost its connection
-  /// at the moment the reset promised to keep it working. The same held for
-  /// a second person signing in on a device: the first account stayed
-  /// selected, and its plan is what they used.
-  Future<void> adoptAccountProfile(String url, {String? replacedUrl}) async {
-    await addProfileFormURL(url);
+  /// Returns `true` when the profile was fetched and selected cleanly, `false`
+  /// if fetching/updating failed.
+  Future<bool> adoptAccountProfile(String url, {String? replacedUrl}) async {
+    final imported = await addProfileFormURL(url);
     int? adoptedId;
     for (final profile in ref.read(profilesProvider)) {
       if (profile.url == url) {
@@ -170,11 +166,12 @@ class ProfilesAction extends _$ProfilesAction {
     }
     // Import failed; addProfileFormURL has already told the user why. Leave
     // everything else as it was rather than delete the only working profile.
-    if (adoptedId == null) return;
+    if (!imported || adoptedId == null) return false;
     ref.read(currentProfileIdProvider.notifier).value = adoptedId;
     if (replacedUrl != null && replacedUrl.isNotEmpty && replacedUrl != url) {
       await removeProfilesForUrl(replacedUrl);
     }
+    return true;
   }
 
   /// Deletes every profile imported from [url].
@@ -189,7 +186,7 @@ class ProfilesAction extends _$ProfilesAction {
     }
   }
 
-  Future<void> addProfileFormURL(String url) async {
+  Future<bool> addProfileFormURL(String url) async {
     if (globalState.navigatorKey.currentState?.canPop() ?? false) {
       globalState.navigatorKey.currentState?.popUntil((route) => route.isFirst);
     }
@@ -212,8 +209,9 @@ class ProfilesAction extends _$ProfilesAction {
       );
       if (updated != null) {
         putProfile(updated);
+        return true;
       }
-      return;
+      return false;
     }
     final profile = await globalState.loadingRun(
       tag: LoadingTag.profiles,
@@ -224,7 +222,9 @@ class ProfilesAction extends _$ProfilesAction {
     );
     if (profile != null) {
       putProfile(profile);
+      return true;
     }
+    return false;
   }
 
   void setProfileAndAutoApply(Profile profile) {

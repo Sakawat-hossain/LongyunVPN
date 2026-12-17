@@ -32,14 +32,16 @@ class _AuthGateState extends ConsumerState<AuthGate> {
   }
 
   void _handleLoggedInTransition(AuthState next) {
-    if (next.hasActiveSubscription) {
+    ref.read(premiumProvider.notifier).restorePendingOrder();
+    ref.read(premiumProvider.notifier).loadOrders();
+    if (next.hasPaidPlan) {
       if (!ref.read(initProvider)) {
         _pendingProfileAdoption = true;
         return;
       }
       _pendingProfileAdoption = false;
-      // Active plan: ensure the subscription profile exists, then leave the
-      // user on the normal Home/dashboard. Only import when it's missing so
+      // Active/paid plan: ensure the subscription profile exists, then leave
+      // the user on the normal Home/dashboard. Only import when it's missing so
       // returning users aren't yanked to the Profiles tab every launch
       // (existing profiles auto-update on their own schedule).
       final subscribeUrl = next.subscribeInfo?.subscribeUrl;
@@ -133,6 +135,7 @@ class _AuthGateState extends ConsumerState<AuthGate> {
             children: [
               if (authState.isOffline)
                 _OfflineSessionBanner(
+                  snapshotSavedAtMs: authState.snapshotSavedAtMs,
                   onRetry: () => ref.read(authProvider.notifier).refresh(),
                 ),
               const Expanded(child: HomePage()),
@@ -144,13 +147,18 @@ class _AuthGateState extends ConsumerState<AuthGate> {
 }
 
 class _OfflineSessionBanner extends StatelessWidget {
+  final int? snapshotSavedAtMs;
   final VoidCallback onRetry;
 
-  const _OfflineSessionBanner({required this.onRetry});
+  const _OfflineSessionBanner({
+    this.snapshotSavedAtMs,
+    required this.onRetry,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
+    final l = context.appLocalizations;
     return Material(
       color: colorScheme.secondaryContainer,
       child: SafeArea(
@@ -167,7 +175,7 @@ class _OfflineSessionBanner extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  context.appLocalizations.noNetwork,
+                  formatOfflineSnapshotLabel(l, snapshotSavedAtMs),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSecondaryContainer,
                   ),
@@ -182,7 +190,7 @@ class _OfflineSessionBanner extends StatelessWidget {
                   minimumSize: const Size(0, 32),
                 ),
                 onPressed: onRetry,
-                child: Text(context.appLocalizations.retry),
+                child: Text(l.refresh),
               ),
             ],
           ),

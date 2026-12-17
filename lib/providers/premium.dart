@@ -19,6 +19,13 @@ class PremiumState {
   final List<XboardOrder> orders;
   final bool ordersLoading;
 
+  /// True while refreshing account & importing subscription after a paid order.
+  final bool isSyncingAccess;
+
+  /// True when payment settled (status 3) but refreshing account or importing
+  /// the subscription profile failed, allowing the user to retry sync.
+  final bool accessSyncFailed;
+
   const PremiumState({
     this.plans = const [],
     this.isLoading = false,
@@ -27,7 +34,18 @@ class PremiumState {
     this.isPurchasing = false,
     this.orders = const [],
     this.ordersLoading = false,
+    this.isSyncingAccess = false,
+    this.accessSyncFailed = false,
   });
+
+  XboardOrder? get pendingOrder {
+    final tradeNo = pendingTradeNo;
+    if (tradeNo == null) return null;
+    for (final order in orders) {
+      if (order.tradeNo == tradeNo) return order;
+    }
+    return null;
+  }
 
   PremiumState copyWith({
     List<XboardPlan>? plans,
@@ -40,6 +58,8 @@ class PremiumState {
     bool? isPurchasing,
     List<XboardOrder>? orders,
     bool? ordersLoading,
+    bool? isSyncingAccess,
+    bool? accessSyncFailed,
   }) {
     return PremiumState(
       plans: plans ?? this.plans,
@@ -51,6 +71,8 @@ class PremiumState {
       isPurchasing: isPurchasing ?? this.isPurchasing,
       orders: orders ?? this.orders,
       ordersLoading: ordersLoading ?? this.ordersLoading,
+      isSyncingAccess: isSyncingAccess ?? this.isSyncingAccess,
+      accessSyncFailed: accessSyncFailed ?? this.accessSyncFailed,
     );
   }
 }
@@ -58,6 +80,20 @@ class PremiumState {
 class PremiumNotifier extends Notifier<PremiumState> {
   @override
   PremiumState build() => const PremiumState();
+
+  void _persistPendingTradeNo(String? tradeNo) {
+    preferences.setXboardPendingTradeNo(tradeNo).catchError((Object _) {});
+  }
+
+  Future<void> restorePendingOrder() async {
+    if (state.pendingTradeNo != null) return;
+    try {
+      final saved = await preferences.getXboardPendingTradeNo();
+      if (saved != null && saved.isNotEmpty && state.pendingTradeNo == null) {
+        state = state.copyWith(pendingTradeNo: saved);
+      }
+    } catch (_) {}
+  }
 
   Future<void> loadPlans() async {
     state = state.copyWith(isLoading: true, error: null);
@@ -74,16 +110,20 @@ class PremiumNotifier extends Notifier<PremiumState> {
   /// user came for, and a history that failed to load must not take them with
   /// it — the section just stays empty.
   Future<void> loadOrders() async {
+    await restorePendingOrder();
     state = state.copyWith(ordersLoading: true);
     try {
       final orders = await xboardApi.getOrders();
-      final pending = orders.where((o) => o.status == 0).firstOrNull;
+      final pending =
+          orders.where((o) => o.status == 0).firstOrNull ??
+          orders.where((o) => o.status == 1).firstOrNull;
       state = state.copyWith(
         orders: orders,
         ordersLoading: false,
         pendingTradeNo: pending?.tradeNo,
         clearPendingTradeNo: pending == null,
       );
+      _persistPendingTradeNo(pending?.tradeNo);
     } catch (e) {
       commonPrint.log(
         'order history failed to load: $e',
@@ -97,7 +137,11 @@ class PremiumNotifier extends Notifier<PremiumState> {
   Future<void> cancelOrder(String tradeNo) async {
     await xboardApi.cancelOrder(tradeNo);
     if (state.pendingTradeNo == tradeNo) {
-      state = state.copyWith(clearPendingTradeNo: true);
+      state = state.copyWith(
+        clearPendingTradeNo: true,
+        accessSyncFailed: false,
+      );
+      _persistPendingTradeNo(null);
     }
     await loadOrders();
   }
@@ -113,13 +157,19 @@ class PremiumNotifier extends Notifier<PremiumState> {
     required int methodId,
     String? couponCode,
   }) async {
-    state = state.copyWith(isPurchasing: true, error: null);
+    state = state.copyWith(
+      isPurchasing: true,
+      accessSyncFailed: false,
+      error: null,
+    );
     try {
       final tradeNo = await xboardApi.saveOrder(
         planId: planId,
         period: period,
         couponCode: couponCode,
       );
+      state = state.copyWith(pendingTradeNo: tradeNo);
+      _persistPendingTradeNo(tradeNo);
       final checkout = await xboardApi.checkoutOrder(
         tradeNo: tradeNo,
         method: methodId,
@@ -138,7 +188,12 @@ class PremiumNotifier extends Notifier<PremiumState> {
     required String tradeNo,
     required int methodId,
   }) async {
-    state = state.copyWith(isPurchasing: true, error: null);
+    state = state.copyWith(
+      isPurchasing: true,
+      accessSyncFailed: false,
+      error: null,
+    );
+    _persistPendingTradeNo(tradeNo);
     try {
       final checkout = await xboardApi.checkoutOrder(
         tradeNo: tradeNo,
@@ -170,13 +225,27 @@ class PremiumNotifier extends Notifier<PremiumState> {
     final result = resultForStatus(await xboardApi.getOrderStatus(tradeNo));
     switch (result) {
       case PendingOrderResult.activated:
-        // Paid, or absorbed into an upgrade. Now the account is worth reading.
-        await refreshStatus();
+        // Newly completed order: refresh account and import updated profile.
+        await refreshStatus(expectAccess: true);
+      case PendingOrderResult.credited:
+        // Status 4 is an older order absorbed as credit into an upgrade, not
+        // a newly settled purchase. Clear the pending marker and refresh list.
+        state = state.copyWith(
+          clearPendingTradeNo: true,
+          accessSyncFailed: false,
+        );
+        _persistPendingTradeNo(null);
+        await loadOrders();
       case PendingOrderResult.cancelled:
-        state = state.copyWith(clearPendingTradeNo: true);
+        state = state.copyWith(
+          clearPendingTradeNo: true,
+          accessSyncFailed: false,
+        );
+        _persistPendingTradeNo(null);
         await loadOrders();
       case PendingOrderResult.processing:
       case PendingOrderResult.unpaid:
+      case PendingOrderResult.unknown:
       case PendingOrderResult.noSubscription:
         break;
     }
@@ -185,41 +254,61 @@ class PremiumNotifier extends Notifier<PremiumState> {
 
   /// Maps a panel order status onto what the user should be told.
   ///
-  /// Pure, and separate from the call that fetches it, because this mapping is
-  /// the part that was wrong: nothing used to read the status at all.
-  ///
-  /// 0 pending · 1 processing · 2 cancelled · 3 completed · 4 discounted, and
-  /// -1 when the panel could not be read.
+  /// 0 pending · 1 processing · 2 cancelled · 3 completed · 4 applied as
+  /// credit (absorbed into an upgrade), and -1 when the panel could not be read.
   static PendingOrderResult resultForStatus(int status) {
     return switch (status) {
-      3 || 4 => PendingOrderResult.activated,
+      3 => PendingOrderResult.activated,
+      4 => PendingOrderResult.credited,
       1 => PendingOrderResult.processing,
       2 => PendingOrderResult.cancelled,
-      // 0, -1, and anything a future panel invents. An order that cannot be
-      // confirmed paid is treated as unpaid — the safe direction to be wrong in.
-      _ => PendingOrderResult.unpaid,
+      0 => PendingOrderResult.unpaid,
+      // -1 and anything unknown must stay distinct from both unpaid and paid.
+      _ => PendingOrderResult.unknown,
     };
   }
 
-  /// Re-checks subscription status after the user reports paying. When the
-  /// account is now active, imports the subscribe URL as a LongyunVPN profile
-  /// (reusing the existing add/update-from-URL logic) and routes Home. Returns
-  /// true if the subscription is active.
-  Future<bool> refreshStatus() async {
+  /// Retries refreshing account & adopting the subscription profile without
+  /// creating a new order.
+  Future<bool> retryAccessSync() => refreshStatus(expectAccess: true);
+
+  /// Re-checks subscription status after payment settles. When the account is
+  /// usable and profile import succeeds, clears the pending banner and routes
+  /// Home. Returns true when access is verified and profile import succeeded.
+  Future<bool> refreshStatus({bool expectAccess = false}) async {
+    state = state.copyWith(isSyncingAccess: true, accessSyncFailed: false);
     await ref.read(authProvider.notifier).refresh();
     final auth = ref.read(authProvider);
-    if (!auth.hasActiveSubscription) return false;
+    if (auth.isOffline || !auth.hasActiveSubscription) {
+      state = state.copyWith(
+        isSyncingAccess: false,
+        accessSyncFailed: expectAccess,
+      );
+      return false;
+    }
     final subscribeUrl = auth.subscribeInfo?.subscribeUrl;
     if (subscribeUrl != null && subscribeUrl.isNotEmpty) {
       // Adopted, so the plan just paid for is the one in use.
-      await ref
+      final adopted = await ref
           .read(profilesActionProvider.notifier)
           .adoptAccountProfile(subscribeUrl);
+      if (!adopted) {
+        state = state.copyWith(
+          isSyncingAccess: false,
+          accessSyncFailed: true,
+        );
+        return false;
+      }
     }
-    // addProfileFormURL jumps to the Profiles tab; the spec wants the user on
-    // Home to connect, so land there instead.
+    // addProfileFormURL jumps to the Profiles tab; land Home to connect once
+    // verified and imported.
     ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
-    state = state.copyWith(clearPendingTradeNo: true);
+    state = state.copyWith(
+      clearPendingTradeNo: true,
+      isSyncingAccess: false,
+      accessSyncFailed: false,
+    );
+    _persistPendingTradeNo(null);
     await loadOrders();
     return true;
   }
@@ -235,5 +324,7 @@ enum PendingOrderResult {
   processing,
   unpaid,
   cancelled,
+  credited,
+  unknown,
   noSubscription,
 }

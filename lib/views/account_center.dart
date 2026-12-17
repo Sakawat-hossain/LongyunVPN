@@ -380,6 +380,10 @@ class _GiftCardViewState extends ConsumerState<GiftCardView> {
       });
       await _loadHistory();
     } catch (e) {
+      if (e is XboardApiException && e.isAmbiguousWrite) {
+        await ref.read(authProvider.notifier).refresh();
+        await _loadHistory();
+      }
       if (!mounted) return;
       setState(() {
         _error = e.toString();
@@ -1060,6 +1064,9 @@ class _InviteHubViewState extends ConsumerState<InviteHubView> {
       await xboardApi.createInviteCode();
       await _load();
     } catch (e) {
+      if (e is XboardApiException && e.isAmbiguousWrite) {
+        await _load();
+      }
       if (mounted) globalState.showNotifier(e.toString());
     }
   }
@@ -1109,6 +1116,10 @@ class _InviteHubViewState extends ConsumerState<InviteHubView> {
       await _load();
       if (mounted) globalState.showNotifier('Transferred to account balance.');
     } catch (e) {
+      if (e is XboardApiException && e.isAmbiguousWrite) {
+        await ref.read(authProvider.notifier).refresh();
+        await _load();
+      }
       if (mounted) globalState.showNotifier(e.toString());
     }
   }

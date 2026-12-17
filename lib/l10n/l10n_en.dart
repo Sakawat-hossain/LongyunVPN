@@ -2601,4 +2601,126 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get splitTunnelNoMatchingApps => 'No matching running apps';
+
+  @override
+  String get orderCredited => 'Applied as credit';
+
+  @override
+  String get orderCreditedHint =>
+      'This order was applied as credit toward another upgrade.';
+
+  @override
+  String get orderStatusUnknownHint =>
+      'Could not verify this order\'s status. Please try again.';
+
+  @override
+  String get statusTrafficExhausted => 'Traffic exhausted';
+
+  @override
+  String get trafficExhaustedBannerHint =>
+      'You have used all data for this cycle. Reset traffic or upgrade to reconnect.';
+
+  @override
+  String get trafficExhaustedServersMessage =>
+      'You have used all available data on your plan.\nReset traffic, wait for your next reset, or upgrade your plan to reconnect.';
+
+  @override
+  String get deviceLimit => 'Device limit';
+
+  @override
+  String get unlimited => 'Unlimited';
+
+  @override
+  String get resetsToday => 'Resets today';
+
+  @override
+  String resetsInDays(Object count) {
+    return 'Resets in $count days';
+  }
+
+  @override
+  String get resetsInOneDay => 'Resets in 1 day';
+
+  @override
+  String get dailyTraffic => 'Daily traffic';
+
+  @override
+  String get hideChart => 'Hide chart';
+
+  @override
+  String get announcements => 'Announcements';
+
+  @override
+  String get offlineCachedJustNow => 'Offline · Cached just now';
+
+  @override
+  String offlineCachedMinutesAgo(Object count) {
+    return 'Offline · Cached ${count}m ago';
+  }
+
+  @override
+  String offlineCachedHoursAgo(Object count) {
+    return 'Offline · Cached ${count}h ago';
+  }
+
+  @override
+  String offlineCachedDaysAgo(Object count) {
+    return 'Offline · Cached ${count}d ago';
+  }
+
+  @override
+  String get offlineCachedSnapshot => 'Offline · Cached data';
+
+  @override
+  String get resumePayment => 'Resume payment';
+
+  @override
+  String get paymentReceivedUpdatingAccess =>
+      'Payment received · Updating access…';
+
+  @override
+  String get accessSyncFailedHint =>
+      'Payment confirmed, but your account profile hasn\'t updated yet.';
+
+  @override
+  String get retrySync => 'Retry sync';
+
+  @override
+  String get planSwitchConfirm =>
+      'Switching to a different plan will replace your current active subscription under upgrade rules. Continue?';
+
+  @override
+  String get scanWithPaymentApp =>
+      'Scan with your payment app to finish checkout:';
+
+  @override
+  String get applyCoupon => 'Apply';
+
+  @override
+  String couponApplied(Object name) {
+    return 'Coupon applied: $name';
+  }
+
+  @override
+  String get planPrice => 'Plan price';
+
+  @override
+  String get couponDiscount => 'Coupon discount';
+
+  @override
+  String get paymentFee => 'Payment fee';
+
+  @override
+  String paymentFeeLabel(Object fee) {
+    return 'Fee: $fee';
+  }
+
+  @override
+  String get totalLabel => 'Total';
+
+  @override
+  String get commissionLabel => 'Commission';
+
+  @override
+  String get preferencesSaved => 'Preferences saved';
 }

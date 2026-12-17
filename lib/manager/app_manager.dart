@@ -85,6 +85,14 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
       render?.resume();
       // Resume the per-second traffic/runtime polling paused while backgrounded.
       ref.read(setupActionProvider.notifier).resumePolling();
+      if (ref.read(authProvider).status == AuthStatus.loggedIn) {
+        final pendingTradeNo = ref.read(premiumProvider).pendingTradeNo;
+        final onPremium =
+            ref.read(currentPageLabelProvider) == PageLabel.premium;
+        if (pendingTradeNo != null || onPremium) {
+          ref.read(premiumProvider.notifier).loadOrders();
+        }
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final ref = globalState.rootRef;
         ref.read(setupActionProvider.notifier).tryCheckIp();

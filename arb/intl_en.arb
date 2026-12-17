@@ -896,5 +896,69 @@
   "splitTunnelFootnote": "Enter the exact process/executable name the system reports (for example “chrome.exe” on Windows, “Telegram” on macOS/Linux).",
   "splitTunnelPickRunningApp": "Pick running app",
   "splitTunnelFilterProcessesHint": "Filter running processes…",
-  "splitTunnelNoMatchingApps": "No matching running apps"
+  "splitTunnelNoMatchingApps": "No matching running apps",
+  "orderCredited": "Applied as credit",
+  "orderCreditedHint": "This order was applied as credit toward another upgrade.",
+  "orderStatusUnknownHint": "Could not verify this order's status. Please try again.",
+  "statusTrafficExhausted": "Traffic exhausted",
+  "trafficExhaustedBannerHint": "You have used all data for this cycle. Reset traffic or upgrade to reconnect.",
+  "trafficExhaustedServersMessage": "You have used all available data on your plan.\nReset traffic, wait for your next reset, or upgrade your plan to reconnect.",
+  "deviceLimit": "Device limit",
+  "unlimited": "Unlimited",
+  "resetsToday": "Resets today",
+  "resetsInDays": "Resets in {count} days",
+  "@resetsInDays": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "resetsInOneDay": "Resets in 1 day",
+  "dailyTraffic": "Daily traffic",
+  "hideChart": "Hide chart",
+  "announcements": "Announcements",
+  "offlineCachedJustNow": "Offline · Cached just now",
+  "offlineCachedMinutesAgo": "Offline · Cached {count}m ago",
+  "@offlineCachedMinutesAgo": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "offlineCachedHoursAgo": "Offline · Cached {count}h ago",
+  "@offlineCachedHoursAgo": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "offlineCachedDaysAgo": "Offline · Cached {count}d ago",
+  "@offlineCachedDaysAgo": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "offlineCachedSnapshot": "Offline · Cached data",
+  "resumePayment": "Resume payment",
+  "paymentReceivedUpdatingAccess": "Payment received · Updating access…",
+  "accessSyncFailedHint": "Payment confirmed, but your account profile hasn't updated yet.",
+  "retrySync": "Retry sync",
+  "planSwitchConfirm": "Switching to a different plan will replace your current active subscription under upgrade rules. Continue?",
+  "scanWithPaymentApp": "Scan with your payment app to finish checkout:",
+  "applyCoupon": "Apply",
+  "couponApplied": "Coupon applied: {name}",
+  "@couponApplied": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "planPrice": "Plan price",
+  "couponDiscount": "Coupon discount",
+  "paymentFee": "Payment fee",
+  "paymentFeeLabel": "Fee: {fee}",
+  "@paymentFeeLabel": {
+    "placeholders": {
+      "fee": {}
+    }
+  },
+  "totalLabel": "Total",
+  "commissionLabel": "Commission",
+  "preferencesSaved": "Preferences saved"
 }

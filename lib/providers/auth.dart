@@ -13,6 +13,7 @@ class AuthState {
   final XboardSubscribeInfo? subscribeInfo;
   final bool isLoading;
   final bool isOffline;
+  final int? snapshotSavedAtMs;
   final String? error;
 
   const AuthState({
@@ -22,16 +23,24 @@ class AuthState {
     this.subscribeInfo,
     this.isLoading = false,
     this.isOffline = false,
+    this.snapshotSavedAtMs,
     this.error,
   });
 
-  /// True when the account has a usable plan: a plan is assigned and it either
-  /// never expires (lifetime) or expires in the future. No plan, or an expired
-  /// one, counts as inactive — those users are routed to Premium.
-  bool get hasActiveSubscription {
+  int? get _effectiveExpiredAt => subscribeInfo?.expiredAt ?? userInfo?.expiredAt;
+
+  bool get isExpired {
+    final expiredAt = _effectiveExpiredAt;
+    if (expiredAt == null) return false;
+    return expiredAt * 1000 <= DateTime.now().millisecondsSinceEpoch;
+  }
+
+  /// True when the account owns a non-expired paid/lifetime plan (even if
+  /// monthly traffic is temporarily exhausted).
+  bool get hasPaidPlan {
     final info = userInfo;
     if (info == null || info.planId == null) return false;
-    final expiredAt = info.expiredAt;
+    final expiredAt = _effectiveExpiredAt;
     // A dated plan is authoritative either way: the panel set that date, so
     // trust it without second-guessing the allowance (some panels express
     // "unlimited" as a zero transfer_enable).
@@ -44,8 +53,25 @@ class AuthState {
     // handed out access for free, and the subscription it then imported had no
     // nodes in it, which is why the server list came up empty. A genuine
     // lifetime plan carries a data allowance; an unpaid one does not.
-    return info.transferEnable > 0;
+    final total = subscribeInfo?.transferEnable ?? info.transferEnable;
+    return total > 0;
   }
+
+  /// True when the account has an unexpired plan with a finite traffic cap and
+  /// all traffic has been consumed (`u + d >= transfer_enable`).
+  bool get isTrafficExhausted {
+    if (!hasPaidPlan) return false;
+    final info = userInfo;
+    if (info == null) return false;
+    final total = subscribeInfo?.transferEnable ?? info.transferEnable;
+    if (total <= 0) return false;
+    final used = (subscribeInfo?.u ?? 0) + (subscribeInfo?.d ?? 0);
+    return used >= total;
+  }
+
+  /// True when the account is currently eligible to use nodes: has a paid,
+  /// unexpired plan AND remaining traffic quota (matching panel UserService).
+  bool get hasActiveSubscription => hasPaidPlan && !isTrafficExhausted;
 
   AuthState copyWith({
     AuthStatus? status,
@@ -54,6 +80,7 @@ class AuthState {
     XboardSubscribeInfo? subscribeInfo,
     bool? isLoading,
     bool? isOffline,
+    int? snapshotSavedAtMs,
     String? error,
   }) {
     return AuthState(
@@ -63,6 +90,7 @@ class AuthState {
       subscribeInfo: subscribeInfo ?? this.subscribeInfo,
       isLoading: isLoading ?? this.isLoading,
       isOffline: isOffline ?? this.isOffline,
+      snapshotSavedAtMs: snapshotSavedAtMs ?? this.snapshotSavedAtMs,
       error: error,
     );
   }
@@ -75,14 +103,17 @@ class AuthNotifier extends Notifier<AuthState> {
     return const AuthState(status: AuthStatus.unknown);
   }
 
-  Future<void> _saveSessionSnapshots(
+  Future<int> _saveSessionSnapshots(
     XboardUserInfo userInfo,
     XboardSubscribeInfo subscribeInfo,
   ) async {
+    final savedAtMs = DateTime.now().millisecondsSinceEpoch;
     await (
       preferences.setXboardUserSnapshot(userInfo),
       preferences.setXboardSubscribeSnapshot(subscribeInfo),
+      preferences.setXboardSnapshotSavedAtMs(savedAtMs),
     ).wait;
+    return savedAtMs;
   }
 
   Future<void> _restoreSession() async {
@@ -107,13 +138,14 @@ class AuthNotifier extends Notifier<AuthState> {
           xboardApi.getUserInfo(),
           xboardApi.getSubscribe(),
         ).wait;
-        await _saveSessionSnapshots(userInfo, subscribeInfo);
+        final savedAtMs = await _saveSessionSnapshots(userInfo, subscribeInfo);
         state = AuthState(
           status: AuthStatus.loggedIn,
           email: userInfo.email,
           userInfo: userInfo,
           subscribeInfo: subscribeInfo,
           isOffline: false,
+          snapshotSavedAtMs: savedAtMs,
         );
         return;
       } catch (e) {
@@ -140,6 +172,7 @@ class AuthNotifier extends Notifier<AuthState> {
 
     final cachedUser = await preferences.getXboardUserSnapshot();
     final cachedSubscribe = await preferences.getXboardSubscribeSnapshot();
+    final savedAtMs = await preferences.getXboardSnapshotSavedAtMs();
     if (cachedUser != null || cachedSubscribe != null) {
       commonPrint.log(
         'session restore failed, using cached offline snapshot: $lastError',
@@ -151,6 +184,7 @@ class AuthNotifier extends Notifier<AuthState> {
         userInfo: cachedUser,
         subscribeInfo: cachedSubscribe,
         isOffline: true,
+        snapshotSavedAtMs: savedAtMs,
         error: lastError?.toString(),
       );
       return;
@@ -209,8 +243,9 @@ class AuthNotifier extends Notifier<AuthState> {
       // ParallelWaitError.
       final userInfo = await xboardApi.getUserInfo();
       final subscribeInfo = await xboardApi.getSubscribe();
+      int? savedAtMs;
       if (remember) {
-        await _saveSessionSnapshots(userInfo, subscribeInfo);
+        savedAtMs = await _saveSessionSnapshots(userInfo, subscribeInfo);
       }
       state = AuthState(
         status: AuthStatus.loggedIn,
@@ -219,6 +254,7 @@ class AuthNotifier extends Notifier<AuthState> {
         subscribeInfo: subscribeInfo,
         isLoading: false,
         isOffline: false,
+        snapshotSavedAtMs: savedAtMs,
       );
       return true;
     } catch (e) {
@@ -267,12 +303,13 @@ class AuthNotifier extends Notifier<AuthState> {
         xboardApi.getUserInfo(),
         xboardApi.getSubscribe(),
       ).wait;
-      await _saveSessionSnapshots(userInfo, subscribeInfo);
+      final savedAtMs = await _saveSessionSnapshots(userInfo, subscribeInfo);
       state = state.copyWith(
         email: userInfo.email,
         userInfo: userInfo,
         subscribeInfo: subscribeInfo,
         isOffline: false,
+        snapshotSavedAtMs: savedAtMs,
         error: null,
       );
     } catch (e) {

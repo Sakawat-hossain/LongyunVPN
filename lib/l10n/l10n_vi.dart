@@ -2615,4 +2615,125 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get splitTunnelNoMatchingApps =>
       'Không có ứng dụng đang chạy nào phù hợp';
+
+  @override
+  String get orderCredited => 'Đã khấu trừ nâng cấp';
+
+  @override
+  String get orderCreditedHint =>
+      'Đơn hàng này đã được khấu trừ vào một gói nâng cấp khác.';
+
+  @override
+  String get orderStatusUnknownHint =>
+      'Không thể xác minh trạng thái đơn hàng này. Vui lòng thử lại.';
+
+  @override
+  String get statusTrafficExhausted => 'Đã hết lưu lượng';
+
+  @override
+  String get trafficExhaustedBannerHint =>
+      'Bạn đã dùng hết dữ liệu trong chu kỳ này. Đặt lại lưu lượng hoặc nâng cấp để kết nối lại.';
+
+  @override
+  String get trafficExhaustedServersMessage =>
+      'Bạn đã dùng hết dữ liệu khả dụng của gói.\nHãy đặt lại lưu lượng, chờ kỳ đặt lại tiếp theo hoặc nâng cấp gói để kết nối lại.';
+
+  @override
+  String get deviceLimit => 'Giới hạn thiết bị';
+
+  @override
+  String get unlimited => 'Không giới hạn';
+
+  @override
+  String get resetsToday => 'Đặt lại hôm nay';
+
+  @override
+  String resetsInDays(Object count) {
+    return 'Đặt lại sau $count ngày';
+  }
+
+  @override
+  String get resetsInOneDay => 'Đặt lại sau 1 ngày';
+
+  @override
+  String get dailyTraffic => 'Lưu lượng hằng ngày';
+
+  @override
+  String get hideChart => 'Ẩn biểu đồ';
+
+  @override
+  String get announcements => 'Thông báo';
+
+  @override
+  String get offlineCachedJustNow => 'Ngoại tuyến · Vừa lưu đệm';
+
+  @override
+  String offlineCachedMinutesAgo(Object count) {
+    return 'Ngoại tuyến · Lưu đệm $count phút trước';
+  }
+
+  @override
+  String offlineCachedHoursAgo(Object count) {
+    return 'Ngoại tuyến · Lưu đệm $count giờ trước';
+  }
+
+  @override
+  String offlineCachedDaysAgo(Object count) {
+    return 'Ngoại tuyến · Lưu đệm $count ngày trước';
+  }
+
+  @override
+  String get offlineCachedSnapshot => 'Ngoại tuyến · Dữ liệu lưu đệm';
+
+  @override
+  String get resumePayment => 'Tiếp tục thanh toán';
+
+  @override
+  String get paymentReceivedUpdatingAccess =>
+      'Đã nhận thanh toán · Đang cập nhật quyền truy cập…';
+
+  @override
+  String get accessSyncFailedHint =>
+      'Đã xác nhận thanh toán nhưng hồ sơ tài khoản vẫn chưa cập nhật xong.';
+
+  @override
+  String get retrySync => 'Thử đồng bộ lại';
+
+  @override
+  String get planSwitchConfirm =>
+      'Chuyển sang gói khác sẽ thay thế gói đăng ký hiện tại theo quy tắc nâng cấp. Tiếp tục?';
+
+  @override
+  String get scanWithPaymentApp => 'Quét bằng ứng dụng thanh toán để hoàn tất:';
+
+  @override
+  String get applyCoupon => 'Áp dụng';
+
+  @override
+  String couponApplied(Object name) {
+    return 'Đã áp dụng mã giảm giá: $name';
+  }
+
+  @override
+  String get planPrice => 'Giá gói';
+
+  @override
+  String get couponDiscount => 'Giảm giá mã';
+
+  @override
+  String get paymentFee => 'Phí thanh toán';
+
+  @override
+  String paymentFeeLabel(Object fee) {
+    return 'Phí: $fee';
+  }
+
+  @override
+  String get totalLabel => 'Tổng cộng';
+
+  @override
+  String get commissionLabel => 'Hoa hồng';
+
+  @override
+  String get preferencesSaved => 'Đã lưu tùy chọn';
 }
