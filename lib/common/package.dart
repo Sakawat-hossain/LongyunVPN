@@ -6,7 +6,7 @@ import 'common.dart';
 
 extension PackageInfoExtension on PackageInfo {
   String get ua => [
-        'ClashMeta/v1.19.30',
+        'ClashMeta/v1.19.35',
         'FlClash/v0.8.9',
         '$appName/v$version',
         'Platform/${Platform.operatingSystem}',
