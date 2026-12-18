@@ -2,7 +2,6 @@ import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/l10n/l10n.dart';
 import 'package:longyunvpn/providers/providers.dart';
-import 'package:longyunvpn/views/account_center.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -145,7 +144,6 @@ class SubscriptionStatusCard extends ConsumerStatefulWidget {
 class _SubscriptionStatusCardState
     extends ConsumerState<SubscriptionStatusCard> {
   List<XboardTrafficLog> _trafficLogs = const [];
-  int _noticeCount = 0;
   bool _showChart = false;
 
   @override
@@ -161,17 +159,12 @@ class _SubscriptionStatusCardState
 
   Future<void> _loadDashboardExtras() async {
     final extras = await loadDashboardExtrasSafely(
-      fetchNotices: () => xboardApi.getNotices(),
+      fetchNotices: () async => const <XboardNotice>[],
       fetchTrafficLogs: () => xboardApi.getTrafficLogs(),
     );
-    if (!mounted) return;
+    if (!mounted || extras.trafficLogs == null) return;
     setState(() {
-      if (extras.notices != null) {
-        _noticeCount = extras.notices!.length;
-      }
-      if (extras.trafficLogs != null) {
-        _trafficLogs = extras.trafficLogs!;
-      }
+      _trafficLogs = extras.trafficLogs!;
     });
   }
 
@@ -285,17 +278,6 @@ class _SubscriptionStatusCardState
                   ],
                 ),
                 const Spacer(),
-                IconButton(
-                  tooltip: l.announcements,
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => showNoticesSheet(context),
-                  icon: Badge(
-                    isLabelVisible: _noticeCount > 0,
-                    label: Text('$_noticeCount'),
-                    child: const Icon(Icons.notifications_none, size: 20),
-                  ),
-                ),
-                const SizedBox(width: 4),
                 _StatusPill(color: statusColor, text: statusText),
               ],
             ),
