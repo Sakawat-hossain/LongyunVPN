@@ -1,8 +1,9 @@
 package com.longyunvpn.app.core
 
+import android.net.InetAddresses
+import android.os.Build
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.URI
 
 object Core {
     private external fun startTun(
@@ -11,7 +12,7 @@ object Core {
         stack: String,
         address: String,
         dns: String,
-    )
+    ): Boolean
 
     external fun forceGC()
 
@@ -20,10 +21,35 @@ object Core {
     )
 
     private fun parseInetSocketAddress(address: String): InetSocketAddress {
-        val uri = URI("tcp://$address")
-        val host = requireNotNull(uri.host) { "Missing host in address: $address" }
-        require(uri.port >= 0) { "Missing port in address: $address" }
-        return InetSocketAddress(InetAddress.getByName(host), uri.port)
+        val trimmed = address.trim()
+        val hostPart: String
+        val portPart: String
+        if (trimmed.startsWith("[")) {
+            val closeBracket = trimmed.indexOf(']')
+            require(closeBracket > 1) { "Invalid bracketed IPv6 address: $address" }
+            hostPart = trimmed.substring(1, closeBracket)
+            require(
+                closeBracket + 1 < trimmed.length && trimmed[closeBracket + 1] == ':',
+            ) { "Missing port in address: $address" }
+            portPart = trimmed.substring(closeBracket + 2)
+        } else {
+            val lastColon = trimmed.lastIndexOf(':')
+            require(lastColon > 0 && lastColon < trimmed.length - 1) {
+                "Missing port in address: $address"
+            }
+            hostPart = trimmed.substring(0, lastColon)
+            portPart = trimmed.substring(lastColon + 1)
+        }
+        val port = portPart.toIntOrNull()?.takeIf { it in 0..65535 }
+            ?: throw IllegalArgumentException("Invalid port in address: $address")
+        val cleanHost = hostPart.substringBefore('%')
+        require(cleanHost.isNotEmpty()) { "Missing host in address: $address" }
+        val inetAddress = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            InetAddresses.parseNumericAddress(cleanHost)
+        } else {
+            InetAddress.getByName(cleanHost)
+        }
+        return InetSocketAddress(inetAddress, port)
     }
 
     fun startTun(
@@ -33,8 +59,8 @@ object Core {
         stack: String,
         address: String,
         dns: String,
-    ) {
-        startTun(
+    ): Boolean {
+        return startTun(
             fd,
             object : TunInterface {
                 override fun protect(fd: Int) {

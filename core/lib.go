@@ -40,7 +40,7 @@ type TunHandler struct {
 	limit *semaphore.Weighted
 }
 
-func (th *TunHandler) start(fd int, stack, address, dns string) {
+func (th *TunHandler) start(fd int, stack, address, dns string) bool {
 	runLock.Lock()
 	defer runLock.Unlock()
 	_ = th.limit.Acquire(context.TODO(), 4)
@@ -50,9 +50,10 @@ func (th *TunHandler) start(fd int, stack, address, dns string) {
 	if tunListener != nil {
 		log.Infoln("TUN address: %v", tunListener.Address())
 		th.listener = tunListener
-		return
+		return true
 	}
 	th.clear()
+	return false
 }
 
 func (th *TunHandler) close() {
@@ -144,25 +145,38 @@ func handleStopTun() {
 	}
 }
 
-func handleStartTun(callback unsafe.Pointer, fd int, stack, address, dns string) {
+func handleStartTun(callback unsafe.Pointer, fd int, stack, address, dns string) bool {
 	handleStopTun()
 	tunLock.Lock()
 	defer tunLock.Unlock()
-	if fd != 0 {
+	if fd > 0 {
 		tunHandler = &TunHandler{
 			callback: callback,
 			limit:    semaphore.NewWeighted(4),
 		}
-		tunHandler.start(fd, stack, address, dns)
+		if !tunHandler.start(fd, stack, address, dns) {
+			tunHandler = nil
+			return false
+		}
+		return true
 	} else if callback != nil {
 		releaseObject(callback)
 	}
+	return false
 }
 
 func handleUpdateDns(value string) {
 	safeGo("updateDns", func() {
 		log.Infoln("[DNS] updateDns %s", value)
-		dns.UpdateSystemDNS(strings.Split(value, ","))
+		raw := strings.Split(value, ",")
+		servers := make([]string, 0, len(raw))
+		for _, item := range raw {
+			trimmed := strings.TrimSpace(item)
+			if trimmed != "" {
+				servers = append(servers, trimmed)
+			}
+		}
+		dns.UpdateSystemDNS(servers)
 		dns.FlushCacheWithDefaultResolver()
 	})
 }
@@ -214,7 +228,10 @@ func invokeAction(callback unsafe.Pointer, paramsChar *C.char) {
 
 //export startTUN
 func startTUN(callback unsafe.Pointer, fd C.int, stackChar, addressChar, dnsChar *C.char) bool {
-	handleStartTun(callback, int(fd), takeCString(stackChar), takeCString(addressChar), takeCString(dnsChar))
+	ok := handleStartTun(callback, int(fd), takeCString(stackChar), takeCString(addressChar), takeCString(dnsChar))
+	if !ok {
+		return false
+	}
 	if !isRunning.Load() {
 		handleStartListener()
 	} else {

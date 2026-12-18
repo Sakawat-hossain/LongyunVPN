@@ -4,13 +4,20 @@ import android.app.ActivityManager
 import android.app.Application
 import android.os.Build
 import android.util.Log
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 // SupervisorJob so one failed child cannot cancel the scope, and with it every
 // later lifecycle job launched on it for the rest of the process.
-object GlobalState : CoroutineScope by CoroutineScope(SupervisorJob() + Dispatchers.Default) {
+object GlobalState : CoroutineScope by CoroutineScope(
+    SupervisorJob() +
+        Dispatchers.Default +
+        CoroutineExceptionHandler { _, throwable ->
+            Log.e("[LongyunVPN]", "GlobalState coroutine error", throwable)
+        },
+) {
 
     // Internal channel id, set during the rebrand. Android channels are
     // immutable once created, so changing this is a one-time reset for everyone

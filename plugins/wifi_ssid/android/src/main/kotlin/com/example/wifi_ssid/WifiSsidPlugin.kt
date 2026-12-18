@@ -6,9 +6,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
-import androidx.annotation.NonNull
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.engine.plugins.FlutterPlugin
@@ -18,15 +18,42 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
+import io.flutter.plugin.common.PluginRegistry
 
 class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
     private lateinit var channel: MethodChannel
     private var context: Context? = null
     private var activity: Activity? = null
+    private var activityBinding: ActivityPluginBinding? = null
     private var wifiManager: WifiManager? = null
     private var connectivityManager: ConnectivityManager? = null
     private var pendingPermissionResult: Result? = null
+
+    private val permissionsResultListener =
+        PluginRegistry.RequestPermissionsResultListener { requestCode, _, grantResults ->
+            if (requestCode != REQUEST_CODE_LOCATION) {
+                return@RequestPermissionsResultListener false
+            }
+            val result = pendingPermissionResult ?: return@RequestPermissionsResultListener false
+            pendingPermissionResult = null
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                result.success(PERMISSION_GRANTED)
+            } else {
+                val currentActivity = activity
+                if (currentActivity != null &&
+                    !ActivityCompat.shouldShowRequestPermissionRationale(
+                        currentActivity,
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                    )
+                ) {
+                    result.success(PERMISSION_PERMANENTLY_DENIED)
+                } else {
+                    result.success(PERMISSION_DENIED)
+                }
+            }
+            true
+        }
 
     companion object {
         private const val REQUEST_CODE_LOCATION = 1001
@@ -36,15 +63,18 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
         private const val PERMISSION_PERMANENTLY_DENIED = 2
     }
 
-    override fun onAttachedToEngine(@NonNull flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
+    override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
         context = flutterPluginBinding.applicationContext
         channel = MethodChannel(flutterPluginBinding.binaryMessenger, "wifi_ssid")
         channel.setMethodCallHandler(this)
-        wifiManager = context?.applicationContext?.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        connectivityManager = context?.applicationContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        wifiManager =
+            context?.applicationContext?.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        connectivityManager =
+            context?.applicationContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     }
 
-    override fun onDetachedFromEngine(@NonNull binding: FlutterPlugin.FlutterPluginBinding) {
+    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        resolvePendingPermission(PERMISSION_DENIED)
         channel.setMethodCallHandler(null)
         context = null
         wifiManager = null
@@ -52,40 +82,44 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        attachToActivity(binding)
+    }
+
+    private fun attachToActivity(binding: ActivityPluginBinding) {
+        detachFromActivityInternal(resolvePending = false)
+        activityBinding = binding
         activity = binding.activity
-        binding.addRequestPermissionsResultListener { requestCode, _, grantResults ->
-            if (requestCode == REQUEST_CODE_LOCATION) {
-                val result = pendingPermissionResult ?: return@addRequestPermissionsResultListener false
-                pendingPermissionResult = null
-                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                    result.success(PERMISSION_GRANTED)
-                } else {
-                    if (!ActivityCompat.shouldShowRequestPermissionRationale(binding.activity, Manifest.permission.ACCESS_FINE_LOCATION)) {
-                        result.success(PERMISSION_PERMANENTLY_DENIED)
-                    } else {
-                        result.success(PERMISSION_DENIED)
-                    }
-                }
-                true
-            } else {
-                false
-            }
+        binding.addRequestPermissionsResultListener(permissionsResultListener)
+    }
+
+    private fun detachFromActivityInternal(resolvePending: Boolean) {
+        activity = null
+        activityBinding?.removeRequestPermissionsResultListener(permissionsResultListener)
+        activityBinding = null
+        if (resolvePending) {
+            resolvePendingPermission(PERMISSION_DENIED)
         }
     }
 
     override fun onDetachedFromActivityForConfigChanges() {
-        activity = null
+        detachFromActivityInternal(resolvePending = false)
     }
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
-        onAttachedToActivity(binding)
+        attachToActivity(binding)
     }
 
     override fun onDetachedFromActivity() {
-        activity = null
+        detachFromActivityInternal(resolvePending = true)
     }
 
-    override fun onMethodCall(@NonNull call: MethodCall, @NonNull result: Result) {
+    private fun resolvePendingPermission(status: Int) {
+        val pending = pendingPermissionResult ?: return
+        pendingPermissionResult = null
+        pending.success(status)
+    }
+
+    override fun onMethodCall(call: MethodCall, result: Result) {
         when (call.method) {
             "getSsid" -> getSsid(result)
             "checkPermission" -> checkPermission(result)
@@ -101,7 +135,10 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
             result.error("UNAVAILABLE", "Context not available", null)
             return
         }
-        val granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val granted = ContextCompat.checkSelfPermission(
+            ctx,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
         result.success(if (granted) PERMISSION_GRANTED else PERMISSION_DENIED)
     }
 
@@ -114,12 +151,24 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
             result.error("UNAVAILABLE", "Context not available", null)
             return
         }
-        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+        if (ContextCompat.checkSelfPermission(
+                ctx,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
             result.success(PERMISSION_GRANTED)
             return
         }
+        if (pendingPermissionResult != null) {
+            result.error("IN_PROGRESS", "A permission request is already in progress", null)
+            return
+        }
         pendingPermissionResult = result
-        ActivityCompat.requestPermissions(act, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), REQUEST_CODE_LOCATION)
+        ActivityCompat.requestPermissions(
+            act,
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
+            REQUEST_CODE_LOCATION,
+        )
     }
 
     // MARK: - SSID
@@ -135,21 +184,41 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                 result.error("UNAVAILABLE", "ConnectivityManager not available", null)
                 return
             }
-            val currentNetwork = cm.activeNetwork
-            if (currentNetwork == null) {
+            val wifiCaps = findActiveWifiCapabilities(cm)
+            if (wifiCaps == null) {
                 result.success(null)
                 return
             }
-            val caps = cm.getNetworkCapabilities(currentNetwork)
-            if (caps == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-                result.success(null)
+            val transportWifiInfo = wifiCaps.transportInfo as? WifiInfo
+            if (transportWifiInfo != null) {
+                result.success(normalizeSsid(transportWifiInfo.ssid))
                 return
             }
         }
 
         @Suppress("DEPRECATION")
         val info = wm.connectionInfo
-        result.success(normalizeSsid(info.ssid))
+        result.success(normalizeSsid(info?.ssid))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun findActiveWifiCapabilities(cm: ConnectivityManager): NetworkCapabilities? {
+        val active = cm.activeNetwork
+        val activeCaps = active?.let(cm::getNetworkCapabilities)
+        if (activeCaps != null && activeCaps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+            return activeCaps
+        }
+        // When a VPN is active, cm.activeNetwork points to the VPN network rather
+        // than the underlying physical Wi-Fi network, so inspect physical Wi-Fi networks too.
+        for (network in cm.allNetworks) {
+            val caps = cm.getNetworkCapabilities(network) ?: continue
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            ) {
+                return caps
+            }
+        }
+        return null
     }
 
     private fun normalizeSsid(ssid: String?): String? {

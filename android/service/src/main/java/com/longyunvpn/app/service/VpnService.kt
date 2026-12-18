@@ -1,11 +1,15 @@
 package com.longyunvpn.app.service
 
+import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.ProxyInfo
 import android.os.Binder
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.core.content.getSystemService
 import com.longyunvpn.app.common.AccessControlMode
@@ -26,6 +30,15 @@ class VpnService : SystemVpnService(), ManagedService {
     private val modules = ServiceModules(this)
     private val binder = LocalBinder()
     private val tunLock = Any()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val alwaysOnWatchdog = Runnable {
+        if (!tunRunning) {
+            GlobalState.log("Always-on VPN timed out waiting for tunnel start; stopping service")
+            stop()
+        }
+    }
+
+    @Volatile
     private var tunRunning = false
 
     override fun onDestroy() {
@@ -48,7 +61,9 @@ class VpnService : SystemVpnService(), ManagedService {
         uid: Int,
     ): String {
         val nextUid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            connectivity?.getConnectionOwnerUid(protocol, source, target) ?: -1
+            runCatching {
+                connectivity?.getConnectionOwnerUid(protocol, source, target) ?: -1
+            }.getOrDefault(-1)
         } else {
             uid
         }
@@ -88,9 +103,11 @@ class VpnService : SystemVpnService(), ManagedService {
             }
         }
 
-    override fun onLowMemory() {
-        Core.forceGC()
-        super.onLowMemory()
+    override fun onTrimMemory(level: Int) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            Core.forceGC()
+        }
+        super.onTrimMemory(level)
     }
 
     inner class LocalBinder : Binder() {
@@ -106,8 +123,18 @@ class VpnService : SystemVpnService(), ManagedService {
         }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Android starts always-on VPN through this callback instead of LongyunVPN's bound-service
-        // path. Notify the app layer so it can restore Core and fully initialize the VPN service.
+        // Android 12–16 requires startForeground() synchronously when Always-on VPN
+        // starts the service via onStartCommand; otherwise the system throws
+        // ForegroundServiceDidNotStartInTimeException after ~5 seconds.
+        if (!tunRunning) {
+            runCatching { modules.ensureForeground() }.onFailure { error ->
+                GlobalState.log("Always-on VPN failed to enter foreground: $error")
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            mainHandler.removeCallbacks(alwaysOnWatchdog)
+            mainHandler.postDelayed(alwaysOnWatchdog, ALWAYS_ON_WATCHDOG_MILLIS)
+        }
         notifyVpnStartRequested()
         return super.onStartCommand(intent, flags, startId)
     }
@@ -118,36 +145,39 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     private fun handleStart(options: VpnOptions) {
-        val fd = with(Builder()) {
-            addAddressAndRoutes(options)
-            addDnsServers(options)
-            setMtu(MTU)
-            configureAccessControl(options)
-            setSession(getString(CommonR.string.app_name))
-            setBlocking(false)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                setMetered(false)
-            }
-            if (options.allowBypass) {
-                allowBypass()
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && options.systemProxy) {
-                GlobalState.log("Enable VPN HTTP proxy")
-                setHttpProxy(
-                    ProxyInfo.buildDirectProxy(
-                        LOCAL_HOST,
-                        options.port,
-                        options.bypassDomain,
-                    ),
-                )
-            }
-            establish()?.detachFd()
-                ?: error("VPN establishment was rejected by the system")
-        }
+        mainHandler.removeCallbacks(alwaysOnWatchdog)
+        var tunPfd: ParcelFileDescriptor? = null
         synchronized(tunLock) {
-            tunRunning = true
+            stopTunLocked()
             try {
-                Core.startTun(
+                tunPfd = with(Builder()) {
+                    addAddressAndRoutes(options)
+                    addDnsServers(options)
+                    setMtu(MTU)
+                    configureAccessControl(options)
+                    setSession(getString(CommonR.string.app_name))
+                    setBlocking(false)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        setMetered(false)
+                    }
+                    if (options.allowBypass) {
+                        allowBypass()
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && options.systemProxy) {
+                        GlobalState.log("Enable VPN HTTP proxy")
+                        setHttpProxy(
+                            ProxyInfo.buildDirectProxy(
+                                LOCAL_HOST,
+                                options.port,
+                                options.bypassDomain,
+                            ),
+                        )
+                    }
+                    establish() ?: error("VPN establishment was rejected by the system")
+                }
+                val fd = tunPfd!!.detachFd()
+                tunPfd = null
+                val started = Core.startTun(
                     fd = fd,
                     protect = this::protect,
                     resolverProcess = this::resolverProcess,
@@ -155,7 +185,12 @@ class VpnService : SystemVpnService(), ManagedService {
                     address = options.tunAddress,
                     dns = options.tunDns,
                 )
+                if (!started) {
+                    error("Core failed to start TUN interface")
+                }
+                tunRunning = true
             } catch (error: Exception) {
+                runCatching { tunPfd?.close() }
                 stopTunLocked()
                 throw error
             }
@@ -196,7 +231,10 @@ class VpnService : SystemVpnService(), ManagedService {
         fallbackAddress: String,
         logTag: String,
     ) {
-        val routeList = runCatching(routes).getOrDefault(emptyList())
+        val routeList = runCatching(routes).getOrElse { error ->
+            GlobalState.log("$logTag parse error: $error")
+            emptyList()
+        }
         if (routeList.isEmpty()) {
             addRoute(fallbackAddress, 0)
             return
@@ -206,17 +244,20 @@ class VpnService : SystemVpnService(), ManagedService {
                 Log.d(logTag, "address: ${route.address} prefixLength: ${route.prefixLength}")
                 addRoute(route.address, route.prefixLength)
             }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            GlobalState.log("$logTag addRoute error: $error")
             addRoute(fallbackAddress, 0)
         }
     }
 
     private fun Builder.addDnsServers(options: VpnOptions) {
         addDnsServer(DNS)
-        try {
-            addDnsServer(DNS6)
-        } catch (_: Exception) {
-            // Ignore on IPv4-only kernels where IPv6 TUN isn't supported.
+        if (options.ipv6 || options.dnsHijacking) {
+            try {
+                addDnsServer(DNS6)
+            } catch (_: Exception) {
+                // Ignore on IPv4-only kernels where IPv6 TUN isn't supported.
+            }
         }
     }
 
@@ -229,7 +270,8 @@ class VpnService : SystemVpnService(), ManagedService {
     private fun Builder.configureAccessControl(options: VpnOptions) {
         val accessControl = options.accessControlProps
         if (!accessControl.enable) return
-        when (accessControl.mode) {
+        @Suppress("REDUNDANT_ELSE_IN_WHEN")
+        when (accessControl.mode as AccessControlMode?) {
             AccessControlMode.ACCEPT_SELECTED -> {
                 (accessControl.acceptList + packageName).forEach { name ->
                     addSkippingUninstalled(name) { addAllowedApplication(it) }
@@ -240,6 +282,10 @@ class VpnService : SystemVpnService(), ManagedService {
                 (accessControl.rejectList - packageName).forEach { name ->
                     addSkippingUninstalled(name) { addDisallowedApplication(it) }
                 }
+            }
+
+            null -> {
+                GlobalState.log("Access control: unknown mode, skipping")
             }
         }
     }
@@ -254,8 +300,10 @@ class VpnService : SystemVpnService(), ManagedService {
 
     override fun start() {
         try {
-            modules.start()
+            modules.ensureForeground()
             handleStart(requireNotNull(ServiceConfig.vpnOptions) { "VPN options are missing" })
+            modules.start()
+            modules.refreshUnderlyingNetwork()
         } catch (error: Exception) {
             stop()
             throw error
@@ -271,6 +319,7 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     private fun cleanup() {
+        mainHandler.removeCallbacks(alwaysOnWatchdog)
         try {
             modules.stop()
         } finally {
@@ -298,5 +347,6 @@ class VpnService : SystemVpnService(), ManagedService {
         private const val NET_ANY6 = "::"
         private const val LOCAL_HOST = "127.0.0.1"
         private const val MTU = 9000
+        private const val ALWAYS_ON_WATCHDOG_MILLIS = 15_000L
     }
 }

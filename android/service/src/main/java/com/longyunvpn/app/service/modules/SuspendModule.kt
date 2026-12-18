@@ -15,17 +15,22 @@ internal class SuspendModule(
     private val service: Service,
     private val scope: CoroutineScope,
 ) : ServiceModule {
+    @Volatile
+    private var stopped = false
+
     private fun isScreenOn() =
         service.getSystemService<PowerManager>()?.isInteractive ?: true
 
     private val isDeviceIdle: Boolean
-        get() = service.getSystemService<PowerManager>()?.isDeviceIdleMode ?: true
+        get() = service.getSystemService<PowerManager>()?.isDeviceIdleMode ?: false
 
     private fun updateSuspension(screenOn: Boolean) {
+        if (stopped) return
         Core.suspended(!screenOn && isDeviceIdle)
     }
 
     override fun start() {
+        stopped = false
         scope.launch {
             val screenFlow = service.receiveBroadcastFlow {
                 addAction(Intent.ACTION_SCREEN_ON)
@@ -42,6 +47,7 @@ internal class SuspendModule(
     }
 
     override fun stop() {
+        stopped = true
         Core.suspended(false)
     }
 }

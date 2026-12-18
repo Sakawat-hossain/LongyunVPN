@@ -1,0 +1,1 @@
+-keep enum com.longyunvpn.app.common.AccessControlMode { *; }

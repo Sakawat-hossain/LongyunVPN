@@ -23,12 +23,13 @@ import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
 
 private const val ICON_TTL_DAYS = 1L
+private val sharedGson = Gson()
 
 val Application.sharedState: SharedState
     get() = try {
         val preferences = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
         val json = preferences.getString("flutter.sharedState", null)
-        Gson().fromJson(json, SharedState::class.java) ?: SharedState()
+        sharedGson.fromJson(json, SharedState::class.java) ?: SharedState()
     } catch (_: Exception) {
         SharedState()
     }
@@ -50,12 +51,21 @@ suspend fun PackageManager.getPackageIconPath(packageName: String): String =
         val cacheDir = GlobalState.application.cacheDir
         val iconDir = File(cacheDir, "icons").apply { mkdirs() }
         return@withContext try {
-            val lastUpdateTime = getPackageInfo(packageName, 0).lastUpdateTime
+            val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                getPackageInfo(packageName, 0)
+            }
+            val lastUpdateTime = packageInfo.lastUpdateTime
             val iconFile = File(iconDir, "${packageName}_${lastUpdateTime}.webp")
             if (iconFile.exists() && !isExpired(iconFile)) {
                 return@withContext iconFile.absolutePath
             }
-            iconDir.listFiles { f -> f.name.startsWith("${packageName}_") }?.forEach(File::delete)
+            val versionedIconPattern = Regex("""^${Regex.escape(packageName)}_\d+\.webp$""")
+            iconDir.listFiles { f ->
+                versionedIconPattern.matches(f.name) && f.name != iconFile.name
+            }?.forEach(File::delete)
 
             val icon = getApplicationIcon(packageName)
             saveDrawableToFile(icon, iconFile)
@@ -73,6 +83,9 @@ private suspend fun saveDrawableToFile(drawable: Drawable, file: File) {
     val bitmap = withContext(Dispatchers.Default) {
         drawable.toBitmap(width = 128, height = 128)
     }
+    val parentDir = file.parentFile ?: throw IllegalStateException("Icon parent dir missing")
+    parentDir.mkdirs()
+    val tempFile = File.createTempFile("icon_", ".tmp", parentDir)
     try {
         @Suppress("DEPRECATION")
         val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -80,10 +93,15 @@ private suspend fun saveDrawableToFile(drawable: Drawable, file: File) {
         } else {
             Bitmap.CompressFormat.WEBP
         }
-        FileOutputStream(file).use { fos ->
+        FileOutputStream(tempFile).use { fos ->
             bitmap.compress(format, 90, fos)
         }
+        if (!tempFile.renameTo(file)) {
+            tempFile.copyTo(file, overwrite = true)
+            tempFile.delete()
+        }
     } finally {
+        if (tempFile.exists()) tempFile.delete()
         if (!bitmap.isRecycled) bitmap.recycle()
     }
 }

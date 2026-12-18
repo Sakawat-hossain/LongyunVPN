@@ -1,6 +1,9 @@
 package com.longyunvpn.app.service.modules
 
+import android.annotation.SuppressLint
+import android.app.Notification
 import android.app.Notification.FOREGROUND_SERVICE_IMMEDIATE
+import android.app.NotificationManager
 import android.app.Service
 import android.app.Service.STOP_FOREGROUND_REMOVE
 import android.content.Intent
@@ -28,6 +31,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private data class ExtendedNotificationParams(
@@ -45,11 +49,35 @@ private val NotificationParams.extended: ExtendedNotificationParams
 
 internal class NotificationModule(
     private val service: Service,
-    private val scope: CoroutineScope,
 ) : ServiceModule {
+    private val lock = Any()
+    private var scope: CoroutineScope? = null
+
+    @Volatile
+    private var isForeground = false
+
+    fun attachScope(scope: CoroutineScope) {
+        synchronized(lock) {
+            this.scope = scope
+        }
+    }
+
+    fun ensureForeground() {
+        synchronized(lock) {
+            if (isForeground) return
+            val notification = buildNotification(ServiceConfig.notificationParams.value.extended)
+            service.startForeground(notification)
+            isForeground = true
+        }
+    }
+
     override fun start() {
-        update(ServiceConfig.notificationParams.value.extended)
-        scope.launch {
+        val activeScope = synchronized(lock) {
+            ensureForeground()
+            scope
+        } ?: return
+
+        activeScope.launch {
             val screenFlow = service.receiveBroadcastFlow {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
@@ -72,7 +100,9 @@ internal class NotificationModule(
                 params.takeIf { screenOn }?.extended
             }.filterNotNull()
                 .distinctUntilChanged()
-                .collect(::update)
+                .collect { params ->
+                    update(params, activeScope)
+                }
         }
     }
 
@@ -100,27 +130,39 @@ internal class NotificationModule(
         }
     }
 
-    private fun update(params: ExtendedNotificationParams) {
-        service.startForeground(
-            with(notificationBuilder) {
-                setContentTitle(params.title)
-                setContentText(params.contentText)
-                clearActions()
-                addAction(
-                    0,
-                    params.stopText,
-                    QuickAction.STOP.quickIntent.toPendingIntent,
-                ).build()
-            },
-        )
+    private fun buildNotification(params: ExtendedNotificationParams): Notification {
+        return with(notificationBuilder) {
+            setContentTitle(params.title)
+            setContentText(params.contentText)
+            clearActions()
+            addAction(
+                0,
+                params.stopText,
+                QuickAction.STOP.quickIntent.toPendingIntent,
+            ).build()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun update(params: ExtendedNotificationParams, callerScope: CoroutineScope) {
+        synchronized(lock) {
+            if (!isForeground || scope !== callerScope || !callerScope.isActive) return
+            val notification = buildNotification(params)
+            service.getSystemService<NotificationManager>()
+                ?.notify(GlobalState.NOTIFICATION_ID, notification)
+        }
     }
 
     @Suppress("DEPRECATION")
     override fun stop() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            service.stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-            service.stopForeground(true)
+        synchronized(lock) {
+            scope = null
+            isForeground = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                service.stopForeground(STOP_FOREGROUND_REMOVE)
+            } else {
+                service.stopForeground(true)
+            }
         }
     }
 }

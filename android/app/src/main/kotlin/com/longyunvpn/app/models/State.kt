@@ -18,7 +18,7 @@ data class SharedState(
 
 data class SetupParams(
     @SerializedName("test-url")
-    val testUrl: String,
+    val testUrl: String = "",
     @SerializedName("selected-map")
-    val selectedMap: Map<String, String>,
+    val selectedMap: Map<String, String> = emptyMap(),
 )

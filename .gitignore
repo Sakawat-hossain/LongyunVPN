@@ -46,6 +46,11 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/app/play
+/android/app/direct
+/android/**/.gradle
+/android/.kotlin
+/android/app/local.properties
 /android/**/.cxx
 /android/**/build
 /android/common/**/.**/

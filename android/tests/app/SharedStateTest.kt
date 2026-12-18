@@ -124,16 +124,27 @@ class SharedStateTest {
     }
 
     @Test
-    fun `setup params have no defaults so absent fields decode as null`() {
-        // SetupParams declares no default values, so Gson builds it through Unsafe and
-        // leaves missing fields null despite the non-nullable Kotlin types.
+    fun `setup params fall back to safe defaults when fields are absent`() {
         val params = gson.fromJson("{}", SetupParams::class.java)
 
-        @Suppress("SENSELESS_COMPARISON")
-        assertTrue(params.testUrl == null)
+        assertEquals("", params.testUrl)
+        assertEquals(emptyMap<String, String>(), params.selectedMap)
+    }
 
-        @Suppress("SENSELESS_COMPARISON")
-        assertTrue(params.selectedMap == null)
+    @Test
+    fun `partial vpnOptions json uses safe non-null defaults`() {
+        val json = """{"vpnOptions":{"enable":true}}"""
+
+        val state = gson.fromJson(json, SharedState::class.java)
+        val options = state.vpnOptions!!
+
+        assertEquals(true, options.enable)
+        assertEquals("gvisor", options.stack)
+        assertEquals(emptyList<String>(), options.bypassDomain)
+        assertEquals(emptyList<String>(), options.routeAddress)
+        assertEquals(AccessControlMode.REJECT_SELECTED, options.accessControlProps.mode)
+        assertEquals(emptyList<String>(), options.accessControlProps.acceptList)
+        assertEquals(emptyList<String>(), options.accessControlProps.rejectList)
     }
 
     @Test

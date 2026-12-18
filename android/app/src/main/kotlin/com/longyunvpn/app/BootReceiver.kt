@@ -34,12 +34,7 @@ class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
-        // Cover the standard boot action plus the OEM quick-boot variants used
-        // by some Transsion/HTC devices.
-        val isBoot = action == Intent.ACTION_BOOT_COMPLETED ||
-                action == "android.intent.action.QUICKBOOT_POWERON" ||
-                action == "com.htc.intent.action.QUICKBOOT_POWERON"
-        if (!isBoot) return
+        if (action != Intent.ACTION_BOOT_COMPLETED) return
 
         if (!isAutoConnectEnabled(context)) {
             GlobalState.log("Boot: auto-connect disabled, nothing to do")

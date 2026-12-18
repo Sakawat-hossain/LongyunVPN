@@ -37,6 +37,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.Result
 import io.flutter.plugin.common.PluginRegistry
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -124,13 +125,25 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
             "getPackages" -> {
                 scope.launch(Dispatchers.IO) {
-                    result.success(gson.toJson(packageResolver.installedPackages))
+                    val json = runCatching {
+                        gson.toJson(packageResolver.installedPackages)
+                    }.getOrElse { error ->
+                        GlobalState.log("getPackages failed: $error")
+                        "[]"
+                    }
+                    result.success(json)
                 }
             }
 
             "getChinaPackageNames" -> {
                 scope.launch(Dispatchers.IO) {
-                    result.success(gson.toJson(packageResolver.getChinaPackageNames()))
+                    val json = runCatching {
+                        gson.toJson(packageResolver.getChinaPackageNames())
+                    }.getOrElse { error ->
+                        GlobalState.log("getChinaPackageNames failed: $error")
+                        "[]"
+                    }
+                    result.success(json)
                 }
             }
 
@@ -174,7 +187,11 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
             "getLastExitInfo" -> {
                 scope.launch(Dispatchers.IO) {
-                    result.success(GlobalState.lastExitInfo())
+                    val info = runCatching { GlobalState.lastExitInfo() }.getOrElse { error ->
+                        GlobalState.log("getLastExitInfo failed: $error")
+                        null
+                    }
+                    result.success(info)
                 }
             }
 
@@ -191,7 +208,12 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 result.success("")
                 return@launch
             }
-            val path = GlobalState.application.packageManager.getPackageIconPath(packageName)
+            val path = runCatching {
+                GlobalState.application.packageManager.getPackageIconPath(packageName)
+            }.getOrElse { error ->
+                GlobalState.log("getPackageIcon failed: $error")
+                ""
+            }
             result.success(path)
         }
     }
@@ -407,7 +429,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     }
 
     override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
-        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val handler = CoroutineExceptionHandler { _, throwable ->
+            GlobalState.log("AppPlugin coroutine error: $throwable")
+        }
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + handler)
         channel =
             MethodChannel(flutterPluginBinding.binaryMessenger, "${Components.PACKAGE_NAME}/app")
         channel.setMethodCallHandler(this)

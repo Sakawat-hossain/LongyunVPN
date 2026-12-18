@@ -1,6 +1,7 @@
 package com.longyunvpn.app.service
 
 import android.app.Service
+import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
@@ -19,9 +20,11 @@ class ProxyService : Service(), ManagedService {
         }
     }
 
-    override fun onLowMemory() {
-        Core.forceGC()
-        super.onLowMemory()
+    override fun onTrimMemory(level: Int) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            Core.forceGC()
+        }
+        super.onTrimMemory(level)
     }
 
     inner class LocalBinder : Binder() {
@@ -33,6 +36,7 @@ class ProxyService : Service(), ManagedService {
 
     override fun start() {
         try {
+            modules.ensureForeground()
             modules.start()
         } catch (error: Exception) {
             stop()

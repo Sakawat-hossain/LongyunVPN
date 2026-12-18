@@ -72,6 +72,9 @@ object ServiceController {
         }
 
         if (binding?.component != nextIntent.component) {
+            binding?.stopIfConnected()?.onFailure { error ->
+                GlobalState.log("Unable to stop previous background service: $error")
+            }
             clearBinding()
             lateinit var nextBinding: ManagedServiceBinding
             nextBinding = ManagedServiceBinding(nextIntent) { message ->

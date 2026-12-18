@@ -75,10 +75,10 @@ internal class PackageResolver(
     }
 
     private fun android.content.pm.PackageInfo.componentNames(): Sequence<String> = sequence {
-        yieldAll(services.orEmpty().asSequence().map(ComponentInfo::name))
-        yieldAll(activities.orEmpty().asSequence().map(ComponentInfo::name))
-        yieldAll(receivers.orEmpty().asSequence().map(ComponentInfo::name))
-        yieldAll(providers.orEmpty().asSequence().map(ComponentInfo::name))
+        yieldAll(services.orEmpty().asSequence().mapNotNull(ComponentInfo::name))
+        yieldAll(activities.orEmpty().asSequence().mapNotNull(ComponentInfo::name))
+        yieldAll(receivers.orEmpty().asSequence().mapNotNull(ComponentInfo::name))
+        yieldAll(providers.orEmpty().asSequence().mapNotNull(ComponentInfo::name))
     }
 
     private companion object {

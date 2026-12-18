@@ -23,6 +23,8 @@ import java.util.concurrent.ConcurrentHashMap
 private data class NetworkInfo(
     @Volatile var losingUntilMillis: Long = 0,
     @Volatile var dnsList: List<InetAddress> = emptyList(),
+    @Volatile var hasLinkProperties: Boolean = false,
+    @Volatile var capabilities: NetworkCapabilities? = null,
 ) {
     val priorityPenalty: Int
         get() = if (losingUntilMillis > System.currentTimeMillis()) 10 else 0
@@ -49,7 +51,17 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            networkInfos[network] = NetworkInfo()
+            val info = NetworkInfo()
+            networkInfos[network] = info
+            updateNetworks()
+        }
+
+        override fun onCapabilitiesChanged(
+            network: Network,
+            networkCapabilities: NetworkCapabilities,
+        ) {
+            val info = networkInfos.computeIfAbsent(network) { NetworkInfo() }
+            info.capabilities = networkCapabilities
             updateNetworks()
         }
 
@@ -72,7 +84,9 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
         }
 
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
-            networkInfos[network]?.dnsList = linkProperties.dnsServers
+            val info = networkInfos.computeIfAbsent(network) { NetworkInfo() }
+            info.dnsList = linkProperties.dnsServers
+            info.hasLinkProperties = true
             updateNetworks()
         }
     }
@@ -82,8 +96,15 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
         connectivity?.registerNetworkCallback(request, callback)
     }
 
+    @Synchronized
+    fun reapplyUnderlyingNetwork() {
+        currentUnderlyingNetwork = null
+        updateNetworks()
+    }
+
     private fun networkPriority(entry: Map.Entry<Network, NetworkInfo>): Int {
-        val capabilities = connectivity?.getNetworkCapabilities(entry.key)
+        val capabilities = entry.value.capabilities
+            ?: connectivity?.getNetworkCapabilities(entry.key)
         return when {
             capabilities == null -> 100
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> 90
@@ -113,10 +134,15 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
         // Ahead of the DNS early-return below: a handoff between two networks
         // with the same resolvers changes nothing there, and would otherwise
         // never move the tunnel.
-        updateUnderlyingNetwork(best?.key)
+        updateUnderlyingNetwork(best?.key, best?.value?.capabilities)
+        if (best != null && !best.value.hasLinkProperties && currentDnsList.isNotEmpty()) {
+            // Wait for onLinkPropertiesChanged on a newly preferred network before
+            // overwriting an active system DNS list with an empty placeholder.
+            return
+        }
         val dnsList = best?.value?.dnsList
             .orEmpty()
-            .map { address -> address.asSocketAddressText(DNS_PORT) }
+            .mapNotNull { address -> formatDnsSocketAddress(address, DNS_PORT) }
             .distinct()
         if (dnsList == currentDnsList) {
             return
@@ -141,19 +167,29 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
      * Ours, not upstream's. It was lost once already when this module was
      * replaced wholesale; keep it through any future sync.
      */
-    private fun updateUnderlyingNetwork(best: Network?) {
+    private fun updateUnderlyingNetwork(
+        best: Network?,
+        cachedCapabilities: NetworkCapabilities?,
+    ) {
         val vpn = service as? VpnService ?: return
         if (best == currentUnderlyingNetwork) {
             return
         }
-        currentUnderlyingNetwork = best
-        vpn.setUnderlyingNetworks(best?.let { arrayOf(it) })
-        GlobalState.log("Underlying network -> ${transportName(best)}")
+        val applied = vpn.setUnderlyingNetworks(best?.let { arrayOf(it) })
+        if (applied || best == null) {
+            currentUnderlyingNetwork = best
+            GlobalState.log("Underlying network -> ${transportName(best, cachedCapabilities)}")
+        }
     }
 
-    private fun transportName(network: Network?): String {
+    private fun transportName(
+        network: Network?,
+        cachedCapabilities: NetworkCapabilities?,
+    ): String {
         if (network == null) return "system default"
-        val capabilities = connectivity?.getNetworkCapabilities(network) ?: return "unknown"
+        val capabilities = cachedCapabilities
+            ?: connectivity?.getNetworkCapabilities(network)
+            ?: return "unknown"
         return when {
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
@@ -175,8 +211,11 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
 
 private const val DNS_PORT = 53
 
-private fun InetAddress.asSocketAddressText(port: Int): String = when (this) {
-    is Inet6Address -> "[$hostAddress]:$port"
-    is Inet4Address -> "$hostAddress:$port"
-    else -> error("Unsupported address type: ${javaClass.name}")
+internal fun formatDnsSocketAddress(address: InetAddress, port: Int): String? {
+    val host = address.hostAddress?.substringBefore('%')?.takeIf { it.isNotEmpty() } ?: return null
+    return when (address) {
+        is Inet6Address -> "[$host]:$port"
+        is Inet4Address -> "$host:$port"
+        else -> null
+    }
 }

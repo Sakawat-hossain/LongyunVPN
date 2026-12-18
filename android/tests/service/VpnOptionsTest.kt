@@ -1,8 +1,10 @@
 package com.longyunvpn.app.service.models
 
 import com.longyunvpn.app.common.AccessControlMode
+import com.longyunvpn.app.service.modules.formatDnsSocketAddress
 import java.net.Inet4Address
 import java.net.Inet6Address
+import java.net.InetAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -94,6 +96,34 @@ class ToCIDRTest {
         assertThrows(IllegalArgumentException::class.java) {
             "192.168.1.0/-1".toCIDR()
         }
+    }
+
+    @Test
+    fun `rejects a hostname instead of triggering a blocking DNS lookup`() {
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            "example.com/24".toCIDR()
+        }
+        assertTrue(error.message!!.contains("Invalid IP literal"))
+    }
+}
+
+class FormatDnsSocketAddressTest {
+    @Test
+    fun `formats IPv4 addresses with port`() {
+        val addr = InetAddress.getByAddress(byteArrayOf(1, 1, 1, 1))
+        assertEquals("1.1.1.1:53", formatDnsSocketAddress(addr, 53))
+    }
+
+    @Test
+    fun `strips IPv6 link-local scope id before formatting with brackets`() {
+        val bytes = ByteArray(16).apply {
+            this[0] = 0xfe.toByte()
+            this[1] = 0x80.toByte()
+            this[15] = 0x01
+        }
+        val scoped = Inet6Address.getByAddress(null, bytes, 3)
+        assertTrue(scoped.hostAddress!!.contains("%"))
+        assertEquals("[fe80:0:0:0:0:0:0:1]:53", formatDnsSocketAddress(scoped, 53))
     }
 }
 

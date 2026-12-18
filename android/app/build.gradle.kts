@@ -134,7 +134,6 @@ dependencies {
     implementation(project(":service"))
     implementation(project(":common"))
     implementation(project(":core"))
-    implementation(libs.core.splashscreen)
     implementation(libs.gson)
 }
 // Unit tests for the Android layer live under android/tests/<module> rather

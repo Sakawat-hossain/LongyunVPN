@@ -1,0 +1,3 @@
+-keep class com.longyunvpn.app.core.Core { *; }
+-keep interface com.longyunvpn.app.core.TunInterface { *; }
+-keep interface com.longyunvpn.app.core.InvokeInterface { *; }

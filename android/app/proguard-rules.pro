@@ -1,4 +1,4 @@
-
--keep class com.longyunvpn.app.models.**{ *; }
-
--keep class com.longyunvpn.app.service.models.**{ *; }
+-keep class com.longyunvpn.app.models.** { *; }
+-keep class com.longyunvpn.app.service.models.** { *; }
+-keep enum com.longyunvpn.app.common.AccessControlMode { *; }
+-keep class com.longyunvpn.app.core.** { *; }

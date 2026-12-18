@@ -73,10 +73,6 @@ dependencies:
   riverpod_annotation: ^4.0.2
   riverpod: ^3.2.1
   material_color_utilities: ^0.13.0
-  flutter_js:
-    git:
-      url: https://github.com/Sakawat-hossain/flutter_js
-      ref: d33368900b74153e8a89d1965b9d3487e3f51925
   flutter_svg: ^2.1.0
   flutter_cache_manager: ^3.4.1
   crypto: ^3.0.3

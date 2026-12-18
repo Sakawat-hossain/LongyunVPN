@@ -21,11 +21,13 @@
 #include "bride.h"
 
 extern "C"
-JNIEXPORT void JNICALL
+JNIEXPORT jboolean JNICALL
 Java_com_longyunvpn_app_core_Core_startTun(JNIEnv *env, jobject thiz, jint fd, jobject cb,
                                          jstring stack, jstring address, jstring dns) {
     const auto interface = new_global(cb);
-    startTUN(interface, fd, get_string(stack), get_string(address), get_string(dns));
+    return startTUN(interface, fd, get_string(stack), get_string(address), get_string(dns))
+               ? JNI_TRUE
+               : JNI_FALSE;
 }
 
 extern "C"
@@ -134,14 +136,16 @@ call_tun_interface_resolve_process_impl(void *tun_interface, const int protocol,
     ATTACH_JNI();
     const auto source_string = new_string(source);
     const auto target_string = new_string(target);
-    const auto package_name = reinterpret_cast<jstring>(env->CallObjectMethod(
+    auto package_name = reinterpret_cast<jstring>(env->CallObjectMethod(
             static_cast<jobject>(tun_interface),
             m_tun_interface_resolve_process,
             protocol,
             source_string,
             target_string,
             uid));
-    jni_clear_exception(env);
+    if (jni_clear_exception(env)) {
+        package_name = nullptr;
+    }
     if (source_string != nullptr) {
         env->DeleteLocalRef(source_string);
     }
@@ -181,14 +185,29 @@ JNI_OnLoad(JavaVM *vm, void *) {
     initialize_jni(vm, env);
 
     const auto c_tun_interface = find_class("com/longyunvpn/app/core/TunInterface");
+    if (c_tun_interface == nullptr || jni_clear_exception(env)) {
+        return JNI_ERR;
+    }
 
     const auto c_invoke_interface = find_class("com/longyunvpn/app/core/InvokeInterface");
+    if (c_invoke_interface == nullptr || jni_clear_exception(env)) {
+        return JNI_ERR;
+    }
 
     m_tun_interface_protect = find_method(c_tun_interface, "protect", "(I)V");
+    if (m_tun_interface_protect == nullptr || jni_clear_exception(env)) {
+        return JNI_ERR;
+    }
     m_tun_interface_resolve_process = find_method(c_tun_interface, "resolverProcess",
                                                   "(ILjava/lang/String;Ljava/lang/String;I)Ljava/lang/String;");
+    if (m_tun_interface_resolve_process == nullptr || jni_clear_exception(env)) {
+        return JNI_ERR;
+    }
     m_invoke_interface_result = find_method(c_invoke_interface, "onResult",
                                             "(Ljava/lang/String;)V");
+    if (m_invoke_interface_result == nullptr || jni_clear_exception(env)) {
+        return JNI_ERR;
+    }
 
 
     protect_func = &call_tun_interface_protect_impl;
@@ -201,9 +220,10 @@ JNI_OnLoad(JavaVM *vm, void *) {
 }
 #else
 extern "C"
-JNIEXPORT void JNICALL
+JNIEXPORT jboolean JNICALL
 Java_com_longyunvpn_app_core_Core_startTun(JNIEnv *env, jobject thiz, jint fd, jobject cb,
                                          jstring stack, jstring address, jstring dns) {
+    return JNI_FALSE;
 }
 
 extern "C"

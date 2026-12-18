@@ -550,15 +550,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.6.0"
-  flutter_js:
-    dependency: "direct main"
-    description:
-      path: "."
-      ref: d33368900b74153e8a89d1965b9d3487e3f51925
-      resolved-ref: d33368900b74153e8a89d1965b9d3487e3f51925
-      url: "https://github.com/Sakawat-hossain/flutter_js"
-    source: git
-    version: "0.8.7"
   flutter_launcher_icons:
     dependency: "direct dev"
     description:
@@ -1641,14 +1632,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.4.1"
-  sync_http:
-    dependency: transitive
-    description:
-      name: sync_http
-      sha256: c98e5af8b82c620279a77463f3559eddd61017cc1c6502b57b62a07fff84b221
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.3.2"
   synchronized:
     dependency: transitive
     description:

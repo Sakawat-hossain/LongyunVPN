@@ -1,0 +1,1 @@
+-keep class com.longyunvpn.app.service.models.** { *; }
