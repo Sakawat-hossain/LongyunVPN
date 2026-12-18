@@ -5303,7 +5303,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteAccountConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'This will submit a permanent account deletion request for {email}. Your account profile, active sessions, and subscription data will be permanently erased within 7 days. This action cannot be undone.'**
+  /// **'This will submit a permanent account deletion request for {email}. Your account profile, active sessions, and subscription data will be permanently erased within 72 hours. This action cannot be undone.'**
   String deleteAccountConfirmBody(Object email);
 
   /// No description provided for @deleteAccountSubmitted.

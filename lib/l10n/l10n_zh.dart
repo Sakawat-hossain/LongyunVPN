@@ -2709,7 +2709,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String deleteAccountConfirmBody(Object email) {
-    return '此操作将为 $email 提交永久删除账号请求。您的账号资料、活跃会话与订阅数据将在 7 天内被永久清除，且无法恢复。';
+    return '此操作将为 $email 提交永久删除账号请求。您的账号资料、活跃会话与订阅数据将在 72 小时内被永久清除，且无法恢复。';
   }
 
   @override
@@ -5443,7 +5443,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String deleteAccountConfirmBody(Object email) {
-    return '此操作将为 $email 提交永久删除账号请求。您的账号资料、活跃会话与订阅数据将在 7 天内被永久清除，且无法恢复。';
+    return '此操作将为 $email 提交永久删除账号请求。您的账号资料、活跃会话与订阅数据将在 72 小时内被永久清除，且无法恢复。';
   }
 
   @override
@@ -8211,7 +8211,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String deleteAccountConfirmBody(Object email) {
-    return '此操作將為 $email 提交永久刪除帳號申請。您的帳號資料、作用中工作階段與訂閱資料將在 7 天內永久清除，且無法復原。';
+    return '此操作將為 $email 提交永久刪除帳號申請。您的帳號資料、作用中工作階段與訂閱資料將在 72 小時內永久清除，且無法復原。';
   }
 
   @override

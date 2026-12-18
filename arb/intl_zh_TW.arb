@@ -966,7 +966,7 @@
   "deleteAccount": "刪除帳號",
   "deleteAccountSubtitle": "永久刪除您的帳號與相關資料",
   "deleteAccountConfirmTitle": "確定刪除帳號？",
-  "deleteAccountConfirmBody": "此操作將為 {email} 提交永久刪除帳號申請。您的帳號資料、作用中工作階段與訂閱資料將在 7 天內永久清除，且無法復原。",
+  "deleteAccountConfirmBody": "此操作將為 {email} 提交永久刪除帳號申請。您的帳號資料、作用中工作階段與訂閱資料將在 72 小時內永久清除，且無法復原。",
   "deleteAccountSubmitted": "已提交帳號刪除申請，您已登出。",
   "deleteAccountSubmitFailed": "無法自動提交申請，您可以前往官方網站的刪除頁面完成操作。",
   "openWebDeletionPage": "開啟網頁刪除頁面",

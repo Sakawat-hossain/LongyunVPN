@@ -2848,7 +2848,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String deleteAccountConfirmBody(Object email) {
-    return 'Thao tác này sẽ gửi yêu cầu xóa vĩnh viễn tài khoản $email. Hồ sơ tài khoản, phiên đăng nhập và dữ liệu gói cước sẽ bị xóa vĩnh viễn trong vòng 7 ngày và không thể hoàn tác.';
+    return 'Thao tác này sẽ gửi yêu cầu xóa vĩnh viễn tài khoản $email. Hồ sơ tài khoản, phiên đăng nhập và dữ liệu gói cước sẽ bị xóa vĩnh viễn trong vòng 72 giờ và không thể hoàn tác.';
   }
 
   @override

@@ -2835,7 +2835,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deleteAccountConfirmBody(Object email) {
-    return 'This will submit a permanent account deletion request for $email. Your account profile, active sessions, and subscription data will be permanently erased within 7 days. This action cannot be undone.';
+    return 'This will submit a permanent account deletion request for $email. Your account profile, active sessions, and subscription data will be permanently erased within 72 hours. This action cannot be undone.';
   }
 
   @override

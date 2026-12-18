@@ -2763,7 +2763,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String deleteAccountConfirmBody(Object email) {
-    return '$email 계정의 영구 삭제 요청을 제출합니다. 계정 프로필, 활성 세션 및 구독 데이터는 7일 이내에 영구 삭제되며 되돌릴 수 없습니다.';
+    return '$email 계정의 영구 삭제 요청을 제출합니다. 계정 프로필, 활성 세션 및 구독 데이터는 72시간 이내에 영구 삭제되며 되돌릴 수 없습니다.';
   }
 
   @override

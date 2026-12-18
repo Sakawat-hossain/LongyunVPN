@@ -996,7 +996,7 @@
   "deleteAccount": "Delete Account",
   "deleteAccountSubtitle": "Permanently delete your account and associated data",
   "deleteAccountConfirmTitle": "Delete Account?",
-  "deleteAccountConfirmBody": "This will submit a permanent account deletion request for {email}. Your account profile, active sessions, and subscription data will be permanently erased within 7 days. This action cannot be undone.",
+  "deleteAccountConfirmBody": "This will submit a permanent account deletion request for {email}. Your account profile, active sessions, and subscription data will be permanently erased within 72 hours. This action cannot be undone.",
   "@deleteAccountConfirmBody": {
     "placeholders": {
       "email": {}

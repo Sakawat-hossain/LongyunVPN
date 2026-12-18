@@ -966,7 +966,7 @@
   "deleteAccount": "删除账号",
   "deleteAccountSubtitle": "永久删除您的账号及相关数据",
   "deleteAccountConfirmTitle": "确认删除账号？",
-  "deleteAccountConfirmBody": "此操作将为 {email} 提交永久删除账号请求。您的账号资料、活跃会话与订阅数据将在 7 天内被永久清除，且无法恢复。",
+  "deleteAccountConfirmBody": "此操作将为 {email} 提交永久删除账号请求。您的账号资料、活跃会话与订阅数据将在 72 小时内被永久清除，且无法恢复。",
   "deleteAccountSubmitted": "已提交账号删除请求，您已退出登录。",
   "deleteAccountSubmitFailed": "无法自动提交请求，您可以前往官网删除页面完成操作。",
   "openWebDeletionPage": "打开网页删除页面",

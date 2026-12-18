@@ -966,7 +966,7 @@
   "deleteAccount": "Xóa tài khoản",
   "deleteAccountSubtitle": "Xóa vĩnh viễn tài khoản và dữ liệu liên quan của bạn",
   "deleteAccountConfirmTitle": "Xóa tài khoản?",
-  "deleteAccountConfirmBody": "Thao tác này sẽ gửi yêu cầu xóa vĩnh viễn tài khoản {email}. Hồ sơ tài khoản, phiên đăng nhập và dữ liệu gói cước sẽ bị xóa vĩnh viễn trong vòng 7 ngày và không thể hoàn tác.",
+  "deleteAccountConfirmBody": "Thao tác này sẽ gửi yêu cầu xóa vĩnh viễn tài khoản {email}. Hồ sơ tài khoản, phiên đăng nhập và dữ liệu gói cước sẽ bị xóa vĩnh viễn trong vòng 72 giờ và không thể hoàn tác.",
   "deleteAccountSubmitted": "Đã gửi yêu cầu xóa tài khoản. Bạn đã được đăng xuất.",
   "deleteAccountSubmitFailed": "Không thể gửi yêu cầu tự động. Bạn có thể hoàn tất việc xóa tài khoản trên trang web của chúng tôi.",
   "openWebDeletionPage": "Mở trang xóa trên web",

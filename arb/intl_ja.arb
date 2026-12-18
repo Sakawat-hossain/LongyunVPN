@@ -966,7 +966,7 @@
   "deleteAccount": "アカウントを削除",
   "deleteAccountSubtitle": "アカウントと関連データを完全に削除します",
   "deleteAccountConfirmTitle": "アカウントを削除しますか？",
-  "deleteAccountConfirmBody": "{email} の永久アカウント削除リクエストを送信します。プロフィール、有効なセッション、サブスクリプションデータは7日以内に完全に削除され、元に戻せません。",
+  "deleteAccountConfirmBody": "{email} の永久アカウント削除リクエストを送信します。プロフィール、有効なセッション、サブスクリプションデータは72時間以内に完全に削除され、元に戻せません。",
   "deleteAccountSubmitted": "アカウント削除リクエストを送信しました。ログアウトされました。",
   "deleteAccountSubmitFailed": "リクエストを自動送信できませんでした。Webサイトの削除ページから手続きできます。",
   "openWebDeletionPage": "Web削除ページを開く",

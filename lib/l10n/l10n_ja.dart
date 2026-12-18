@@ -2729,7 +2729,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String deleteAccountConfirmBody(Object email) {
-    return '$email の永久アカウント削除リクエストを送信します。プロフィール、有効なセッション、サブスクリプションデータは7日以内に完全に削除され、元に戻せません。';
+    return '$email の永久アカウント削除リクエストを送信します。プロフィール、有効なセッション、サブスクリプションデータは72時間以内に完全に削除され、元に戻せません。';
   }
 
   @override
