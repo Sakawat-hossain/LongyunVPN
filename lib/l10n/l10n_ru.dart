@@ -2762,4 +2762,77 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get preferencesSaved => 'Настройки сохранены';
+
+  @override
+  String get home => 'Главная';
+
+  @override
+  String get buyPlan => 'Тарифы';
+
+  @override
+  String get nodes => 'Серверы';
+
+  @override
+  String get traffic => 'Трафик';
+
+  @override
+  String get inviteAndEarn => 'Партнёрка';
+
+  @override
+  String get support => 'Поддержка';
+
+  @override
+  String get notConnected => 'Не подключено';
+
+  @override
+  String get ruleMode => 'По правилам';
+
+  @override
+  String get globalMode => 'Глобальный';
+
+  @override
+  String get tunMode => 'TUN-режим';
+
+  @override
+  String get switchNode => 'Сменить сервер';
+
+  @override
+  String get downloadSpeed => 'Скорость загрузки';
+
+  @override
+  String get uploadSpeed => 'Скорость отдачи';
+
+  @override
+  String get smartConnect => 'Автовыбор';
+
+  @override
+  String get untested => 'Не проверено';
+
+  @override
+  String get noNodeSelected => 'Сервер не выбран';
+
+  @override
+  String get viewAllNodes => 'Все серверы';
+
+  @override
+  String get logOutConfirm =>
+      'Выйти из аккаунта и удалить синхронизированный профиль подписки на этом устройстве?';
+
+  @override
+  String get subscriptionRefreshed => 'Подписка обновлена';
+
+  @override
+  String get dailyUsageHistory => 'История трафика по дням';
+
+  @override
+  String get sessionTraffic => 'Трафик за сессию';
+
+  @override
+  String get giftCardTitle => 'Подарочная карта';
+
+  @override
+  String get collapseSidebar => 'Свернуть меню';
+
+  @override
+  String get expandSidebar => 'Развернуть меню';
 }

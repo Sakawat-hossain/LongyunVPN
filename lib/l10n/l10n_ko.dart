@@ -2654,4 +2654,76 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get preferencesSaved => '환경설정이 저장되었습니다';
+
+  @override
+  String get home => '홈';
+
+  @override
+  String get buyPlan => '요금제 구매';
+
+  @override
+  String get nodes => '노드';
+
+  @override
+  String get traffic => '트래픽';
+
+  @override
+  String get inviteAndEarn => '초대 및 적립';
+
+  @override
+  String get support => '고객 지원';
+
+  @override
+  String get notConnected => '연결 안 됨';
+
+  @override
+  String get ruleMode => '규칙 모드';
+
+  @override
+  String get globalMode => '글로벌 모드';
+
+  @override
+  String get tunMode => 'TUN 모드';
+
+  @override
+  String get switchNode => '노드 전환';
+
+  @override
+  String get downloadSpeed => '다운로드 속도';
+
+  @override
+  String get uploadSpeed => '업로드 속도';
+
+  @override
+  String get smartConnect => '스마트 연결';
+
+  @override
+  String get untested => '미측정';
+
+  @override
+  String get noNodeSelected => '선택된 노드 없음';
+
+  @override
+  String get viewAllNodes => '모든 노드 보기';
+
+  @override
+  String get logOutConfirm => '로그아웃하고 이 기기에 동기화된 구독 프로필을 삭제할까요?';
+
+  @override
+  String get subscriptionRefreshed => '구독이 새로고침되었습니다';
+
+  @override
+  String get dailyUsageHistory => '일일 사용 기록';
+
+  @override
+  String get sessionTraffic => '세션 트래픽';
+
+  @override
+  String get giftCardTitle => '기프트 카드';
+
+  @override
+  String get collapseSidebar => '사이드바 접기';
+
+  @override
+  String get expandSidebar => '사이드바 펼치기';
 }

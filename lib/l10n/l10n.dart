@@ -5089,6 +5089,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preferences saved'**
   String get preferencesSaved;
+
+  /// No description provided for @home.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get home;
+
+  /// No description provided for @buyPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Buy Plan'**
+  String get buyPlan;
+
+  /// No description provided for @nodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Nodes'**
+  String get nodes;
+
+  /// No description provided for @traffic.
+  ///
+  /// In en, this message translates to:
+  /// **'Traffic'**
+  String get traffic;
+
+  /// No description provided for @inviteAndEarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite & Earn'**
+  String get inviteAndEarn;
+
+  /// No description provided for @support.
+  ///
+  /// In en, this message translates to:
+  /// **'Support'**
+  String get support;
+
+  /// No description provided for @notConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get notConnected;
+
+  /// No description provided for @ruleMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule Mode'**
+  String get ruleMode;
+
+  /// No description provided for @globalMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Global Mode'**
+  String get globalMode;
+
+  /// No description provided for @tunMode.
+  ///
+  /// In en, this message translates to:
+  /// **'TUN Mode'**
+  String get tunMode;
+
+  /// No description provided for @switchNode.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch Node'**
+  String get switchNode;
+
+  /// No description provided for @downloadSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Speed'**
+  String get downloadSpeed;
+
+  /// No description provided for @uploadSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload Speed'**
+  String get uploadSpeed;
+
+  /// No description provided for @smartConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Connect'**
+  String get smartConnect;
+
+  /// No description provided for @untested.
+  ///
+  /// In en, this message translates to:
+  /// **'Untested'**
+  String get untested;
+
+  /// No description provided for @noNodeSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'No node selected'**
+  String get noNodeSelected;
+
+  /// No description provided for @viewAllNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'View all nodes'**
+  String get viewAllNodes;
+
+  /// No description provided for @logOutConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Log out of your account and remove this device\'s synced subscription profile?'**
+  String get logOutConfirm;
+
+  /// No description provided for @subscriptionRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription refreshed'**
+  String get subscriptionRefreshed;
+
+  /// No description provided for @dailyUsageHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily usage history'**
+  String get dailyUsageHistory;
+
+  /// No description provided for @sessionTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'Session traffic'**
+  String get sessionTraffic;
+
+  /// No description provided for @giftCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Gift Card'**
+  String get giftCardTitle;
+
+  /// No description provided for @collapseSidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse sidebar'**
+  String get collapseSidebar;
+
+  /// No description provided for @expandSidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand sidebar'**
+  String get expandSidebar;
 }
 
 class _AppLocalizationsDelegate

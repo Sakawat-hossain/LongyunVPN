@@ -13,83 +13,102 @@ class Navigation {
     return [
       NavigationItem(
         keep: false,
-        icon: const Icon(Icons.space_dashboard),
+        icon: const Icon(Icons.home_outlined),
         label: PageLabel.dashboard,
         builder: (_) =>
             const DashboardView(key: GlobalObjectKey(PageLabel.dashboard)),
       ),
       NavigationItem(
-        icon: const Icon(Icons.article),
-        label: PageLabel.proxies,
-        builder: (_) =>
-            const ProxiesView(key: GlobalObjectKey(PageLabel.proxies)),
-        modes: hasProxies
-            ? [NavigationItemMode.mobile, NavigationItemMode.desktop]
-            : [],
-      ),
-      NavigationItem(
-        icon: const Icon(Icons.workspace_premium),
+        icon: const Icon(Icons.shopping_cart_outlined),
         label: PageLabel.premium,
         builder: (_) =>
             const PremiumView(key: GlobalObjectKey(PageLabel.premium)),
       ),
       NavigationItem(
-        icon: const Icon(Icons.folder),
-        label: PageLabel.profiles,
+        icon: const Icon(Icons.dns_outlined),
+        label: PageLabel.proxies,
         builder: (_) =>
-            const ProfilesView(key: GlobalObjectKey(PageLabel.profiles)),
+            const ProxiesView(key: GlobalObjectKey(PageLabel.proxies)),
+        modes: const [NavigationItemMode.mobile, NavigationItemMode.desktop],
       ),
       NavigationItem(
-        icon: const Icon(Icons.view_timeline),
-        label: PageLabel.requests,
-        builder: (_) =>
-            const RequestsView(key: GlobalObjectKey(PageLabel.requests)),
-        description: 'requestsDesc',
-        // Lives inside Tools only ('more'), not in the sidebar.
-        modes: [NavigationItemMode.more],
-      ),
-      NavigationItem(
-        icon: const Icon(Icons.ballot),
+        icon: const Icon(Icons.show_chart_rounded),
         label: PageLabel.connections,
         builder: (_) =>
             const ConnectionsView(key: GlobalObjectKey(PageLabel.connections)),
         description: 'connectionsDesc',
-        // Lives inside Tools only ('more'), not in the sidebar.
-        modes: [NavigationItemMode.more],
+        modes: const [NavigationItemMode.desktop, NavigationItemMode.more],
       ),
       NavigationItem(
-        icon: const Icon(Icons.storage),
+        icon: const Icon(Icons.pie_chart_outline_rounded),
+        label: PageLabel.traffic,
+        builder: (_) =>
+            const TrafficDetailsView(key: GlobalObjectKey(PageLabel.traffic)),
+        modes: const [NavigationItemMode.desktop, NavigationItemMode.more],
+      ),
+      NavigationItem(
+        icon: const Icon(Icons.card_giftcard_outlined),
+        label: PageLabel.invite,
+        builder: (_) =>
+            const InviteHubView(key: GlobalObjectKey(PageLabel.invite)),
+        modes: const [NavigationItemMode.desktop, NavigationItemMode.more],
+      ),
+      NavigationItem(
+        icon: const Icon(Icons.person_outline_rounded),
+        label: PageLabel.account,
+        builder: (_) =>
+            const AccountView(key: GlobalObjectKey(PageLabel.account)),
+        modes: const [NavigationItemMode.mobile, NavigationItemMode.desktop],
+      ),
+      NavigationItem(
+        icon: const Icon(Icons.build_outlined),
+        label: PageLabel.tools,
+        builder: (_) => const ToolsView(key: GlobalObjectKey(PageLabel.tools)),
+        modes: const [NavigationItemMode.desktop, NavigationItemMode.mobile],
+      ),
+      NavigationItem(
+        icon: const Icon(Icons.headset_mic_outlined),
+        label: PageLabel.support,
+        builder: (_) =>
+            const TicketsView(key: GlobalObjectKey(PageLabel.support)),
+        modes: const [NavigationItemMode.desktop, NavigationItemMode.more],
+      ),
+      NavigationItem(
+        icon: const Icon(Icons.folder_outlined),
+        label: PageLabel.profiles,
+        builder: (_) =>
+            const ProfilesView(key: GlobalObjectKey(PageLabel.profiles)),
+        modes: const [NavigationItemMode.more],
+      ),
+      NavigationItem(
+        icon: const Icon(Icons.view_timeline_outlined),
+        label: PageLabel.requests,
+        builder: (_) =>
+            const RequestsView(key: GlobalObjectKey(PageLabel.requests)),
+        description: 'requestsDesc',
+        modes: const [NavigationItemMode.more],
+      ),
+      NavigationItem(
+        icon: const Icon(Icons.storage_outlined),
         label: PageLabel.resources,
         description: 'resourcesDesc',
         builder: (_) =>
             const ResourcesView(key: GlobalObjectKey(PageLabel.resources)),
-        modes: [NavigationItemMode.more],
+        modes: const [NavigationItemMode.more],
       ),
       NavigationItem(
-        icon: const Icon(Icons.adb),
+        icon: const Icon(Icons.adb_outlined),
         label: PageLabel.logs,
         builder: (_) => const LogsView(key: GlobalObjectKey(PageLabel.logs)),
         description: 'logsDesc',
-        modes: openLogs
-            ? [NavigationItemMode.desktop, NavigationItemMode.more]
-            : [],
+        modes: openLogs ? const [NavigationItemMode.more] : const [],
       ),
       NavigationItem(
-        icon: const Icon(Icons.construction),
-        label: PageLabel.tools,
-        builder: (_) => const ToolsView(key: GlobalObjectKey(PageLabel.tools)),
-        modes: [NavigationItemMode.desktop, NavigationItemMode.mobile],
-      ),
-      // Settings was a collapsible section inside Tools. On desktop it is now
-      // its own top-level destination; on mobile the bottom bar has no room for
-      // it, so 'more' keeps it inside Tools there (see moreToolsSelectorState:
-      // desktop+more means sidebar on desktop, inside Tools on mobile).
-      NavigationItem(
-        icon: const Icon(Icons.settings),
+        icon: const Icon(Icons.settings_outlined),
         label: PageLabel.settings,
         builder: (_) =>
             const SettingsView(key: GlobalObjectKey(PageLabel.settings)),
-        modes: [NavigationItemMode.desktop, NavigationItemMode.more],
+        modes: const [NavigationItemMode.more],
       ),
     ];
   }

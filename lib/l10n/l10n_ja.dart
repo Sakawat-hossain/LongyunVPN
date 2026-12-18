@@ -2620,4 +2620,76 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get preferencesSaved => '設定を保存しました';
+
+  @override
+  String get home => 'ホーム';
+
+  @override
+  String get buyPlan => 'プラン購入';
+
+  @override
+  String get nodes => 'ノード';
+
+  @override
+  String get traffic => '通信量';
+
+  @override
+  String get inviteAndEarn => '招待・報酬';
+
+  @override
+  String get support => 'サポート';
+
+  @override
+  String get notConnected => '未接続';
+
+  @override
+  String get ruleMode => 'ルールモード';
+
+  @override
+  String get globalMode => 'グローバルモード';
+
+  @override
+  String get tunMode => 'TUNモード';
+
+  @override
+  String get switchNode => 'ノード切替';
+
+  @override
+  String get downloadSpeed => 'ダウンロード速度';
+
+  @override
+  String get uploadSpeed => 'アップロード速度';
+
+  @override
+  String get smartConnect => 'スマート接続';
+
+  @override
+  String get untested => '未計測';
+
+  @override
+  String get noNodeSelected => 'ノード未選択';
+
+  @override
+  String get viewAllNodes => 'すべてのノードを見る';
+
+  @override
+  String get logOutConfirm => 'ログアウトしてこの端末に同期されたプロファイルを削除しますか？';
+
+  @override
+  String get subscriptionRefreshed => 'サブスクリプションを更新しました';
+
+  @override
+  String get dailyUsageHistory => '日別通信量履歴';
+
+  @override
+  String get sessionTraffic => 'セッション通信量';
+
+  @override
+  String get giftCardTitle => 'ギフトカード';
+
+  @override
+  String get collapseSidebar => 'サイドバーを折りたたむ';
+
+  @override
+  String get expandSidebar => 'サイドバーを展開';
 }

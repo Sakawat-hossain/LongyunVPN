@@ -1,21 +1,24 @@
-import 'dart:math';
-
-import 'package:defer_pointer/defer_pointer.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/l10n/l10n.dart';
-import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
+import 'package:longyunvpn/views/account_center.dart';
+import 'package:longyunvpn/views/dashboard/subscription_status.dart';
+import 'package:longyunvpn/views/theme.dart';
+import 'package:longyunvpn/views/tools.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'widgets/dashboard_title.dart';
-import 'widgets/start_button.dart';
+import 'widgets/hero_connect_button.dart';
+import 'widgets/hero_mode_bar.dart';
+import 'widgets/hero_node_card.dart';
+import 'widgets/hero_speed_cards.dart';
 
-typedef _IsEditWidgetBuilder = Widget Function(bool isEdit);
-
+/// Flagship centered connection dashboard matching the LongyunVPN redesign:
+/// top quick toolbar, centered power hero button + timer pill, floating
+/// mode/TUN bar, active node switcher card, and dual speed sparklines.
 class DashboardView extends ConsumerStatefulWidget {
   const DashboardView({super.key});
 
@@ -23,442 +26,356 @@ class DashboardView extends ConsumerStatefulWidget {
   ConsumerState<DashboardView> createState() => _DashboardViewState();
 }
 
-/// Core-is-healthy green. The unhealthy states are not this colour and do not
-/// use this mark: connecting and disconnected keep the labelled button, and
-/// disconnected is already red there.
-const _coreHealthyColor = Color(0xFF43A047);
-
 class _DashboardViewState extends ConsumerState<DashboardView> {
-  final key = GlobalKey<SuperGridState>();
-  final _isEditNotifier = ValueNotifier<bool>(false);
-  final _addedWidgetsNotifier = ValueNotifier<List<GridItem>>([]);
+  int _noticeCount = 0;
 
   @override
-  void dispose() {
-    _isEditNotifier.dispose();
-    _addedWidgetsNotifier.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    Future(() {
+      if (!mounted) return;
+      ref.read(authProvider.notifier).refresh();
+      _loadNotices();
+    });
   }
 
-  Widget _buildIsEdit(_IsEditWidgetBuilder builder) {
-    return ValueListenableBuilder(
-      valueListenable: _isEditNotifier,
-      builder: (_, isEdit, _) {
-        return builder(isEdit);
-      },
+  Future<void> _loadNotices() async {
+    final extras = await loadDashboardExtrasSafely(
+      fetchNotices: () => xboardApi.getNotices(),
+      fetchTrafficLogs: () async => const <XboardTrafficLog>[],
     );
+    if (!mounted || extras.notices == null) return;
+    setState(() => _noticeCount = extras.notices!.length);
   }
 
-  Future<void> _handleConnection() async {
+  Future<void> _handleRestartCore() async {
     final coreStatus = ref.read(coreStatusProvider);
-    if (coreStatus == CoreStatus.connecting) {
-      return;
-    }
+    if (coreStatus == CoreStatus.connecting) return;
     final tip = coreStatus == CoreStatus.connected
         ? context.appLocalizations.forceRestartCoreTip
         : context.appLocalizations.restartCoreTip;
     final res = await globalState.showMessage(message: TextSpan(text: tip));
-    if (res != true) {
-      return;
-    }
+    if (res != true) return;
     ref.read(coreActionProvider.notifier).restartCore();
   }
 
-  List<Widget> _buildActions(bool isEdit) {
-    final appLocalizations = context.appLocalizations;
-    return [
-      if (!isEdit) _buildCoreStatus(appLocalizations),
-      if (isEdit)
-        ValueListenableBuilder(
-          valueListenable: _addedWidgetsNotifier,
-          builder: (_, addedChildren, child) {
-            if (addedChildren.isEmpty) {
-              return Container();
-            }
-            return child!;
-          },
-          child: IconButton(
-            onPressed: () {
-              _showAddWidgetsModal();
-            },
-            icon: const Icon(Icons.add_circle),
-          ),
-        ),
-      FadeRotationScaleBox(
-        child: isEdit
-            // Editing is a mode you are already in, so its controls stay out in
-            // the open where they can be reached.
-            ? IconButton(
-                key: const ValueKey(true),
-                icon: const Icon(Icons.save, key: ValueKey('save-icon')),
-                onPressed: _handleUpdateIsEdit,
-              )
-            // Entering it is rare, so it lives behind the overflow rather than
-            // keeping a permanent pencil in the header of the page people look
-            // at most.
-            : CommonPopupBox(
-                key: const ValueKey(false),
-                popup: CommonPopupMenu(
-                  items: [
-                    PopupMenuItemData(
-                      icon: Icons.edit_outlined,
-                      label: appLocalizations.edit,
-                      onPressed: _handleUpdateIsEdit,
-                    ),
-                  ],
-                ),
-                targetBuilder: (open) {
-                  // Same treatment as the status mark: no ink, no reserved
-                  // tap target. The menu opening is the feedback, so a hover
-                  // circle only added a second highlight next to a mark that
-                  // deliberately has none.
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      open();
-                    },
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Icon(Icons.more_vert, size: 20),
-                    ),
-                  );
-                },
-              ),
-      ),
+  Future<void> _showLanguageSheet() async {
+    final l = context.appLocalizations;
+    final currentLocaleStr = ref.read(appSettingProvider).locale;
+    final currentLocale = utils.getLocaleForString(currentLocaleStr);
+    final options = <Locale?>[
+      null,
+      ...AppLocalizations.supportedLocales.where((loc) => loc.toString() != 'zh'),
     ];
-  }
-
-  /// Core status in the header.
-  ///
-  /// Healthy is a dot and nothing else. It used to be a filled green tick in a
-  /// circle, which was the loudest control on the dashboard while carrying the
-  /// least news — everything is fine — and read as an action waiting to be
-  /// taken rather than as a state.
-  ///
-  /// Connecting and disconnected keep the full labelled button. That is the
-  /// half worth being loud: it is the only place the app says a reconnect is in
-  /// progress, which attempt it is on, or that the core is down. Quietening
-  /// that too would have hidden the problem along with the noise.
-  Widget _buildCoreStatus(AppLocalizations appLocalizations) {
-    return Consumer(
-      builder: (_, ref, _) {
-        final coreStatus = ref.watch(coreStatusProvider);
-        return Tooltip(
-          message: appLocalizations.coreStatus,
-          child: FadeScaleBox(
-            alignment: Alignment.centerRight,
-            child: coreStatus == CoreStatus.connected
-                // A broadcast mark rather than a bare dot: it reads as "on
-                // air" instead of as a decoration, and being an IconButton like
-                // the overflow beside it means the two are spaced as siblings.
-                // The hand-built dot was a 10pt circle inside 12pt of padding,
-                // which left a gap far wider than the header's own rhythm.
-                // Static and state-coloured: green while the core is healthy.
-                // A GestureDetector rather than an IconButton, for two reasons -
-                // an IconButton reserves a 48pt tap target that pushed a wide
-                // channel between this and the overflow, and its ripple and
-                // hover made a status read as a button waiting to be pressed.
-                ? GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _handleConnection,
-                    // No horizontal padding at all. CommonScaffold's genActions
-                    // already separates actions by 4pt, so anything added here
-                    // is doubled on both sides of that gap - which is what kept
-                    // these two apart while their own padding kept shrinking.
-                    // Vertical padding stays, to keep the click target
-                    // comfortable without widening the glyph.
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Icon(
-                        Icons.broadcast_on_personal,
-                        size: 20,
-                        color: _coreHealthyColor,
-                      ),
-                    ),
-                  )
-                : FilledButton.icon(
-                    key: ValueKey(coreStatus),
-                    onPressed: _handleConnection,
-                    style: FilledButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      backgroundColor: switch (coreStatus) {
-                        CoreStatus.connecting => null,
-                        CoreStatus.connected => Colors.greenAccent,
-                        CoreStatus.disconnected => context.colorScheme.error,
-                      },
-                      foregroundColor: switch (coreStatus) {
-                        CoreStatus.connecting => null,
-                        CoreStatus.connected => switch (Theme.brightnessOf(
-                          context,
-                        )) {
-                          Brightness.light =>
-                            context.colorScheme.onSurfaceVariant,
-                          Brightness.dark => null,
-                        },
-                        CoreStatus.disconnected => context.colorScheme.onError,
-                      },
-                    ),
-                    icon: SizedBox(
-                      height: globalState.measure.bodyMediumHeight,
-                      width: globalState.measure.bodyMediumHeight,
-                      child: switch (coreStatus) {
-                        CoreStatus.connecting => Padding(
-                          padding: const EdgeInsets.all(2),
-                          child: CircularProgressIndicator(
-                            strokeWidth: 3,
-                            color: context.colorScheme.onPrimary,
-                            backgroundColor: Colors.transparent,
-                          ),
-                        ),
-                        CoreStatus.connected => const Icon(
-                          Icons.check_sharp,
-                          fontWeight: FontWeight.w900,
-                        ),
-                        CoreStatus.disconnected => const Icon(
-                          Icons.restart_alt_sharp,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      },
-                    ),
-                    label: Consumer(
-                      builder: (_, ref, _) {
-                        // While auto-reconnect is running, say so and show which
-                        // attempt this is. A bare "Connecting..." held for up to
-                        // five attempts across roughly three and a half minutes
-                        // is indistinguishable from a hang, which is exactly how
-                        // users read it.
-                        final attempt = ref.watch(reconnectAttemptProvider);
-                        return Text(switch (coreStatus) {
-                          CoreStatus.connecting when attempt > 0 =>
-                            appLocalizations.reconnecting(
-                              attempt,
-                              CoreAction.maxReconnectAttempts,
-                            ),
-                          CoreStatus.connecting => appLocalizations.connecting,
-                          CoreStatus.connected => appLocalizations.connected,
-                          CoreStatus.disconnected =>
-                            appLocalizations.disconnected,
-                        });
-                      },
-                    ),
-                  ),
-          ),
-        );
-      },
-    );
-  }
-
-  void _showAddWidgetsModal() {
-    showSheet(
-      builder: (_) {
-        return ValueListenableBuilder(
-          valueListenable: _addedWidgetsNotifier,
-          builder: (_, value, _) {
-            return AdaptiveSheetScaffold(
-              body: _AddDashboardWidgetModal(
-                items: value,
-                onAdd: (gridItem) {
-                  key.currentState?.handleAdd(gridItem);
-                },
-              ),
-              title: context.appLocalizations.add,
+    await showSheet(
+      context: context,
+      builder: (_) => AdaptiveSheetScaffold(
+        title: l.language,
+        body: ListView.separated(
+          padding: const EdgeInsets.all(12),
+          itemCount: options.length,
+          separatorBuilder: (_, _) => const Divider(height: 0),
+          itemBuilder: (ctx, index) {
+            final loc = options[index];
+            final label = loc == null
+                ? ctx.appLocalizations.defaultText
+                : localizedMessageByKey(ctx.appLocalizations, loc.toString());
+            final selected = loc == currentLocale;
+            return ListTile(
+              title: Text(label),
+              trailing: selected
+                  ? Icon(
+                      Icons.check_rounded,
+                      color: Theme.of(ctx).colorScheme.primary,
+                    )
+                  : null,
+              onTap: () {
+                ref
+                    .read(appSettingProvider.notifier)
+                    .update((state) => state.copyWith(locale: loc?.toString()));
+                Navigator.of(ctx).pop();
+              },
             );
           },
-        );
-      },
-      context: context,
-    );
-  }
-
-  Future<void> _handleUpdateIsEdit() async {
-    if (_isEditNotifier.value == true) {
-      await _handleSave();
-    }
-    _isEditNotifier.value = !_isEditNotifier.value;
-  }
-
-  Future<void> _handleSave() async {
-    final currentState = key.currentState;
-    if (currentState == null) {
-      return;
-    }
-    if (mounted && currentState.children.isNotEmpty) {
-      await currentState.isTransformCompleter;
-      final dashboardWidgets = currentState.children
-          .map((item) => DashboardWidget.getDashboardWidget(item))
-          .toList();
-      ref
-          .read(appSettingProvider.notifier)
-          .update(
-            (state) => state.copyWith(dashboardWidgets: dashboardWidgets),
-          );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final dashboardState = ref.watch(dashboardStateProvider);
-    final columns = max(4 * ((dashboardState.contentWidth / 280).ceil()), 8);
-    final spacing = 14.mAp;
-    final children = [
-      ...dashboardState.dashboardWidgets
-          .where(
-            (item) => item.platforms.contains(SupportPlatform.currentPlatform),
-          )
-          .map((item) => item.widget),
-    ];
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _addedWidgetsNotifier.value = DashboardWidget.values
-          .where(
-            (item) =>
-                !children.contains(item.widget) &&
-                item.platforms.contains(SupportPlatform.currentPlatform),
-          )
-          .map((item) => item.widget)
-          .toList();
-    });
-    return _buildIsEdit(
-      (isEdit) => CommonScaffold(
-        // Plain title kept as the fallback the edit/search modes fall back to.
-        title: context.appLocalizations.dashboard,
-        titleWidget: const DashboardTitle(),
-        actions: _buildActions(isEdit),
-        floatingActionButton: const StartButton(),
-        // No scrollbar down the dashboard. It is a grid of cards that the user
-        // arranges, and a track pinned to the right edge sat over that layout
-        // permanently, in the one place where the page is meant to look settled.
-        // Scrolling still works by wheel, trackpad and drag; the bar is the only
-        // thing gone. HiddenBarScrollBehavior already existed for this - the
-        // proxies list uses it for the same reason.
-        body: ScrollConfiguration(
-          behavior: HiddenBarScrollBehavior(),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16).copyWith(bottom: 88),
-              child: isEdit
-                  ? SystemBackBlock(
-                      child: CommonPopScope(
-                        child: SuperGrid(
-                          key: key,
-                          crossAxisCount: columns,
-                          crossAxisSpacing: spacing,
-                          mainAxisSpacing: spacing,
-                          children: children,
-                          onUpdate: () {
-                            _handleSave();
-                          },
-                        ),
-                        onPop: (context) {
-                          _handleUpdateIsEdit();
-                          return false;
-                        },
-                      ),
-                    )
-                  : Grid(
-                      crossAxisCount: columns,
-                      crossAxisSpacing: spacing,
-                      mainAxisSpacing: spacing,
-                      children: children,
-                    ),
-            ),
-          ),
         ),
       ),
     );
   }
-}
 
-class _AddDashboardWidgetModal extends StatelessWidget {
-  final List<GridItem> items;
-  final Function(GridItem item) onAdd;
-
-  const _AddDashboardWidgetModal({required this.items, required this.onAdd});
+  void _pushPage(Widget page) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
 
   @override
   Widget build(BuildContext context) {
-    return DeferredPointerHandler(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Grid(
-          crossAxisCount: 8,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          children: items
-              .map(
-                (item) => item.wrap(
-                  builder: (child) {
-                    return _AddedContainer(
-                      onAdd: () {
-                        onAdd(item);
-                      },
-                      child: child,
+    final theme = Theme.of(context);
+    final isLight = theme.brightness == Brightness.light;
+    final l = context.appLocalizations;
+    final coreStatus = ref.watch(coreStatusProvider);
+    final attempt = ref.watch(reconnectAttemptProvider);
+    final isMobile = ref.watch(isMobileViewProvider);
+
+    return Scaffold(
+      backgroundColor: theme.colorScheme.surface,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Top toolbar: core status on left if degraded/reconnecting; clean
+            // action icons + System Proxy toggle on right.
+            Padding(
+              padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 12, 18, 4),
+              child: Row(
+                children: [
+                  if (isMobile) ...[
+                    Image.asset(
+                      'assets/images/icon.png',
+                      width: 24,
+                      height: 24,
+                      filterQuality: FilterQuality.medium,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      appName,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                  if (coreStatus != CoreStatus.connected) ...[
+                    if (isMobile) const SizedBox(width: 10),
+                    _CoreWarningChip(
+                      coreStatus: coreStatus,
+                      attempt: attempt,
+                      onTap: _handleRestartCore,
+                    ),
+                  ],
+                  const Spacer(),
+                  _ToolbarIconButton(
+                    tooltip: l.language,
+                    icon: Icons.translate_rounded,
+                    onTap: _showLanguageSheet,
+                  ),
+                  if (system.isDesktop) ...[
+                    const SizedBox(width: 4),
+                    _ToolbarSystemProxyToggle(),
+                  ],
+                  const SizedBox(width: 2),
+                  _ToolbarIconButton(
+                    tooltip: l.giftCardTitle,
+                    icon: Icons.card_giftcard_outlined,
+                    onTap: () => _pushPage(const GiftCardView()),
+                  ),
+                  _ToolbarIconButton(
+                    tooltip: l.theme,
+                    icon: Icons.palette_outlined,
+                    onTap: () => _pushPage(const ThemeView()),
+                  ),
+                  _ToolbarIconButton(
+                    tooltip: l.announcements,
+                    icon: Icons.notifications_none_rounded,
+                    showBadge: _noticeCount > 0,
+                    onTap: () => showNoticesSheet(context),
+                  ),
+                  _ToolbarIconButton(
+                    tooltip: l.settings,
+                    icon: Icons.tune_rounded,
+                    onTap: () => _pushPage(const SettingsView()),
+                  ),
+                ],
+              ),
+            ),
+            // Centered hero stack
+            Expanded(
+              child: ScrollConfiguration(
+                behavior: HiddenBarScrollBehavior(),
+                child: LayoutBuilder(
+                  builder: (_, constraints) {
+                    return SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(
+                        isMobile ? 16 : 32,
+                        12,
+                        isMobile ? 16 : 32,
+                        24,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: (constraints.maxHeight - 36).clamp(
+                            0.0,
+                            double.infinity,
+                          ),
+                        ),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 660),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                const HeroConnectButton(),
+                                const SizedBox(height: 16),
+                                const HeroStatusPill(),
+                                const SizedBox(height: 22),
+                                const HeroModeBar(),
+                                const SizedBox(height: 22),
+                                const HeroNodeCard(),
+                                const SizedBox(height: 14),
+                                const HeroSpeedCards(),
+                                if (isLight) const SizedBox(height: 4),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     );
                   },
                 ),
-              )
-              .toList(),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _AddedContainer extends StatefulWidget {
-  final Widget child;
-  final VoidCallback onAdd;
+class _ToolbarIconButton extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool showBadge;
 
-  const _AddedContainer({required this.child, required this.onAdd});
-
-  @override
-  State<_AddedContainer> createState() => _AddedContainerState();
-}
-
-class _AddedContainerState extends State<_AddedContainer> {
-  @override
-  void initState() {
-    super.initState();
-  }
-
-  @override
-  void didUpdateWidget(_AddedContainer oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.child != widget.child) {}
-  }
-
-  Future<void> _handleAdd() async {
-    widget.onAdd();
-  }
-
-  @override
-  void dispose() {
-    super.dispose();
-  }
+  const _ToolbarIconButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
+    this.showBadge = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        ActivateBox(child: widget.child),
-        Positioned(
-          top: -8,
-          right: -8,
-          child: DeferPointer(
-            child: SizedBox(
-              width: 24,
-              height: 24,
-              child: IconButton.filled(
-                iconSize: 20,
-                padding: const EdgeInsets.all(2),
-                onPressed: _handleAdd,
-                icon: const Icon(Icons.add),
+    final theme = Theme.of(context);
+    return IconButton(
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+      onPressed: onTap,
+      icon: Badge(
+        isLabelVisible: showBadge,
+        smallSize: 7,
+        backgroundColor: theme.colorScheme.primary,
+        child: Icon(
+          icon,
+          size: 20,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
+class _ToolbarSystemProxyToggle extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final l = context.appLocalizations;
+    final systemProxy = ref.watch(
+      networkSettingProvider.select((state) => state.systemProxy),
+    );
+    return Tooltip(
+      message: l.systemProxy,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, right: 4),
+            child: Text(
+              l.systemProxy,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w500,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),
+          SizedBox(
+            height: 26,
+            child: FittedBox(
+              fit: BoxFit.contain,
+              child: Switch(
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                value: systemProxy,
+                onChanged: (value) {
+                  ref
+                      .read(networkSettingProvider.notifier)
+                      .update((state) => state.copyWith(systemProxy: value));
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CoreWarningChip extends StatelessWidget {
+  final CoreStatus coreStatus;
+  final int attempt;
+  final VoidCallback onTap;
+
+  const _CoreWarningChip({
+    required this.coreStatus,
+    required this.attempt,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l = context.appLocalizations;
+    final label = switch (coreStatus) {
+      CoreStatus.connecting when attempt > 0 => l.reconnecting(
+        attempt,
+        CoreAction.maxReconnectAttempts,
+      ),
+      CoreStatus.connecting => l.connecting,
+      CoreStatus.disconnected => l.disconnected,
+      CoreStatus.connected => l.connected,
+    };
+    final bg = coreStatus == CoreStatus.disconnected
+        ? theme.colorScheme.errorContainer
+        : theme.colorScheme.secondaryContainer;
+    final fg = coreStatus == CoreStatus.disconnected
+        ? theme.colorScheme.onErrorContainer
+        : theme.colorScheme.onSecondaryContainer;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(20),
         ),
-      ],
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (coreStatus == CoreStatus.connecting)
+              SizedBox.square(
+                dimension: 12,
+                child: CircularProgressIndicator(strokeWidth: 2, color: fg),
+              )
+            else
+              Icon(Icons.restart_alt_rounded, size: 14, color: fg),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

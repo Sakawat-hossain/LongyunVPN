@@ -145,7 +145,6 @@ class WindowHeader extends StatefulWidget {
 
 class _WindowHeaderState extends State<WindowHeader> {
   final isMaximizedNotifier = ValueNotifier<bool>(false);
-  final isPinNotifier = ValueNotifier<bool>(false);
 
   @override
   void initState() {
@@ -155,13 +154,11 @@ class _WindowHeaderState extends State<WindowHeader> {
 
   Future<void> _initNotifier() async {
     isMaximizedNotifier.value = await windowManager.isMaximized();
-    isPinNotifier.value = await windowManager.isAlwaysOnTop();
   }
 
   @override
   void dispose() {
     isMaximizedNotifier.dispose();
-    isPinNotifier.dispose();
     super.dispose();
   }
 
@@ -181,65 +178,60 @@ class _WindowHeaderState extends State<WindowHeader> {
     isMaximizedNotifier.value = await windowManager.isMaximized();
   }
 
-  Future<void> _updatePin() async {
-    final isAlwaysOnTop = await windowManager.isAlwaysOnTop();
-    await windowManager.setAlwaysOnTop(!isAlwaysOnTop);
-    isPinNotifier.value = await windowManager.isAlwaysOnTop();
-  }
-
-  Widget _buildActions() {
+  Widget _buildActions(BuildContext context) {
+    final isLight = Theme.brightnessOf(context) == Brightness.light;
+    final defaultIconColor = isLight
+        ? const Color(0xFF4B5563)
+        : context.colorScheme.onSurfaceVariant;
+    final hoverFill = isLight
+        ? Colors.black.withValues(alpha: 0.06)
+        : Colors.white.withValues(alpha: 0.08);
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
-          onPressed: () async {
-            _updatePin();
-          },
-          icon: ValueListenableBuilder(
-            valueListenable: isPinNotifier,
-            builder: (_, value, _) {
-              return value
-                  ? const Icon(Icons.push_pin)
-                  : const Icon(Icons.push_pin_outlined);
-            },
-          ),
+        _WindowCaptionButton(
+          onTap: () => windowManager.minimize(),
+          hoverColor: hoverFill,
+          child: Icon(Icons.remove_rounded, size: 17, color: defaultIconColor),
         ),
-        IconButton(
-          onPressed: () {
-            windowManager.minimize();
-          },
-          icon: const Icon(Icons.remove),
-        ),
-        IconButton(
-          onPressed: () async {
-            _updateMaximized();
-          },
-          icon: ValueListenableBuilder(
+        _WindowCaptionButton(
+          onTap: _updateMaximized,
+          hoverColor: hoverFill,
+          child: ValueListenableBuilder<bool>(
             valueListenable: isMaximizedNotifier,
-            builder: (_, value, _) {
-              return value
-                  ? const Icon(Icons.filter_none, size: 20)
-                  : const Icon(Icons.crop_square);
+            builder: (_, maximized, _) {
+              return Icon(
+                maximized
+                    ? Icons.filter_none_rounded
+                    : Icons.crop_square_rounded,
+                size: maximized ? 14 : 15,
+                color: defaultIconColor,
+              );
             },
           ),
         ),
-        IconButton(
-          onPressed: () {
+        _WindowCaptionButton(
+          onTap: () {
             globalState.rootRef
                 .read(systemActionProvider.notifier)
                 .handleBackOrExit();
           },
-          icon: const Icon(Icons.close),
+          hoverColor: appBrandColor.withValues(alpha: 0.14),
+          hoverIconColor: appBrandColor,
+          child: Icon(Icons.close_rounded, size: 17, color: defaultIconColor),
         ),
-        // const SizedBox(
-        //   width: 8,
-        // ),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isLight = Theme.brightnessOf(context) == Brightness.light;
+    final headerColor = isLight
+        ? const Color(0xFFF6F7F9)
+        : context.colorScheme.surface;
     return Material(
+      color: headerColor,
       child: Stack(
         alignment: AlignmentDirectional.center,
         children: [
@@ -252,7 +244,16 @@ class _WindowHeaderState extends State<WindowHeader> {
                 _updateMaximized();
               },
               child: Container(
-                color: context.colorScheme.secondary.opacity15,
+                decoration: BoxDecoration(
+                  color: headerColor,
+                  border: Border(
+                    bottom: BorderSide(
+                      color: context.colorScheme.outlineVariant.withValues(
+                        alpha: isLight ? 0.35 : 0.25,
+                      ),
+                    ),
+                  ),
+                ),
                 alignment: Alignment.centerLeft,
                 height: kHeaderHeight,
               ),
@@ -270,9 +271,58 @@ class _WindowHeaderState extends State<WindowHeader> {
               left: 0,
               child: IgnorePointer(child: _WindowTitle()),
             ),
-            Positioned(right: 0, child: _buildActions()),
+            Positioned(right: 0, child: _buildActions(context)),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _WindowCaptionButton extends StatefulWidget {
+  final VoidCallback onTap;
+  final Color hoverColor;
+  final Color? hoverIconColor;
+  final Widget child;
+
+  const _WindowCaptionButton({
+    required this.onTap,
+    required this.hoverColor,
+    this.hoverIconColor,
+    required this.child,
+  });
+
+  @override
+  State<_WindowCaptionButton> createState() => _WindowCaptionButtonState();
+}
+
+class _WindowCaptionButtonState extends State<_WindowCaptionButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = (_hovered && widget.hoverIconColor != null && widget.child is Icon)
+        ? Icon(
+            (widget.child as Icon).icon,
+            size: (widget.child as Icon).size,
+            color: widget.hoverIconColor,
+          )
+        : widget.child;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          width: 44,
+          height: kHeaderHeight,
+          color: _hovered ? widget.hoverColor : Colors.transparent,
+          alignment: Alignment.center,
+          child: child,
+        ),
       ),
     );
   }

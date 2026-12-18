@@ -2751,4 +2751,77 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get preferencesSaved => 'পছন্দসমূহ সংরক্ষিত হয়েছে';
+
+  @override
+  String get home => 'হোম';
+
+  @override
+  String get buyPlan => 'প্ল্যান কিনুন';
+
+  @override
+  String get nodes => 'সার্ভার';
+
+  @override
+  String get traffic => 'ট্র্যাফিক';
+
+  @override
+  String get inviteAndEarn => 'আমন্ত্রণ ও আয়';
+
+  @override
+  String get support => 'সাপোর্ট';
+
+  @override
+  String get notConnected => 'সংযুক্ত নয়';
+
+  @override
+  String get ruleMode => 'রুল মোড';
+
+  @override
+  String get globalMode => 'গ্লোবাল মোড';
+
+  @override
+  String get tunMode => 'TUN মোড';
+
+  @override
+  String get switchNode => 'সার্ভার বদলান';
+
+  @override
+  String get downloadSpeed => 'ডাউনলোড গতি';
+
+  @override
+  String get uploadSpeed => 'আপলোড গতি';
+
+  @override
+  String get smartConnect => 'স্মার্ট কানেক্ট';
+
+  @override
+  String get untested => 'পরীক্ষিত নয়';
+
+  @override
+  String get noNodeSelected => 'কোনো সার্ভার নির্বাচিত নয়';
+
+  @override
+  String get viewAllNodes => 'সব সার্ভার দেখুন';
+
+  @override
+  String get logOutConfirm =>
+      'অ্যাকাউন্ট থেকে লগ আউট করে এই ডিভাইসের সিঙ্ক করা সাবস্ক্রিপশন প্রোফাইল মুছে ফেলবেন?';
+
+  @override
+  String get subscriptionRefreshed => 'সাবস্ক্রিপশন রিফ্রেশ হয়েছে';
+
+  @override
+  String get dailyUsageHistory => 'দৈনিক ব্যবহারের ইতিহাস';
+
+  @override
+  String get sessionTraffic => 'সেশন ট্র্যাফিক';
+
+  @override
+  String get giftCardTitle => 'গিফট কার্ড';
+
+  @override
+  String get collapseSidebar => 'সাইডবার গুটিয়ে নিন';
+
+  @override
+  String get expandSidebar => 'সাইডবার প্রসারিত করুন';
 }

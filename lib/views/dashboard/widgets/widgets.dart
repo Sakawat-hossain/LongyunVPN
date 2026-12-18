@@ -1,4 +1,8 @@
 export 'dashboard_title.dart';
+export 'hero_connect_button.dart';
+export 'hero_mode_bar.dart';
+export 'hero_node_card.dart';
+export 'hero_speed_cards.dart';
 export 'intranet_ip.dart';
 export 'network_detection.dart';
 export 'network_speed.dart';

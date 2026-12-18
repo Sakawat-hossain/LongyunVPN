@@ -2736,4 +2736,77 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get preferencesSaved => 'Đã lưu tùy chọn';
+
+  @override
+  String get home => 'Trang chủ';
+
+  @override
+  String get buyPlan => 'Mua gói';
+
+  @override
+  String get nodes => 'Máy chủ';
+
+  @override
+  String get traffic => 'Lưu lượng';
+
+  @override
+  String get inviteAndEarn => 'Mời & Kiếm thưởng';
+
+  @override
+  String get support => 'Hỗ trợ';
+
+  @override
+  String get notConnected => 'Chưa kết nối';
+
+  @override
+  String get ruleMode => 'Theo quy tắc';
+
+  @override
+  String get globalMode => 'Toàn cục';
+
+  @override
+  String get tunMode => 'Chế độ TUN';
+
+  @override
+  String get switchNode => 'Đổi máy chủ';
+
+  @override
+  String get downloadSpeed => 'Tốc độ tải xuống';
+
+  @override
+  String get uploadSpeed => 'Tốc độ tải lên';
+
+  @override
+  String get smartConnect => 'Kết nối thông minh';
+
+  @override
+  String get untested => 'Chưa đo';
+
+  @override
+  String get noNodeSelected => 'Chưa chọn máy chủ';
+
+  @override
+  String get viewAllNodes => 'Xem tất cả máy chủ';
+
+  @override
+  String get logOutConfirm =>
+      'Đăng xuất và xóa hồ sơ đăng ký đã đồng bộ trên thiết bị này?';
+
+  @override
+  String get subscriptionRefreshed => 'Đã làm mới gói đăng ký';
+
+  @override
+  String get dailyUsageHistory => 'Lịch sử lưu lượng ngày';
+
+  @override
+  String get sessionTraffic => 'Lưu lượng phiên';
+
+  @override
+  String get giftCardTitle => 'Thẻ quà tặng';
+
+  @override
+  String get collapseSidebar => 'Thu gọn thanh bên';
+
+  @override
+  String get expandSidebar => 'Mở rộng thanh bên';
 }

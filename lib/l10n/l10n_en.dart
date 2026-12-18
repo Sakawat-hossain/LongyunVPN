@@ -2723,4 +2723,77 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get preferencesSaved => 'Preferences saved';
+
+  @override
+  String get home => 'Home';
+
+  @override
+  String get buyPlan => 'Buy Plan';
+
+  @override
+  String get nodes => 'Nodes';
+
+  @override
+  String get traffic => 'Traffic';
+
+  @override
+  String get inviteAndEarn => 'Invite & Earn';
+
+  @override
+  String get support => 'Support';
+
+  @override
+  String get notConnected => 'Not connected';
+
+  @override
+  String get ruleMode => 'Rule Mode';
+
+  @override
+  String get globalMode => 'Global Mode';
+
+  @override
+  String get tunMode => 'TUN Mode';
+
+  @override
+  String get switchNode => 'Switch Node';
+
+  @override
+  String get downloadSpeed => 'Download Speed';
+
+  @override
+  String get uploadSpeed => 'Upload Speed';
+
+  @override
+  String get smartConnect => 'Smart Connect';
+
+  @override
+  String get untested => 'Untested';
+
+  @override
+  String get noNodeSelected => 'No node selected';
+
+  @override
+  String get viewAllNodes => 'View all nodes';
+
+  @override
+  String get logOutConfirm =>
+      'Log out of your account and remove this device\'s synced subscription profile?';
+
+  @override
+  String get subscriptionRefreshed => 'Subscription refreshed';
+
+  @override
+  String get dailyUsageHistory => 'Daily usage history';
+
+  @override
+  String get sessionTraffic => 'Session traffic';
+
+  @override
+  String get giftCardTitle => 'Gift Card';
+
+  @override
+  String get collapseSidebar => 'Collapse sidebar';
+
+  @override
+  String get expandSidebar => 'Expand sidebar';
 }

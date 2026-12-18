@@ -161,22 +161,51 @@ class ApplicationState extends ConsumerState<Application> {
           locale: utils.getLocaleForString(locale),
           supportedLocales: AppLocalizations.supportedLocales,
           themeMode: themeProps.themeMode,
-          theme: ThemeData(
-            useMaterial3: true,
-            pageTransitionsTheme: _pageTransitionsTheme,
-            colorScheme: _getAppColorScheme(
+          theme: () {
+            final baseScheme = _getAppColorScheme(
               brightness: Brightness.light,
               primaryColor: themeProps.primaryColor,
-            ),
-          ),
-          darkTheme: ThemeData(
-            useMaterial3: true,
-            pageTransitionsTheme: _pageTransitionsTheme,
-            colorScheme: _getAppColorScheme(
+            );
+            final lightScheme = baseScheme.copyWith(
+              surface: const Color(0xFFF6F7F9),
+              surfaceContainerLowest: Colors.white,
+              surfaceContainerLow: Colors.white,
+              surfaceContainer: Colors.white,
+              surfaceContainerHigh: const Color(0xFFF1F3F6),
+              surfaceContainerHighest: const Color(0xFFE8EBEF),
+            );
+            return ThemeData(
+              useMaterial3: true,
+              pageTransitionsTheme: _pageTransitionsTheme,
+              colorScheme: lightScheme,
+              scaffoldBackgroundColor: const Color(0xFFF6F7F9),
+            );
+          }(),
+          darkTheme: () {
+            final baseScheme = _getAppColorScheme(
               brightness: Brightness.dark,
               primaryColor: themeProps.primaryColor,
-            ).toPureBlack(themeProps.pureBlack),
-          ),
+            ).toPureBlack(themeProps.pureBlack);
+            final darkSurface = themeProps.pureBlack
+                ? Colors.black
+                : const Color(0xFF111318);
+            final darkScheme = themeProps.pureBlack
+                ? baseScheme
+                : baseScheme.copyWith(
+                    surface: darkSurface,
+                    surfaceContainerLowest: const Color(0xFF0C0E12),
+                    surfaceContainerLow: const Color(0xFF161920),
+                    surfaceContainer: const Color(0xFF161920),
+                    surfaceContainerHigh: const Color(0xFF1E222B),
+                    surfaceContainerHighest: const Color(0xFF262B36),
+                  );
+            return ThemeData(
+              useMaterial3: true,
+              pageTransitionsTheme: _pageTransitionsTheme,
+              colorScheme: darkScheme,
+              scaffoldBackgroundColor: darkScheme.surface,
+            );
+          }(),
           home: child!,
         );
       },

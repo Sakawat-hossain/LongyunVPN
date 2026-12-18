@@ -1,6 +1,7 @@
 export 'about.dart';
 export 'access.dart';
 export 'account.dart';
+export 'account_center.dart';
 export 'application_setting.dart';
 export 'backup_and_restore.dart';
 export 'config/config.dart';
@@ -15,3 +16,4 @@ export 'profiles/profiles.dart';
 export 'proxies/proxies.dart';
 export 'resources.dart';
 export 'tools.dart';
+export 'traffic_details.dart';

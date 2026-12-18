@@ -2600,6 +2600,78 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get preferencesSaved => '偏好设置已保存';
+
+  @override
+  String get home => '加速主页';
+
+  @override
+  String get buyPlan => '购买套餐';
+
+  @override
+  String get nodes => '节点状态';
+
+  @override
+  String get traffic => '流量详情';
+
+  @override
+  String get inviteAndEarn => '邀请推广';
+
+  @override
+  String get support => '在线客服';
+
+  @override
+  String get notConnected => '未加速';
+
+  @override
+  String get ruleMode => '规则模式';
+
+  @override
+  String get globalMode => '全局模式';
+
+  @override
+  String get tunMode => 'TUN模式';
+
+  @override
+  String get switchNode => '切换节点';
+
+  @override
+  String get downloadSpeed => '下载速度';
+
+  @override
+  String get uploadSpeed => '上传速度';
+
+  @override
+  String get smartConnect => '智能连接';
+
+  @override
+  String get untested => '未测速';
+
+  @override
+  String get noNodeSelected => '未选择节点';
+
+  @override
+  String get viewAllNodes => '查看全部节点';
+
+  @override
+  String get logOutConfirm => '确定退出登录并移除本设备已同步的订阅配置吗？';
+
+  @override
+  String get subscriptionRefreshed => '订阅已刷新';
+
+  @override
+  String get dailyUsageHistory => '每日流量明细';
+
+  @override
+  String get sessionTraffic => '本次会话流量';
+
+  @override
+  String get giftCardTitle => '礼品卡兑换';
+
+  @override
+  String get collapseSidebar => '收起侧边栏';
+
+  @override
+  String get expandSidebar => '展开侧边栏';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -5198,6 +5270,78 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get preferencesSaved => '偏好设置已保存';
+
+  @override
+  String get home => '加速主页';
+
+  @override
+  String get buyPlan => '购买套餐';
+
+  @override
+  String get nodes => '节点状态';
+
+  @override
+  String get traffic => '流量详情';
+
+  @override
+  String get inviteAndEarn => '邀请推广';
+
+  @override
+  String get support => '在线客服';
+
+  @override
+  String get notConnected => '未加速';
+
+  @override
+  String get ruleMode => '规则模式';
+
+  @override
+  String get globalMode => '全局模式';
+
+  @override
+  String get tunMode => 'TUN模式';
+
+  @override
+  String get switchNode => '切换节点';
+
+  @override
+  String get downloadSpeed => '下载速度';
+
+  @override
+  String get uploadSpeed => '上传速度';
+
+  @override
+  String get smartConnect => '智能连接';
+
+  @override
+  String get untested => '未测速';
+
+  @override
+  String get noNodeSelected => '未选择节点';
+
+  @override
+  String get viewAllNodes => '查看全部节点';
+
+  @override
+  String get logOutConfirm => '确定退出登录并移除本设备已同步的订阅配置吗？';
+
+  @override
+  String get subscriptionRefreshed => '订阅已刷新';
+
+  @override
+  String get dailyUsageHistory => '每日流量明细';
+
+  @override
+  String get sessionTraffic => '本次会话流量';
+
+  @override
+  String get giftCardTitle => '礼品卡兑换';
+
+  @override
+  String get collapseSidebar => '收起侧边栏';
+
+  @override
+  String get expandSidebar => '展开侧边栏';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -7830,4 +7974,76 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get preferencesSaved => '偏好設定已儲存';
+
+  @override
+  String get home => '加速主頁';
+
+  @override
+  String get buyPlan => '購買方案';
+
+  @override
+  String get nodes => '節點狀態';
+
+  @override
+  String get traffic => '流量詳情';
+
+  @override
+  String get inviteAndEarn => '邀請推廣';
+
+  @override
+  String get support => '線上客服';
+
+  @override
+  String get notConnected => '未連線';
+
+  @override
+  String get ruleMode => '規則模式';
+
+  @override
+  String get globalMode => '全域模式';
+
+  @override
+  String get tunMode => 'TUN 模式';
+
+  @override
+  String get switchNode => '切換節點';
+
+  @override
+  String get downloadSpeed => '下載速度';
+
+  @override
+  String get uploadSpeed => '上傳速度';
+
+  @override
+  String get smartConnect => '智慧連線';
+
+  @override
+  String get untested => '未測速';
+
+  @override
+  String get noNodeSelected => '未選擇節點';
+
+  @override
+  String get viewAllNodes => '檢視全部節點';
+
+  @override
+  String get logOutConfirm => '確定登出帳號並移除此裝置已同步的訂閱設定檔嗎？';
+
+  @override
+  String get subscriptionRefreshed => '訂閱已重新整理';
+
+  @override
+  String get dailyUsageHistory => '每日流量明細';
+
+  @override
+  String get sessionTraffic => '本次工作階段流量';
+
+  @override
+  String get giftCardTitle => '禮品卡兌換';
+
+  @override
+  String get collapseSidebar => '收合側邊欄';
+
+  @override
+  String get expandSidebar => '展開側邊欄';
 }
