@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -148,6 +149,25 @@ android {
 androidComponents {
     onVariants(selector().withFlavor("distribution" to "play")) { variant ->
         variant.packaging.jniLibs.useLegacyPackaging.set(false)
+    }
+}
+
+// Automatically inject PLAY_STORE=true when building the `play` flavor (so
+// Android Studio's Generate Signed App Bundle -> playRelease gets the exact
+// Play-compliant Dart configuration even without CLI --dart-define flags).
+tasks.withType<com.flutter.gradle.tasks.FlutterTask>().configureEach {
+    if (flavor == "play") {
+        val playDefine = Base64.getEncoder()
+            .encodeToString("PLAY_STORE=true".toByteArray(Charsets.UTF_8))
+        val existing = dartDefines
+            ?.split(",")
+            ?.filter { it.isNotBlank() }
+            ?.toMutableList()
+            ?: mutableListOf()
+        if (!existing.contains(playDefine)) {
+            existing.add(playDefine)
+        }
+        dartDefines = existing.joinToString(",")
     }
 }
 
