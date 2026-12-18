@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
+import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 
@@ -99,12 +100,33 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
             builder: (_, _) {
               final t = _toggleController.value.clamp(0.0, 1.0);
               final pulse = _pulseController.value;
-              final haloAlpha = ((isLight ? 0.28 : 0.38) + 0.14 * pulse) * t;
+              final haloAlpha = ((isLight ? 0.24 : 0.34) + 0.14 * pulse) * t;
+              final outerOrbitalSize = 182.0 + (2.0 * pulse * t);
+              final middleOrbitalSize = 156.0 + (1.5 * pulse * t);
+              final orbitalOuterColor = Color.lerp(
+                theme.colorScheme.outlineVariant.withValues(
+                  alpha: isLight ? 0.22 : 0.14,
+                ),
+                primary.withValues(alpha: (isLight ? 0.18 : 0.24) + 0.06 * pulse),
+                t,
+              )!;
+              final orbitalMiddleColor = Color.lerp(
+                theme.colorScheme.outlineVariant.withValues(
+                  alpha: isLight ? 0.32 : 0.22,
+                ),
+                primary.withValues(alpha: (isLight ? 0.32 : 0.42) + 0.08 * pulse),
+                t,
+              )!;
               final outerRingColor = Color.lerp(
                 isLight
                     ? const Color(0xFFEAECEF)
                     : theme.colorScheme.surfaceContainerHighest,
-                primary.withValues(alpha: isLight ? 0.24 : 0.34),
+                primary.withValues(alpha: isLight ? 0.16 : 0.24),
+                t,
+              )!;
+              final innerRingBorder = Color.lerp(
+                Colors.transparent,
+                primary.withValues(alpha: isLight ? 0.65 : 0.80),
                 t,
               )!;
               final innerFill = Color.lerp(
@@ -129,48 +151,102 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
                 onTap: _handleToggle,
                 child: MouseRegion(
                   cursor: SystemMouseCursors.click,
-                  child: Container(
-                    width: 136,
-                    height: 136,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: outerRingColor,
-                      boxShadow: [
-                        if (t > 0.01) ...[
-                          BoxShadow(
-                            color: primary.withValues(alpha: haloAlpha),
-                            blurRadius: 30 + 14 * pulse,
-                            spreadRadius: 4 + 6 * pulse,
-                          ),
-                          BoxShadow(
-                            color: primary.withValues(alpha: 0.20 * t),
-                            blurRadius: 14,
-                            spreadRadius: 1,
-                          ),
-                        ] else
-                          BoxShadow(
-                            color: Colors.black.withValues(
-                              alpha: isLight ? 0.06 : 0.28,
+                  child: SizedBox.square(
+                    dimension: 184,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        if (t > 0.01)
+                          Container(
+                            width: 184,
+                            height: 184,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                colors: [
+                                  primary.withValues(
+                                    alpha: (isLight ? 0.22 : 0.30) * t,
+                                  ),
+                                  primary.withValues(
+                                    alpha: (isLight ? 0.06 : 0.10) * t,
+                                  ),
+                                  primary.withValues(alpha: 0.0),
+                                ],
+                                stops: const [0.45, 0.78, 1.0],
+                              ),
                             ),
-                            blurRadius: 22,
-                            offset: const Offset(0, 8),
                           ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.all(11),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: innerFill,
-                        border: Border.all(color: borderColor, width: 3),
-                      ),
-                      child: Center(
-                        child: Icon(
-                          Icons.power_settings_new_rounded,
-                          size: 44,
-                          color: iconColor,
+                        Container(
+                          width: outerOrbitalSize,
+                          height: outerOrbitalSize,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: orbitalOuterColor,
+                              width: 1.2,
+                            ),
+                          ),
                         ),
-                      ),
+                        Container(
+                          width: middleOrbitalSize,
+                          height: middleOrbitalSize,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: orbitalMiddleColor,
+                              width: 1.4,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          width: 132,
+                          height: 132,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: outerRingColor,
+                            border: Border.all(
+                              color: innerRingBorder,
+                              width: 1.5,
+                            ),
+                            boxShadow: [
+                              if (t > 0.01) ...[
+                                BoxShadow(
+                                  color: primary.withValues(alpha: haloAlpha),
+                                  blurRadius: 28 + 12 * pulse,
+                                  spreadRadius: 3 + 4 * pulse,
+                                ),
+                                BoxShadow(
+                                  color: primary.withValues(alpha: 0.18 * t),
+                                  blurRadius: 12,
+                                  spreadRadius: 1,
+                                ),
+                              ] else
+                                BoxShadow(
+                                  color: Colors.black.withValues(
+                                    alpha: isLight ? 0.06 : 0.28,
+                                  ),
+                                  blurRadius: 22,
+                                  offset: const Offset(0, 8),
+                                ),
+                            ],
+                          ),
+                          padding: const EdgeInsets.all(8),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: innerFill,
+                              border: Border.all(color: borderColor, width: 2.5),
+                            ),
+                            child: Center(
+                              child: Icon(
+                                Icons.power_settings_new_rounded,
+                                size: 42,
+                                color: iconColor,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -197,6 +273,39 @@ class HeroStatusPill extends ConsumerWidget {
     final coreStatus = ref.watch(coreStatusProvider);
     final attempt = ref.watch(reconnectAttemptProvider);
 
+    int? activeDelay;
+    if (isStart) {
+      final groups = ref.watch(currentGroupsStateProvider).value;
+      final profile = ref.watch(currentProfileProvider);
+      final allGroups = ref.watch(groupsProvider);
+      Group? activeGroup;
+      if (groups.isNotEmpty) {
+        final name = profile?.currentGroupName;
+        activeGroup = (name != null && name.isNotEmpty)
+            ? (groups.getGroup(name) ?? groups.first)
+            : groups.first;
+      }
+      if (activeGroup != null) {
+        final selectedState = computeRealSelectedProxyState(
+          activeGroup.name,
+          groups: allGroups,
+          selectedMap: profile?.selectedMap ?? const <String, String>{},
+        );
+        if (selectedState.proxyName.isNotEmpty) {
+          final testUrl = (selectedState.testUrl != null &&
+                  selectedState.testUrl!.isNotEmpty)
+              ? selectedState.testUrl
+              : activeGroup.testUrl;
+          activeDelay = ref.watch(
+            delayProvider(
+              proxyName: selectedState.proxyName,
+              testUrl: testUrl,
+            ),
+          );
+        }
+      }
+    }
+
     final Color dotColor;
     final String label;
     if (coreStatus == CoreStatus.connecting && attempt > 0) {
@@ -207,7 +316,10 @@ class HeroStatusPill extends ConsumerWidget {
       label = l.suspended;
     } else if (isStart) {
       dotColor = const Color(0xFF22C55E);
-      label = '${l.connected} · ${utils.getTimeText(runTime)}';
+      final delaySuffix = (activeDelay != null && activeDelay > 0)
+          ? ' · $activeDelay ms'
+          : '';
+      label = '${l.connected} · ${utils.getTimeText(runTime)}$delaySuffix';
     } else {
       dotColor = isLight ? const Color(0xFFCBD5E1) : const Color(0xFF64748B);
       label = l.notConnected;

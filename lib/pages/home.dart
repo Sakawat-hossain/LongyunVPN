@@ -35,32 +35,12 @@ class HomePage extends StatelessWidget {
               final isMobile = state.viewMode == ViewMode.mobile;
               final navigationItems = state.navigationItems;
               final currentIndex = state.currentIndex;
-              final bottomNavigationBar = NavigationBarTheme(
-                data: _NavigationBarDefaultsM3(context),
-                child: NavigationBar(
-                  destinations: navigationItems
-                      .map(
-                        (e) => NavigationDestination(
-                          icon: e.icon,
-                          label: localizedMessageByKey(
-                            context.appLocalizations,
-                            e.label.name,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onDestinationSelected: (index) {
-                    _handleToPage(navigationItems[index].label);
-                  },
-                  selectedIndex: currentIndex,
-                ),
-              );
               if (isMobile) {
                 final isLight = Theme.brightnessOf(context) == Brightness.light;
-                final navBg = isLight ? Colors.white : const Color(0xFF161920);
+                final surfaceColor = context.colorScheme.surface;
                 return AnnotatedRegion<SystemUiOverlayStyle>(
                   value: systemUiOverlayStyle.copyWith(
-                    systemNavigationBarColor: navBg,
+                    systemNavigationBarColor: surfaceColor,
                   ),
                   child: Column(
                     children: [
@@ -75,23 +55,18 @@ class HomePage extends StatelessWidget {
                           child: child!,
                         ),
                       ),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: navBg,
-                          border: Border(
-                            top: BorderSide(
-                              color: context.colorScheme.outlineVariant
-                                  .withValues(alpha: isLight ? 0.35 : 0.25),
-                            ),
-                          ),
-                        ),
-                        child: MediaQuery.removePadding(
-                          removeTop: true,
-                          removeBottom: false,
-                          removeLeft: true,
-                          removeRight: true,
-                          context: context,
-                          child: bottomNavigationBar,
+                      MediaQuery.removePadding(
+                        removeTop: true,
+                        removeBottom: false,
+                        removeLeft: true,
+                        removeRight: true,
+                        context: context,
+                        child: _FloatingMobileNavBar(
+                          items: navigationItems,
+                          currentIndex: currentIndex,
+                          isLight: isLight,
+                          onSelected: (index) =>
+                              _handleToPage(navigationItems[index].label),
                         ),
                       ),
                     ],
@@ -226,65 +201,127 @@ class _HomePageViewState extends ConsumerState<_HomePageView> {
   }
 }
 
-class _NavigationBarDefaultsM3 extends NavigationBarThemeData {
-  _NavigationBarDefaultsM3(this.context)
-    : super(
-        height: 68.0,
-        elevation: 0.0,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      );
+class _FloatingMobileNavBar extends StatelessWidget {
+  final List<NavigationItem> items;
+  final int currentIndex;
+  final bool isLight;
+  final ValueChanged<int> onSelected;
 
-  final BuildContext context;
-  late final ColorScheme _colors = Theme.of(context).colorScheme;
-  late final TextTheme _textTheme = Theme.of(context).textTheme;
-  late final bool _isLight = Theme.brightnessOf(context) == Brightness.light;
-
-  @override
-  Color? get backgroundColor =>
-      _isLight ? Colors.white : const Color(0xFF161920);
+  const _FloatingMobileNavBar({
+    required this.items,
+    required this.currentIndex,
+    required this.isLight,
+    required this.onSelected,
+  });
 
   @override
-  Color? get shadowColor => Colors.transparent;
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final l = context.appLocalizations;
+    final dockBg = isLight ? Colors.white : const Color(0xFF1A1E26);
+    final borderColor = colors.outlineVariant.withValues(
+      alpha: isLight ? 0.45 : 0.30,
+    );
 
-  @override
-  Color? get surfaceTintColor => Colors.transparent;
-
-  @override
-  WidgetStateProperty<IconThemeData?>? get iconTheme {
-    return WidgetStateProperty.resolveWith((Set<WidgetState> states) {
-      return IconThemeData(
-        size: 24.0,
-        color: states.contains(WidgetState.disabled)
-            ? _colors.onSurfaceVariant.opacity38
-            : states.contains(WidgetState.selected)
-            ? _colors.primary
-            : _colors.onSurfaceVariant,
-      );
-    });
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+          decoration: BoxDecoration(
+            color: dockBg,
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(color: borderColor),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isLight ? 0.08 : 0.35),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: _FloatingNavTabItem(
+                    icon: items[i].icon,
+                    label: localizedMessageByKey(l, items[i].label.name),
+                    selected: i == currentIndex,
+                    isLight: isLight,
+                    onTap: () => onSelected(i),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
+}
+
+class _FloatingNavTabItem extends StatelessWidget {
+  final Icon icon;
+  final String label;
+  final bool selected;
+  final bool isLight;
+  final VoidCallback onTap;
+
+  const _FloatingNavTabItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.isLight,
+    required this.onTap,
+  });
 
   @override
-  Color? get indicatorColor =>
-      _colors.primary.withValues(alpha: _isLight ? 0.14 : 0.22);
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    final fg = selected ? primary : theme.colorScheme.onSurfaceVariant;
+    final activeBg = selected
+        ? primary.withValues(alpha: isLight ? 0.12 : 0.22)
+        : Colors.transparent;
 
-  @override
-  ShapeBorder? get indicatorShape => const StadiumBorder();
-
-  @override
-  WidgetStateProperty<TextStyle?>? get labelTextStyle {
-    return WidgetStateProperty.resolveWith((Set<WidgetState> states) {
-      final TextStyle style = _textTheme.labelMedium!;
-      final selected = states.contains(WidgetState.selected);
-      return style.apply(
-        overflow: TextOverflow.ellipsis,
-        fontWeightDelta: selected ? 1 : 0,
-        color: states.contains(WidgetState.disabled)
-            ? _colors.onSurfaceVariant.opacity38
-            : selected
-            ? _colors.primary
-            : _colors.onSurfaceVariant,
-      );
-    });
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(26),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+          decoration: BoxDecoration(
+            color: activeBg,
+            borderRadius: BorderRadius.circular(26),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconTheme.merge(
+                data: IconThemeData(size: 22, color: fg),
+                child: icon,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 11,
+                  color: fg,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

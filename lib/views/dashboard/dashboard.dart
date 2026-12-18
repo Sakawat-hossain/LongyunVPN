@@ -305,9 +305,9 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       mainAxisSize: MainAxisSize.min,
       children: [
         HeroConnectButton(),
-        SizedBox(height: 16),
+        SizedBox(height: 12),
         HeroStatusPill(),
-        SizedBox(height: 22),
+        SizedBox(height: 16),
         HeroModeBar(),
       ],
     );
@@ -336,7 +336,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                 child: LayoutBuilder(
                   builder: (_, constraints) {
                     final horizontalPad = isMobile ? 16.0 : 28.0;
-                    const minAnchoredHeight = 470.0;
+                    const minAnchoredHeight = 515.0;
                     if (constraints.maxHeight >= minAnchoredHeight) {
                       return Padding(
                         padding: EdgeInsets.fromLTRB(
@@ -407,20 +407,40 @@ class _ToolbarIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return IconButton(
-      tooltip: tooltip,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-      visualDensity: VisualDensity.compact,
-      onPressed: onTap,
-      icon: Badge(
-        isLabelVisible: showBadge,
-        smallSize: 7,
-        backgroundColor: theme.colorScheme.primary,
-        child: Icon(
-          icon,
-          size: 20,
-          color: theme.colorScheme.onSurfaceVariant,
+    final isLight = theme.brightness == Brightness.light;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: isLight ? Colors.white : theme.colorScheme.surfaceContainer,
+          shape: CircleBorder(
+            side: BorderSide(
+              color: theme.colorScheme.outlineVariant.withValues(
+                alpha: isLight ? 0.45 : 0.30,
+              ),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: SizedBox.square(
+              dimension: 34,
+              child: Center(
+                child: Badge(
+                  isLabelVisible: showBadge,
+                  smallSize: 7,
+                  backgroundColor: theme.colorScheme.primary,
+                  child: Icon(
+                    icon,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
