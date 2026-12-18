@@ -213,6 +213,21 @@ void main() {
       expect(result.themeMode, ThemeMode.light);
     });
 
+    test('safeFromJson migrates legacy mauve default and keeps custom colors', () {
+      final migrated = ThemeProps.safeFromJson({
+        'primaryColor': 0xFFD8C0C3,
+        'primaryColors': [0xFF795548, 0xFFD8C0C3, 0xFF665390],
+      });
+      expect(migrated.primaryColor, defaultPrimaryColor);
+      expect(migrated.primaryColors, defaultPrimaryColors);
+
+      final custom = ThemeProps.safeFromJson({
+        'primaryColor': 0xFF123456,
+        'primaryColors': defaultPrimaryColors,
+      });
+      expect(custom.primaryColor, 0xFF123456);
+    });
+
     test('round-trip with custom values', () {
       const props = ThemeProps(
         primaryColor: 0xFF123456,

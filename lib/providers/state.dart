@@ -531,25 +531,28 @@ ColorScheme genColorScheme(
       (state) => VM2(state.primaryColor, state.schemeVariant),
     ),
   );
-  if (color == null && (ignoreConfig == true || vm2.a == null)) {
-    // if (globalState.corePalette != null) {
-    //   return globalState.corePalette!.toColorScheme(brightness: brightness);
-    // }
-    return ColorScheme.fromSeed(
-      seedColor:
-          globalState.corePalette
-              ?.toColorScheme(brightness: brightness)
-              .primary ??
-          globalState.accentColor,
-      brightness: brightness,
-      dynamicSchemeVariant: vm2.b,
-    );
-  }
-  return ColorScheme.fromSeed(
-    seedColor: color ?? Color(vm2.a!),
+  final resolvedSeed =
+      color ??
+      ((ignoreConfig == true || vm2.a == null)
+          ? (globalState.corePalette
+                    ?.toColorScheme(brightness: brightness)
+                    .primary ??
+                globalState.accentColor)
+          : Color(vm2.a!));
+  final scheme = ColorScheme.fromSeed(
+    seedColor: resolvedSeed,
     brightness: brightness,
     dynamicSchemeVariant: vm2.b,
   );
+  if (resolvedSeed.toARGB32() == defaultPrimaryColor) {
+    return scheme.copyWith(
+      primary: brightness == Brightness.light
+          ? appBrandColor
+          : const Color(0xFFFF5258),
+      onPrimary: Colors.white,
+    );
+  }
+  return scheme;
 }
 
 @riverpod
@@ -649,10 +652,8 @@ double overlayTopOffset(Ref ref) {
   final isMobileView = ref.watch(isMobileViewProvider);
   final version = ref.watch(versionProvider);
   ref.watch(viewSizeProvider);
-  double top = kHeaderHeight;
-  if ((version <= 10 || !isMobileView) && system.isMacOS || !system.isDesktop) {
-    top = 0;
-  }
+  final double top =
+      (system.isMacOS && version > 10 && isMobileView) ? kHeaderHeight : 0;
   return kToolbarHeight + top;
 }
 

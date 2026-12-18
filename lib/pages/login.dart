@@ -1,4 +1,5 @@
 import 'package:longyunvpn/common/common.dart';
+import 'package:longyunvpn/manager/window_manager.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -99,9 +100,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 360),
@@ -216,6 +219,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ),
           ),
         ),
+      ),
+          if (hasInlineWindowControls)
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: kWindowControlsWidth,
+              height: kWindowCaptionHeight,
+              child: WindowDragArea(child: SizedBox.expand()),
+            ),
+        ],
       ),
     );
   }

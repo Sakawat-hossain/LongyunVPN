@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/core/controller.dart';
 import 'package:longyunvpn/enum/enum.dart';
+import 'package:longyunvpn/manager/window_manager.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:flutter/foundation.dart';
@@ -255,14 +256,15 @@ class AppSidebarContainer extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (system.isMacOS) const SizedBox(height: 22),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      showLabel ? 18 : 12,
-                      16,
-                      showLabel ? 10 : 12,
-                      14,
-                    ),
-                    child: Row(
+                  WindowDragArea(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        showLabel ? 18 : 12,
+                        12,
+                        showLabel ? 10 : 12,
+                        14,
+                      ),
+                      child: Row(
                       mainAxisAlignment: showLabel
                           ? MainAxisAlignment.spaceBetween
                           : MainAxisAlignment.center,
@@ -323,6 +325,7 @@ class AppSidebarContainer extends ConsumerWidget {
                         ),
                       ],
                     ),
+                  ),
                   ),
                   Expanded(
                     child: ScrollConfiguration(

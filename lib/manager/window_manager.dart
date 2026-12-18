@@ -9,6 +9,57 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_ext/window_ext.dart';
 import 'package:window_manager/window_manager.dart';
 
+const double kWindowCaptionButtonWidth = 40;
+const double kWindowCaptionHeight = 40;
+const double kWindowControlsWidth = kWindowCaptionButtonWidth * 3;
+
+/// Whether the current desktop platform renders frameless inline window
+/// controls in the top-right corner instead of OS traffic lights.
+bool get hasInlineWindowControls => system.isDesktop && !system.isMacOS;
+
+Future<void> _toggleWindowMaximized() async {
+  final isMaximized = await windowManager.isMaximized();
+  if (isMaximized) {
+    await windowManager.unmaximize();
+    if (system.isWindows) {
+      windowExtManager.setWindowCornerPreference(round: true);
+    }
+  } else {
+    await windowManager.maximize();
+    if (system.isWindows) {
+      windowExtManager.setWindowCornerPreference(round: false);
+    }
+  }
+}
+
+/// Wraps an empty header strip or brand bar so dragging it moves the desktop
+/// window and double-clicking toggles maximize/restore.
+class WindowDragArea extends StatelessWidget {
+  final Widget child;
+  final bool enabled;
+
+  const WindowDragArea({
+    super.key,
+    required this.child,
+    this.enabled = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!system.isDesktop || !enabled) {
+      return child;
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onPanStart: (_) {
+        windowManager.startDragging();
+      },
+      onDoubleTap: _toggleWindowMaximized,
+      child: child,
+    );
+  }
+}
+
 class WindowManager extends ConsumerStatefulWidget {
   final Widget child;
 
@@ -116,20 +167,23 @@ class WindowHeaderContainer extends StatelessWidget {
       builder: (_, ref, child) {
         final isMobileView = ref.watch(isMobileViewProvider);
         final version = ref.watch(versionProvider);
-        if ((version <= 10 || !isMobileView) && system.isMacOS) {
-          return child!;
+        if (system.isMacOS) {
+          if (version <= 10 || !isMobileView) {
+            return child!;
+          }
+          return Stack(
+            children: [
+              Column(
+                children: [
+                  SizedBox(height: kHeaderHeight),
+                  Expanded(flex: 1, child: child!),
+                ],
+              ),
+              const WindowHeader(),
+            ],
+          );
         }
-        return Stack(
-          children: [
-            Column(
-              children: [
-                SizedBox(height: kHeaderHeight),
-                Expanded(flex: 1, child: child!),
-              ],
-            ),
-            const WindowHeader(),
-          ],
-        );
+        return Stack(children: [child!, const WindowHeader()]);
       },
       child: child,
     );
@@ -143,12 +197,13 @@ class WindowHeader extends StatefulWidget {
   State<WindowHeader> createState() => _WindowHeaderState();
 }
 
-class _WindowHeaderState extends State<WindowHeader> {
+class _WindowHeaderState extends State<WindowHeader> with WindowListener {
   final isMaximizedNotifier = ValueNotifier<bool>(false);
 
   @override
   void initState() {
     super.initState();
+    windowManager.addListener(this);
     _initNotifier();
   }
 
@@ -157,24 +212,24 @@ class _WindowHeaderState extends State<WindowHeader> {
   }
 
   @override
+  void onWindowMaximize() {
+    isMaximizedNotifier.value = true;
+  }
+
+  @override
+  void onWindowUnmaximize() {
+    isMaximizedNotifier.value = false;
+  }
+
+  @override
   void dispose() {
+    windowManager.removeListener(this);
     isMaximizedNotifier.dispose();
     super.dispose();
   }
 
   Future<void> _updateMaximized() async {
-    final isMaximized = await windowManager.isMaximized();
-    if (isMaximized) {
-      await windowManager.unmaximize();
-      if (system.isWindows) {
-        windowExtManager.setWindowCornerPreference(round: true);
-      }
-    } else {
-      await windowManager.maximize();
-      if (system.isWindows) {
-        windowExtManager.setWindowCornerPreference(round: false);
-      }
-    }
+    await _toggleWindowMaximized();
     isMaximizedNotifier.value = await windowManager.isMaximized();
   }
 
@@ -216,8 +271,8 @@ class _WindowHeaderState extends State<WindowHeader> {
                 .read(systemActionProvider.notifier)
                 .handleBackOrExit();
           },
-          hoverColor: appBrandColor.withValues(alpha: 0.14),
-          hoverIconColor: appBrandColor,
+          hoverColor: appBrandColor,
+          hoverIconColor: Colors.white,
           child: Icon(Icons.close_rounded, size: 17, color: defaultIconColor),
         ),
       ],
@@ -226,6 +281,34 @@ class _WindowHeaderState extends State<WindowHeader> {
 
   @override
   Widget build(BuildContext context) {
+    if (!system.isMacOS) {
+      return SizedBox(
+        width: double.infinity,
+        height: kWindowCaptionHeight,
+        child: Stack(
+          children: [
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: kWindowControlsWidth,
+              height: 8,
+              child: WindowDragArea(
+                key: Key('window_drag_strip'),
+                child: SizedBox.expand(),
+              ),
+            ),
+            Positioned(
+              top: 0,
+              right: 0,
+              child: Material(
+                type: MaterialType.transparency,
+                child: _buildActions(context),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final isLight = Theme.brightnessOf(context) == Brightness.light;
     final headerColor = isLight
         ? const Color(0xFFF6F7F9)
@@ -259,20 +342,8 @@ class _WindowHeaderState extends State<WindowHeader> {
               ),
             ),
           ),
-          if (system.isMacOS)
-            // Centred: the traffic lights own the left corner on macOS.
-            const _WindowTitle()
-          else ...[
-            // Ignores pointers so the brand does not swallow the window drag.
-            // The strip behind it is the drag handle, and a label that ate the
-            // gesture would make the one obvious place to grab the window the
-            // one place you cannot.
-            const Positioned(
-              left: 0,
-              child: IgnorePointer(child: _WindowTitle()),
-            ),
-            Positioned(right: 0, child: _buildActions(context)),
-          ],
+          // Centred: the traffic lights own the left corner on macOS.
+          const _WindowTitle(),
         ],
       ),
     );
@@ -317,8 +388,8 @@ class _WindowCaptionButtonState extends State<_WindowCaptionButton> {
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
-          width: 44,
-          height: kHeaderHeight,
+          width: kWindowCaptionButtonWidth,
+          height: kWindowCaptionHeight,
           color: _hovered ? widget.hoverColor : Colors.transparent,
           alignment: Alignment.center,
           child: child,

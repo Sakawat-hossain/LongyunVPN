@@ -6,8 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/l10n/l10n.dart';
 import 'package:longyunvpn/manager/window_manager.dart';
+import 'package:longyunvpn/models/profile.dart';
 import 'package:longyunvpn/providers/action.dart';
+import 'package:longyunvpn/providers/auth.dart';
 import 'package:longyunvpn/providers/config.dart';
+import 'package:longyunvpn/providers/database.dart';
+import 'package:longyunvpn/views/dashboard/dashboard.dart';
+import 'package:longyunvpn/views/dashboard/widgets/country_flag_badge.dart';
 import 'package:longyunvpn/views/dashboard/widgets/hero_mode_bar.dart';
 import 'package:longyunvpn/views/dashboard/widgets/hero_node_card.dart';
 import 'package:longyunvpn/views/dashboard/widgets/hero_speed_cards.dart';
@@ -19,6 +24,14 @@ class _FakeSetupAction extends SetupAction {
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: mode));
   }
+}
+
+class _NoopAuthNotifier extends AuthNotifier {
+  @override
+  AuthState build() => const AuthState(status: AuthStatus.loggedIn);
+
+  @override
+  Future<void> refresh() async {}
 }
 
 Widget _wrapWithApp(Widget child, {List<dynamic> overrides = const []}) {
@@ -129,4 +142,85 @@ void main() {
     expect(find.text('Upload Speed'), findsOneWidget);
     expect(find.text('0B/s'), findsNWidgets(2));
   });
+
+  test('countryCodeForNode extracts ISO codes and decodes flag emojis', () {
+    expect(countryCodeForNode('USA 美国L06 | Reality | x1'), 'US');
+    expect(countryCodeForNode('香港 IEPL 01'), 'HK');
+    expect(countryCodeForNode('日本 Tokyo 02'), 'JP');
+    expect(countryCodeForNode('新加坡 SG-03'), 'SG');
+    expect(countryCodeForNode('韩国春川 3x'), 'KR');
+    expect(countryCodeForNode('🇸🇬 Direct Flag'), 'SG');
+    expect(countryCodeForNode('UK London 01'), 'GB');
+    expect(countryCodeForNode('Smart Failover'), isNull);
+  });
+
+  testWidgets('CountryFlagBadge paints vector circular flag instead of US text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrapWithApp(
+        const Row(
+          children: [
+            CountryFlagBadge(nodeName: 'USA 美国L06 | Reality | x1', size: 40),
+            CountryFlagBadge(nodeName: 'Smart Failover', size: 40),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('US'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(CountryFlagBadge).first,
+        matching: find.byType(CustomPaint),
+      ),
+      findsAtLeastNWidgets(1),
+    );
+    expect(find.byIcon(Icons.public_rounded), findsOneWidget);
+  });
+
+  testWidgets(
+    'DashboardView anchors cards near bottom on desktop and fits compact height cleanly',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(960, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith(_NoopAuthNotifier.new),
+            setupActionProvider.overrideWith(_FakeSetupAction.new),
+            profilesStreamProvider.overrideWith(
+              (_) => Stream.value(const <Profile>[]),
+            ),
+          ],
+          child: const MaterialApp(
+            locale: Locale('en'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: DashboardView(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.takeException(), isNull);
+
+      final speedRect = tester.getRect(find.byType(HeroSpeedCards));
+      expect(speedRect.bottom, greaterThan(560));
+      expect(speedRect.bottom, lessThanOrEqualTo(640));
+
+      // Compact height falls back to scrolling without overflow.
+      await tester.binding.setSurfaceSize(const Size(420, 420));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

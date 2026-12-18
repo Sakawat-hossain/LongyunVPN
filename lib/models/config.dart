@@ -249,7 +249,16 @@ abstract class ThemeProps with _$ThemeProps {
       return defaultThemeProps;
     }
     try {
-      return ThemeProps.fromJson(json);
+      var props = ThemeProps.fromJson(json);
+      const legacyDefaultPrimaryColor = 0xFFD8C0C3;
+      if (props.primaryColor == legacyDefaultPrimaryColor) {
+        props = props.copyWith(primaryColor: defaultPrimaryColor);
+      }
+      if (props.primaryColors.contains(legacyDefaultPrimaryColor) &&
+          !props.primaryColors.contains(defaultPrimaryColor)) {
+        props = props.copyWith(primaryColors: defaultPrimaryColors);
+      }
+      return props;
     } catch (_) {
       return defaultThemeProps;
     }

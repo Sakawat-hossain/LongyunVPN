@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/l10n/l10n.dart';
+import 'package:longyunvpn/manager/window_manager.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/views/account_center.dart';
@@ -115,114 +116,233 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     final attempt = ref.watch(reconnectAttemptProvider);
     final isMobile = ref.watch(isMobileViewProvider);
 
+    final leadingStatus = <Widget>[
+      if (isMobile) ...[
+        Image.asset(
+          'assets/images/icon.png',
+          width: 24,
+          height: 24,
+          filterQuality: FilterQuality.medium,
+        ),
+        const SizedBox(width: 8),
+        Text(
+          appName,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+      if (coreStatus != CoreStatus.connected) ...[
+        if (isMobile) const SizedBox(width: 10),
+        Flexible(
+          child: _CoreWarningChip(
+            coreStatus: coreStatus,
+            attempt: attempt,
+            onTap: _handleRestartCore,
+          ),
+        ),
+      ],
+    ];
+
+    final trailingTools = <Widget>[
+      _ToolbarIconButton(
+        tooltip: l.language,
+        icon: Icons.translate_rounded,
+        onTap: _showLanguageSheet,
+      ),
+      if (system.isDesktop) ...[
+        const SizedBox(width: 4),
+        const _ToolbarSystemProxyToggle(),
+      ],
+      const SizedBox(width: 2),
+      _ToolbarIconButton(
+        tooltip: l.giftCardTitle,
+        icon: Icons.card_giftcard_outlined,
+        onTap: () => _pushPage(const GiftCardView()),
+      ),
+      _ToolbarIconButton(
+        tooltip: l.theme,
+        icon: Icons.palette_outlined,
+        onTap: () => _pushPage(const ThemeView()),
+      ),
+      _ToolbarIconButton(
+        tooltip: l.announcements,
+        icon: Icons.notifications_none_rounded,
+        showBadge: _noticeCount > 0,
+        onTap: () => showNoticesSheet(context),
+      ),
+      _ToolbarIconButton(
+        tooltip: l.settings,
+        icon: Icons.tune_rounded,
+        onTap: () => _pushPage(const SettingsView()),
+      ),
+    ];
+
+    final topBar = hasInlineWindowControls
+        ? LayoutBuilder(
+            builder: (_, barConstraints) {
+              if (barConstraints.maxWidth >= 580) {
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 2, 0, 4),
+                  child: Row(
+                    children: [
+                      ...leadingStatus,
+                      const Expanded(
+                        child: WindowDragArea(
+                          child: SizedBox(height: kWindowCaptionHeight),
+                        ),
+                      ),
+                      ...trailingTools,
+                      Container(
+                        width: 1,
+                        height: 18,
+                        margin: const EdgeInsets.symmetric(horizontal: 6),
+                        color: theme.colorScheme.outlineVariant.withValues(
+                          alpha: 0.45,
+                        ),
+                      ),
+                      const SizedBox(width: kWindowControlsWidth),
+                    ],
+                  ),
+                );
+              }
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    height: kWindowCaptionHeight,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: WindowDragArea(child: SizedBox.expand()),
+                        ),
+                        SizedBox(width: kWindowControlsWidth),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 4, 16, 4),
+                    child: Row(
+                      children: [
+                        ...leadingStatus,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: trailingTools,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          )
+        : Padding(
+            padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 12, 18, 4),
+            child: Row(
+              children: [
+                ...leadingStatus,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: trailingTools,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+
+    const heroUpper = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        HeroConnectButton(),
+        SizedBox(height: 16),
+        HeroStatusPill(),
+        SizedBox(height: 22),
+        HeroModeBar(),
+      ],
+    );
+
+    final bottomCards = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const HeroNodeCard(),
+        const SizedBox(height: 14),
+        const HeroSpeedCards(),
+        if (isLight) const SizedBox(height: 2),
+      ],
+    );
+
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       body: SafeArea(
         child: Column(
           children: [
-            // Top toolbar: core status on left if degraded/reconnecting; clean
-            // action icons + System Proxy toggle on right.
-            Padding(
-              padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 12, 18, 4),
-              child: Row(
-                children: [
-                  if (isMobile) ...[
-                    Image.asset(
-                      'assets/images/icon.png',
-                      width: 24,
-                      height: 24,
-                      filterQuality: FilterQuality.medium,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      appName,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                  if (coreStatus != CoreStatus.connected) ...[
-                    if (isMobile) const SizedBox(width: 10),
-                    _CoreWarningChip(
-                      coreStatus: coreStatus,
-                      attempt: attempt,
-                      onTap: _handleRestartCore,
-                    ),
-                  ],
-                  const Spacer(),
-                  _ToolbarIconButton(
-                    tooltip: l.language,
-                    icon: Icons.translate_rounded,
-                    onTap: _showLanguageSheet,
-                  ),
-                  if (system.isDesktop) ...[
-                    const SizedBox(width: 4),
-                    _ToolbarSystemProxyToggle(),
-                  ],
-                  const SizedBox(width: 2),
-                  _ToolbarIconButton(
-                    tooltip: l.giftCardTitle,
-                    icon: Icons.card_giftcard_outlined,
-                    onTap: () => _pushPage(const GiftCardView()),
-                  ),
-                  _ToolbarIconButton(
-                    tooltip: l.theme,
-                    icon: Icons.palette_outlined,
-                    onTap: () => _pushPage(const ThemeView()),
-                  ),
-                  _ToolbarIconButton(
-                    tooltip: l.announcements,
-                    icon: Icons.notifications_none_rounded,
-                    showBadge: _noticeCount > 0,
-                    onTap: () => showNoticesSheet(context),
-                  ),
-                  _ToolbarIconButton(
-                    tooltip: l.settings,
-                    icon: Icons.tune_rounded,
-                    onTap: () => _pushPage(const SettingsView()),
-                  ),
-                ],
-              ),
-            ),
-            // Centered hero stack
+            topBar,
+            // Anchored hero layout: power hero comfortably centered above, node
+            // and speed cards anchored cleanly near the bottom edge.
             Expanded(
               child: ScrollConfiguration(
                 behavior: HiddenBarScrollBehavior(),
                 child: LayoutBuilder(
                   builder: (_, constraints) {
-                    return SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(
-                        isMobile ? 16 : 32,
-                        12,
-                        isMobile ? 16 : 32,
-                        24,
-                      ),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: (constraints.maxHeight - 36).clamp(
-                            0.0,
-                            double.infinity,
-                          ),
+                    final horizontalPad = isMobile ? 16.0 : 28.0;
+                    final minAnchoredHeight =
+                        constraints.maxWidth < 430 ? 640.0 : 480.0;
+                    if (constraints.maxHeight >= minAnchoredHeight) {
+                      return Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          horizontalPad,
+                          8,
+                          horizontalPad,
+                          16,
                         ),
                         child: Center(
                           child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 660),
+                            constraints: const BoxConstraints(maxWidth: 740),
                             child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                const HeroConnectButton(),
-                                const SizedBox(height: 16),
-                                const HeroStatusPill(),
-                                const SizedBox(height: 22),
-                                const HeroModeBar(),
-                                const SizedBox(height: 22),
-                                const HeroNodeCard(),
-                                const SizedBox(height: 14),
-                                const HeroSpeedCards(),
-                                if (isLight) const SizedBox(height: 4),
+                                const Spacer(flex: 3),
+                                heroUpper,
+                                const Spacer(flex: 2),
+                                bottomCards,
                               ],
                             ),
+                          ),
+                        ),
+                      );
+                    }
+                    return SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalPad,
+                        8,
+                        horizontalPad,
+                        16,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 740),
+                          child: Column(
+                            children: [
+                              heroUpper,
+                              const SizedBox(height: 22),
+                              bottomCards,
+                            ],
                           ),
                         ),
                       ),
@@ -273,6 +393,8 @@ class _ToolbarIconButton extends StatelessWidget {
 }
 
 class _ToolbarSystemProxyToggle extends ConsumerWidget {
+  const _ToolbarSystemProxyToggle();
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
@@ -366,11 +488,15 @@ class _CoreWarningChip extends StatelessWidget {
             else
               Icon(Icons.restart_alt_rounded, size: 14, color: fg),
             const SizedBox(width: 6),
-            Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: fg,
-                fontWeight: FontWeight.w600,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],

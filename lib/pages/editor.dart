@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
+import 'package:longyunvpn/manager/window_manager.dart';
 import 'package:longyunvpn/models/common.dart';
 import 'package:longyunvpn/providers/app.dart';
 import 'package:longyunvpn/state.dart';
@@ -189,6 +190,9 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       },
       child: CommonScaffold(
         appBar: AppBar(
+          flexibleSpace: hasInlineWindowControls
+              ? const WindowDragArea(child: SizedBox.expand())
+              : null,
           title: TextField(
             maxLength: 20,
             enabled: widget.titleEditable,
@@ -201,74 +205,82 @@ class _EditorPageState extends ConsumerState<EditorPage> {
             style: context.textTheme.titleLarge,
             autofocus: false,
           ),
-          actions: genActions([
-            if (!readOnly)
+          actions: [
+            ...genActions([
+              if (!readOnly)
+                _wrapController(
+                  (value) => _wrapTitleController(
+                    (value) => IconButton(
+                      onPressed:
+                          _controller.text != widget.content ||
+                              _titleController.text != widget.title
+                          ? () {
+                              widget.onSave!(
+                                context,
+                                _titleController.text,
+                                _controller.text,
+                              );
+                            }
+                          : null,
+                      icon: const Icon(Icons.save),
+                    ),
+                  ),
+                ),
               _wrapController(
-                (value) => _wrapTitleController(
-                  (value) => IconButton(
-                    onPressed:
-                        _controller.text != widget.content ||
-                            _titleController.text != widget.title
-                        ? () {
-                            widget.onSave!(
-                              context,
-                              _titleController.text,
-                              _controller.text,
-                            );
-                          }
-                        : null,
-                    icon: const Icon(Icons.save),
+                (value) => CommonPopupBox(
+                  targetBuilder: (open) {
+                    return IconButton(
+                      onPressed: () {
+                        final isMobile = ref.read(isMobileViewProvider);
+                        open(offset: Offset(0, isMobile ? 0 : 20));
+                      },
+                      icon: const Icon(Icons.more_vert),
+                    );
+                  },
+                  popup: CommonPopupMenu(
+                    items: [
+                      PopupMenuItemData(
+                        icon: Icons.search,
+                        label: appLocalizations.search,
+                        onPressed: _handleSearch,
+                      ),
+                      PopupMenuItemData(
+                        icon: Icons.undo,
+                        label: appLocalizations.undo,
+                        onPressed: _controller.canUndo
+                            ? _controller.undo
+                            : null,
+                      ),
+                      PopupMenuItemData(
+                        icon: Icons.redo,
+                        label: appLocalizations.redo,
+                        onPressed: _controller.canRedo
+                            ? _controller.redo
+                            : null,
+                      ),
+                      if (widget.supportRemoteDownload && !readOnly)
+                        PopupMenuItemData(
+                          icon: Icons.arrow_downward,
+                          label: appLocalizations.externalFetch,
+                          subItems: [
+                            PopupMenuItemData(
+                              label: appLocalizations.importUrl,
+                              onPressed: _handleImportFormUrl,
+                            ),
+                            PopupMenuItemData(
+                              label: appLocalizations.importFile,
+                              onPressed: _handleImportFormFile,
+                            ),
+                          ],
+                        ),
+                    ],
                   ),
                 ),
               ),
-            _wrapController(
-              (value) => CommonPopupBox(
-                targetBuilder: (open) {
-                  return IconButton(
-                    onPressed: () {
-                      final isMobile = ref.read(isMobileViewProvider);
-                      open(offset: Offset(0, isMobile ? 0 : 20));
-                    },
-                    icon: const Icon(Icons.more_vert),
-                  );
-                },
-                popup: CommonPopupMenu(
-                  items: [
-                    PopupMenuItemData(
-                      icon: Icons.search,
-                      label: appLocalizations.search,
-                      onPressed: _handleSearch,
-                    ),
-                    PopupMenuItemData(
-                      icon: Icons.undo,
-                      label: appLocalizations.undo,
-                      onPressed: _controller.canUndo ? _controller.undo : null,
-                    ),
-                    PopupMenuItemData(
-                      icon: Icons.redo,
-                      label: appLocalizations.redo,
-                      onPressed: _controller.canRedo ? _controller.redo : null,
-                    ),
-                    if (widget.supportRemoteDownload && !readOnly)
-                      PopupMenuItemData(
-                        icon: Icons.arrow_downward,
-                        label: appLocalizations.externalFetch,
-                        subItems: [
-                          PopupMenuItemData(
-                            label: appLocalizations.importUrl,
-                            onPressed: _handleImportFormUrl,
-                          ),
-                          PopupMenuItemData(
-                            label: appLocalizations.importFile,
-                            onPressed: _handleImportFormFile,
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ]),
+            ]),
+            if (hasInlineWindowControls)
+              const SizedBox(width: kWindowControlsWidth),
+          ],
         ),
         body: Stack(
           children: [

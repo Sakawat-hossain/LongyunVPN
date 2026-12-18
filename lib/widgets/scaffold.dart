@@ -1,5 +1,6 @@
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
+import 'package:longyunvpn/manager/window_manager.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/widgets/pop_scope.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/rendering.dart';
 
 import 'chip.dart';
 import 'inherited.dart';
+import 'sheet.dart';
 
 typedef OnKeywordsUpdateCallback = void Function(List<String> keywords);
 
@@ -201,21 +203,27 @@ class CommonScaffoldState extends State<CommonScaffold> {
         : null;
   }
 
-  Widget _buildTitle(AppBarSearchState? startState) {
+  bool _needsInlineWindowControlsInset(BuildContext context) {
+    return hasInlineWindowControls &&
+        SheetProvider.of(context)?.type != SheetType.sideSheet;
+  }
+
+  Widget _buildTitle(AppBarSearchState? startState, {bool draggable = false}) {
     final appLocalizations = context.appLocalizations;
-    return _isSearch
-        ? TextField(
-            autofocus: true,
-            controller: _textController,
-            style: context.textTheme.titleLarge,
-            onChanged: (value) {
-              if (startState != null) {
-                startState.onSearch(value);
-              }
-            },
-            decoration: InputDecoration(hintText: appLocalizations.search),
-          )
-        : !_isEdit && widget.titleWidget != null
+    if (_isSearch) {
+      return TextField(
+        autofocus: true,
+        controller: _textController,
+        style: context.textTheme.titleLarge,
+        onChanged: (value) {
+          if (startState != null) {
+            startState.onSearch(value);
+          }
+        },
+        decoration: InputDecoration(hintText: appLocalizations.search),
+      );
+    }
+    final titleWidget = !_isEdit && widget.titleWidget != null
         // A page can supply its own title widget when a plain string won't do.
         // Edit and search modes still take over, so the count and the field are
         // never hidden behind it.
@@ -227,24 +235,35 @@ class CommonScaffoldState extends State<CommonScaffold> {
                     '${_appBarState.value.editState?.editCount ?? 0}',
                   ),
           );
+    return draggable ? WindowDragArea(child: titleWidget) : titleWidget;
   }
 
-  List<Widget> _buildActions(bool hasSearch, List<Widget> actions) {
-    if (_isSearch) {
-      return genActions([
-        IconButton(onPressed: _handleClear, icon: const Icon(Icons.close)),
-      ]);
+  List<Widget> _buildActions(
+    bool hasSearch,
+    List<Widget> actions, {
+    bool reserveWindowControls = false,
+  }) {
+    final baseActions = _isSearch
+        ? genActions([
+            IconButton(onPressed: _handleClear, icon: const Icon(Icons.close)),
+          ])
+        : genActions([
+            if (hasSearch && widget.searchState?.autoAddSearch == true)
+              IconButton(
+                onPressed: () {
+                  _updateSearchState((state) => state?.copyWith(query: ''));
+                },
+                icon: const Icon(Icons.search),
+              ),
+            ...actions,
+          ]);
+    if (!reserveWindowControls) {
+      return baseActions;
     }
-    return genActions([
-      if (hasSearch && widget.searchState?.autoAddSearch == true)
-        IconButton(
-          onPressed: () {
-            _updateSearchState((state) => state?.copyWith(query: ''));
-          },
-          icon: const Icon(Icons.search),
-        ),
-      ...actions,
-    ]);
+    return [
+      ...baseActions,
+      const SizedBox(width: kWindowControlsWidth),
+    ];
   }
 
   Widget _buildAppBarWrap(Widget child) {
@@ -277,6 +296,9 @@ class CommonScaffoldState extends State<CommonScaffold> {
               ValueListenableBuilder<AppBarState>(
                 valueListenable: _appBarState,
                 builder: (_, state, _) {
+                  final reserveControls = _needsInlineWindowControlsInset(
+                    context,
+                  );
                   return _buildAppBarWrap(
                     AppBar(
                       automaticallyImplyLeading: backAction != null
@@ -284,13 +306,20 @@ class CommonScaffoldState extends State<CommonScaffold> {
                           : true,
                       animateColor: true,
                       centerTitle: widget.centerTitle ?? false,
+                      flexibleSpace: reserveControls
+                          ? const WindowDragArea(child: SizedBox.expand())
+                          : null,
                       leading: _buildLeading(backAction),
-                      title: _buildTitle(state.searchState),
+                      title: _buildTitle(
+                        state.searchState,
+                        draggable: reserveControls,
+                      ),
                       actions: _buildActions(
                         state.searchState != null,
                         state.actions.isNotEmpty
                             ? state.actions
                             : widget.actions ?? [],
+                        reserveWindowControls: reserveControls,
                       ),
                     ),
                   );

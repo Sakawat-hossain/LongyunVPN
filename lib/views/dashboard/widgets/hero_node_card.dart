@@ -7,76 +7,12 @@ import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/views/proxies/common.dart';
 
-/// Maps a node or group name to a crisp country flag emoji for the hero card
-/// and quick picker, preserving any flag emoji already in [nodeName].
-String countryEmojiForNode(String nodeName) {
-  final trimmed = nodeName.trim();
-  if (trimmed.isEmpty) return '🌐';
-  // Preserve leading regional indicator pair if the subscription already has one.
-  final runes = trimmed.runes.take(2).toList();
-  if (runes.length == 2 &&
-      runes[0] >= 0x1F1E6 &&
-      runes[0] <= 0x1F1FF &&
-      runes[1] >= 0x1F1E6 &&
-      runes[1] <= 0x1F1FF) {
-    return String.fromCharCodes(runes);
-  }
-  final upper = trimmed.toUpperCase();
-  const entries = <(String, String)>[
-    ('美国', '🇺🇸'),
-    ('USA', '🇺🇸'),
-    ('UNITED STATES', '🇺🇸'),
-    ('香港', '🇭🇰'),
-    ('HONG KONG', '🇭🇰'),
-    ('日本', '🇯🇵'),
-    ('JAPAN', '🇯🇵'),
-    ('新加坡', '🇸🇬'),
-    ('SINGAPORE', '🇸🇬'),
-    ('韩国', '🇰🇷'),
-    ('KOREA', '🇰🇷'),
-    ('台湾', '🇹🇼'),
-    ('TAIWAN', '🇹🇼'),
-    ('英国', '🇬🇧'),
-    ('UNITED KINGDOM', '🇬🇧'),
-    ('德国', '🇩🇪'),
-    ('GERMANY', '🇩🇪'),
-    ('法国', '🇫🇷'),
-    ('FRANCE', '🇫🇷'),
-    ('加拿大', '🇨🇦'),
-    ('CANADA', '🇨🇦'),
-    ('澳大利亚', '🇦🇺'),
-    ('AUSTRALIA', '🇦🇺'),
-    ('俄罗斯', '🇷🇺'),
-    ('RUSSIA', '🇷🇺'),
-    ('印度', '🇮🇳'),
-    ('INDIA', '🇮🇳'),
-    ('越南', '🇻🇳'),
-    ('VIETNAM', '🇻🇳'),
-  ];
-  for (final (keyword, flag) in entries) {
-    if (upper.contains(keyword)) return flag;
-  }
-  final codeMatch = RegExp(
-    r'(?:^|[^A-Z])(US|HK|JP|SG|KR|TW|UK|GB|DE|FR|CA|AU|RU|IN|VN)(?:$|[^A-Z])',
-  ).firstMatch(upper);
-  return switch (codeMatch?.group(1)) {
-    'US' => '🇺🇸',
-    'HK' => '🇭🇰',
-    'JP' => '🇯🇵',
-    'SG' => '🇸🇬',
-    'KR' => '🇰🇷',
-    'TW' => '🇹🇼',
-    'UK' || 'GB' => '🇬🇧',
-    'DE' => '🇩🇪',
-    'FR' => '🇫🇷',
-    'CA' => '🇨🇦',
-    'AU' => '🇦🇺',
-    'RU' => '🇷🇺',
-    'IN' => '🇮🇳',
-    'VN' => '🇻🇳',
-    _ => '🌐',
-  };
-}
+import 'country_flag_badge.dart';
+
+/// Maps a node or group name to a crisp country flag emoji for compatibility
+/// with callers, backed by [countryCodeForNode].
+String countryEmojiForNode(String nodeName) =>
+    countryEmojiFromCode(countryCodeForNode(nodeName));
 
 /// Active node summary card on the Home screen with one-click subscription
 /// refresh and quick node switcher sheet.
@@ -209,9 +145,9 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
         ? (utils.getDelayColor(delay) ?? theme.colorScheme.onSurfaceVariant)
         : theme.colorScheme.onSurfaceVariant;
 
-    final flag = countryEmojiForNode(
-      resolvedNodeName != l.noNodeSelected ? resolvedNodeName : title,
-    );
+    final flagTarget = resolvedNodeName != l.noNodeSelected
+        ? resolvedNodeName
+        : title;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -236,16 +172,7 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
           final compact = constraints.maxWidth < 430;
           final nodeInfo = Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: theme.colorScheme.surfaceContainerHigh,
-                ),
-                child: Text(flag, style: const TextStyle(fontSize: 22)),
-              ),
+              CountryFlagBadge(nodeName: flagTarget, size: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -300,8 +227,11 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
             ],
           );
 
-          final actionButtons = Row(
-            mainAxisSize: MainAxisSize.min,
+          final actionButtons = Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               FilledButton.tonalIcon(
                 style: FilledButton.styleFrom(
@@ -333,7 +263,6 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
-              const SizedBox(width: 8),
               FilledButton.tonal(
                 style: FilledButton.styleFrom(
                   visualDensity: VisualDensity.compact,
@@ -510,9 +439,9 @@ class _QuickNodePickerSheetState extends ConsumerState<_QuickNodePickerSheet> {
                                   alpha: 0.08,
                                 )
                               : null,
-                          leading: Text(
-                            countryEmojiForNode(proxy.name),
-                            style: const TextStyle(fontSize: 22),
+                          leading: CountryFlagBadge(
+                            nodeName: proxy.name,
+                            size: 32,
                           ),
                           title: Text(
                             proxy.name,

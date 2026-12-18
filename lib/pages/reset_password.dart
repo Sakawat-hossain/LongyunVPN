@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
+import 'package:longyunvpn/manager/window_manager.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/views/captcha_modal.dart';
 import 'package:flutter/material.dart';
@@ -203,6 +204,9 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       appBar: AppBar(
         backgroundColor: colorScheme.surface,
         elevation: 0,
+        flexibleSpace: hasInlineWindowControls
+            ? const WindowDragArea(child: SizedBox.expand())
+            : null,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: widget.onBack,

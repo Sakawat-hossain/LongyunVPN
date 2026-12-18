@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:longyunvpn/common/common.dart';
+import 'package:longyunvpn/manager/window_manager.dart';
 import 'package:longyunvpn/models/common.dart';
 import 'package:longyunvpn/providers/app.dart';
 import 'package:longyunvpn/state.dart';
@@ -77,7 +78,12 @@ Future<T?> showSheet<T>({
       builder: (_) {
         return SheetProvider(
           type: SheetType.sideSheet,
-          child: builder(context),
+          child: Padding(
+            padding: EdgeInsets.only(
+              top: hasInlineWindowControls ? kWindowCaptionHeight : 0,
+            ),
+            child: builder(context),
+          ),
         );
       },
     ),
@@ -103,7 +109,12 @@ Future<T?> showExtend<T>(
       builder: (context) {
         return SheetProvider(
           type: SheetType.sideSheet,
-          child: builder(context),
+          child: Padding(
+            padding: EdgeInsets.only(
+              top: hasInlineWindowControls ? kWindowCaptionHeight : 0,
+            ),
+            child: builder(context),
+          ),
         );
       },
     ),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/common/common.dart';
+import 'package:longyunvpn/manager/window_manager.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/views/captcha_modal.dart';
 import 'package:flutter/material.dart';
@@ -216,6 +217,9 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
       appBar: AppBar(
         backgroundColor: colorScheme.surface,
         elevation: 0,
+        flexibleSpace: hasInlineWindowControls
+            ? const WindowDragArea(child: SizedBox.expand())
+            : null,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: widget.onBack,
