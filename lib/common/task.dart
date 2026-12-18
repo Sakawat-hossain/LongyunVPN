@@ -169,6 +169,10 @@ Future<VM2<String, String>> _makeRealProfileTask(
   rawConfig['tun']['route-address'] = realPatchConfig.tun.routeAddress;
   rawConfig['tun']['auto-route'] = realPatchConfig.tun.autoRoute;
   rawConfig['tun']['strict-route'] = realPatchConfig.tun.strictRoute;
+  applyLinuxTunOffloadDefaults(
+    rawConfig['tun'] as Map,
+    isLinux: Platform.isLinux,
+  );
   // TUN MTU is left to the core, which uses 9000.
   //
   // This used to be pinned to 1400 on the reasoning that 1500 exceeds what a
@@ -339,6 +343,7 @@ Future<VM2<String, String>> _makeRealProfileTask(
     rawConfig['proxy-groups'] = data.proxyGroups;
   }
   applyProtocolAndFailoverDefaults(rawConfig);
+  rules = applyBlockQuicRule(rules, enabled: realPatchConfig.blockQuic);
   // Split tunnel (desktop only): prepend PROCESS-NAME rules so the selected
   // apps are routed around, or exclusively through, the VPN. These sit at the
   // top so they win over the profile's own rules. Process matching needs the
@@ -375,6 +380,40 @@ Future<VM2<String, String>> _makeRealProfileTask(
   rawConfig['rules'] = rules;
   final yaml = await _encodeYaml(Map<String, dynamic>.from(rawConfig));
   return VM2(yaml, yaml.toMd5());
+}
+
+/// Enables TUN GSO offload on Linux desktop where sing-tun opens `/dev/net/tun`
+/// with `IFF_VNET_HDR` and falls back with a warning if unsupported.
+void applyLinuxTunOffloadDefaults(
+  Map<dynamic, dynamic> tunConfig, {
+  required bool isLinux,
+}) {
+  if (!isLinux) return;
+  tunConfig['gso'] = true;
+  final gsoMaxSize = tunConfig['gso-max-size'];
+  if (gsoMaxSize == null || gsoMaxSize == 0) {
+    tunConfig['gso-max-size'] = 65536;
+  }
+}
+
+/// Rejects QUIC (UDP/443) rule target so browsers fall back to TCP/HTTP2 over TUN.
+const blockQuicRule = 'AND,((NETWORK,UDP),(DST-PORT,443)),REJECT';
+
+/// Prepends [blockQuicRule] when [enabled] is true unless a matching rule already exists.
+List<String> applyBlockQuicRule(
+  List<String> rules, {
+  required bool enabled,
+}) {
+  if (!enabled) return rules;
+  final alreadyPresent = rules.any((rule) {
+    final normalized = rule.replaceAll(RegExp(r'\s+'), '').toUpperCase();
+    return normalized == 'AND,((NETWORK,UDP),(DST-PORT,443)),REJECT' ||
+        normalized == 'AND,((NETWORK,UDP),(DST-PORT,443)),REJECT-DROP' ||
+        normalized == 'AND,((DST-PORT,443),(NETWORK,UDP)),REJECT' ||
+        normalized == 'AND,((DST-PORT,443),(NETWORK,UDP)),REJECT-DROP';
+  });
+  if (alreadyPresent) return rules;
+  return [blockQuicRule, ...rules];
 }
 
 /// Moves untouched geo URLs off GitHub Releases onto the jsDelivr mirror.

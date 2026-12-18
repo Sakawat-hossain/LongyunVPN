@@ -481,9 +481,7 @@ class _ToolbarSystemProxyToggle extends ConsumerWidget {
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 value: systemProxy,
                 onChanged: (value) {
-                  ref
-                      .read(networkSettingProvider.notifier)
-                      .update((state) => state.copyWith(systemProxy: value));
+                  ref.read(systemActionProvider.notifier).setSystemProxy(value);
                 },
               ),
             ),

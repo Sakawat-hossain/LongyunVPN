@@ -2757,4 +2757,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get diagnosticsAndMoreSection => '診断・その他';
+
+  @override
+  String get blockQuic => 'QUIC (HTTP/3) をブロック';
+
+  @override
+  String get blockQuicDesc =>
+      'ルールモードで UDP/443 を拒否し、TUN 経由でブラウザが高速な TCP を使用するようにします';
 }

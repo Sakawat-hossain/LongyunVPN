@@ -2877,4 +2877,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get diagnosticsAndMoreSection => 'Chẩn đoán & Khác';
+
+  @override
+  String get blockQuic => 'Chặn QUIC (HTTP/3)';
+
+  @override
+  String get blockQuicDesc =>
+      'Từ chối UDP/443 ở chế độ Quy tắc để trình duyệt dùng TCP nhanh hơn qua TUN';
 }

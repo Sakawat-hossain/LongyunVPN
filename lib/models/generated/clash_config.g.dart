@@ -494,6 +494,7 @@ _PatchClashConfig _$PatchClashConfigFromJson(Map<String, dynamic> json) =>
           : SplitTunnelProps.safeFromJson(
               json['split-tunnel'] as Map<String, Object?>?,
             ),
+      blockQuic: json['block-quic'] as bool? ?? true,
     );
 
 Map<String, dynamic> _$PatchClashConfigToJson(_PatchClashConfig instance) =>
@@ -520,6 +521,7 @@ Map<String, dynamic> _$PatchClashConfigToJson(_PatchClashConfig instance) =>
           _$ExternalControllerStatusEnumMap[instance.externalController]!,
       'hosts': instance.hosts,
       'split-tunnel': instance.splitTunnel,
+      'block-quic': instance.blockQuic,
     };
 
 const _$ModeEnumMap = {

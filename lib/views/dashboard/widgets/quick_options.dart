@@ -1,5 +1,5 @@
 import 'package:longyunvpn/common/common.dart';
-import 'package:longyunvpn/providers/config.dart';
+import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/views/config/network.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
@@ -27,6 +27,7 @@ class TUNButton extends StatelessWidget {
                           if (system.isDesktop) const TUNItem(),
                           if (system.isMacOS) const AutoSetSystemDnsItem(),
                           const TunStackItem(),
+                          const BlockQuicItem(),
                         ],
                       ),
                     ),
@@ -70,9 +71,7 @@ class TUNButton extends StatelessWidget {
                   return Switch(
                     value: enable,
                     onChanged: (value) {
-                      ref
-                          .read(patchClashConfigProvider.notifier)
-                          .update((state) => state.copyWith.tun(enable: value));
+                      ref.read(systemActionProvider.notifier).setTun(value);
                     },
                   );
                 },
@@ -142,10 +141,8 @@ class SystemProxyButton extends StatelessWidget {
                     value: systemProxy,
                     onChanged: (value) {
                       ref
-                          .read(networkSettingProvider.notifier)
-                          .update(
-                            (state) => state.copyWith(systemProxy: value),
-                          );
+                          .read(systemActionProvider.notifier)
+                          .setSystemProxy(value);
                     },
                   );
                 },

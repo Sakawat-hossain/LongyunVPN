@@ -53,6 +53,16 @@ class _CoreContainerState extends ConsumerState<CoreManager>
         }
       },
     );
+    ref.listenManual(
+      patchClashConfigProvider.select((state) => state.blockQuic),
+      (prev, next) {
+        if (prev != next) {
+          ref
+              .read(setupActionProvider.notifier)
+              .applyProfileDebounce(silence: true);
+        }
+      },
+    );
     ref.listenManual(appSettingProvider.select((state) => state.openLogs), (
       prev,
       next,

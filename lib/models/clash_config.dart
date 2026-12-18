@@ -624,6 +624,7 @@ abstract class PatchClashConfig with _$PatchClashConfig {
     @Default(defaultSplitTunnelProps)
     @JsonKey(name: 'split-tunnel', fromJson: SplitTunnelProps.safeFromJson)
     SplitTunnelProps splitTunnel,
+    @Default(true) @JsonKey(name: 'block-quic') bool blockQuic,
   }) = _PatchClashConfig;
 
   factory PatchClashConfig.fromJson(Map<String, Object?> json) =>

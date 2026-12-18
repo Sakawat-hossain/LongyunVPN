@@ -1009,5 +1009,7 @@
   "subscriptionStatusTitle": "Subscription Status",
   "generalSection": "General",
   "connectionSection": "Connection",
-  "diagnosticsAndMoreSection": "Diagnostics & More"
+  "diagnosticsAndMoreSection": "Diagnostics & More",
+  "blockQuic": "Block QUIC (HTTP/3)",
+  "blockQuicDesc": "Reject UDP/443 in Rule mode so browsers use faster TCP over TUN"
 }

@@ -5353,6 +5353,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Diagnostics & More'**
   String get diagnosticsAndMoreSection;
+
+  /// No description provided for @blockQuic.
+  ///
+  /// In en, this message translates to:
+  /// **'Block QUIC (HTTP/3)'**
+  String get blockQuic;
+
+  /// No description provided for @blockQuicDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject UDP/443 in Rule mode so browsers use faster TCP over TUN'**
+  String get blockQuicDesc;
 }
 
 class _AppLocalizationsDelegate

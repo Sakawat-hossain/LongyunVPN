@@ -974,5 +974,7 @@
   "subscriptionStatusTitle": "সাবস্ক্রিপশন অবস্থা",
   "generalSection": "সাধারণ",
   "connectionSection": "সংযোগ",
-  "diagnosticsAndMoreSection": "ডায়াগনস্টিকস ও আরও"
+  "diagnosticsAndMoreSection": "ডায়াগনস্টিকস ও আরও",
+  "blockQuic": "QUIC (HTTP/3) ব্লক করুন",
+  "blockQuicDesc": "রুল মোডে UDP/443 বন্ধ করে ব্রাউজারকে TUN-এ দ্রুত TCP ব্যবহার করতে বাধ্য করুন"
 }

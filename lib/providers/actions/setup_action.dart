@@ -147,15 +147,23 @@ class SetupAction extends _$SetupAction {
   Future<void> updateStatus(bool isStart, {bool isInit = false}) async {
     if (isStart) {
       if (!isInit) {
-        if (system.isDesktop &&
-            !ref.read(networkSettingProvider).systemProxy &&
-            !ref.read(patchClashConfigProvider).tun.enable) {
-          // A fresh desktop install keeps systemProxy off until first use.
-          // If neither systemProxy nor TUN is enabled when the user hits
-          // Connect, enable systemProxy so traffic actually routes.
-          ref
-              .read(networkSettingProvider.notifier)
-              .update((state) => state.copyWith(systemProxy: true));
+        if (system.isDesktop) {
+          final tunEnable = ref.read(patchClashConfigProvider).tun.enable;
+          final systemProxy = ref.read(networkSettingProvider).systemProxy;
+          if (!systemProxy && !tunEnable) {
+            // A fresh desktop install keeps systemProxy off until first use.
+            // If neither systemProxy nor TUN is enabled when the user hits
+            // Connect, enable systemProxy so traffic actually routes.
+            ref
+                .read(networkSettingProvider.notifier)
+                .update((state) => state.copyWith(systemProxy: true));
+          } else if (tunEnable && systemProxy) {
+            // Auto-heal persisted configs that had both TUN and System Proxy
+            // enabled so desktop traffic is not routed through the proxy twice.
+            ref
+                .read(networkSettingProvider.notifier)
+                .update((state) => state.copyWith(systemProxy: false));
+          }
         }
         final res = await ref
             .read(coreActionProvider.notifier)

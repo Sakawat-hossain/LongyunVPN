@@ -2892,4 +2892,11 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get diagnosticsAndMoreSection => 'ডায়াগনস্টিকস ও আরও';
+
+  @override
+  String get blockQuic => 'QUIC (HTTP/3) ব্লক করুন';
+
+  @override
+  String get blockQuicDesc =>
+      'রুল মোডে UDP/443 বন্ধ করে ব্রাউজারকে TUN-এ দ্রুত TCP ব্যবহার করতে বাধ্য করুন';
 }

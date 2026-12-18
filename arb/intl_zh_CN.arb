@@ -974,5 +974,7 @@
   "subscriptionStatusTitle": "订阅状态",
   "generalSection": "常规设置",
   "connectionSection": "连接设置",
-  "diagnosticsAndMoreSection": "诊断与更多"
+  "diagnosticsAndMoreSection": "诊断与更多",
+  "blockQuic": "屏蔽 QUIC (HTTP/3)",
+  "blockQuicDesc": "在规则模式下拒绝 UDP 443，让浏览器在 TUN 模式下改用更快的 TCP 连接"
 }

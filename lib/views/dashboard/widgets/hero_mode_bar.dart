@@ -138,9 +138,7 @@ class HeroModeBar extends ConsumerWidget {
                             .read(vpnSettingProvider.notifier)
                             .update((state) => state.copyWith(enable: value));
                       } else {
-                        ref
-                            .read(patchClashConfigProvider.notifier)
-                            .update((state) => state.copyWith.tun(enable: value));
+                        ref.read(systemActionProvider.notifier).setTun(value);
                       }
                     },
                   ),

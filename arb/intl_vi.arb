@@ -974,5 +974,7 @@
   "subscriptionStatusTitle": "Trạng thái gói đăng ký",
   "generalSection": "Chung",
   "connectionSection": "Kết nối",
-  "diagnosticsAndMoreSection": "Chẩn đoán & Khác"
+  "diagnosticsAndMoreSection": "Chẩn đoán & Khác",
+  "blockQuic": "Chặn QUIC (HTTP/3)",
+  "blockQuicDesc": "Từ chối UDP/443 ở chế độ Quy tắc để trình duyệt dùng TCP nhanh hơn qua TUN"
 }

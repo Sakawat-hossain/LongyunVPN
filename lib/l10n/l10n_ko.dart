@@ -2791,4 +2791,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get diagnosticsAndMoreSection => '진단 및 기타';
+
+  @override
+  String get blockQuic => 'QUIC (HTTP/3) 차단';
+
+  @override
+  String get blockQuicDesc =>
+      '규칙 모드에서 UDP/443을 차단해 브라우저가 TUN에서 더 빠른 TCP를 사용하도록 합니다';
 }

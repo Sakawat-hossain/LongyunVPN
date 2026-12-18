@@ -2736,6 +2736,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get diagnosticsAndMoreSection => '诊断与更多';
+
+  @override
+  String get blockQuic => '屏蔽 QUIC (HTTP/3)';
+
+  @override
+  String get blockQuicDesc => '在规则模式下拒绝 UDP 443，让浏览器在 TUN 模式下改用更快的 TCP 连接';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -5470,6 +5476,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get diagnosticsAndMoreSection => '诊断与更多';
+
+  @override
+  String get blockQuic => '屏蔽 QUIC (HTTP/3)';
+
+  @override
+  String get blockQuicDesc => '在规则模式下拒绝 UDP 443，让浏览器在 TUN 模式下改用更快的 TCP 连接';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -8238,4 +8250,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get diagnosticsAndMoreSection => '診斷與更多';
+
+  @override
+  String get blockQuic => '封鎖 QUIC (HTTP/3)';
+
+  @override
+  String get blockQuicDesc => '在規則模式下拒絕 UDP 443，讓瀏覽器在 TUN 模式下改用更快的 TCP 連線';
 }

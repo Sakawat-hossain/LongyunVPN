@@ -2903,4 +2903,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diagnosticsAndMoreSection => 'Диагностика и прочее';
+
+  @override
+  String get blockQuic => 'Блокировать QUIC (HTTP/3)';
+
+  @override
+  String get blockQuicDesc =>
+      'Отклонять UDP/443 в режиме правил, чтобы браузеры использовали более быстрый TCP через TUN';
 }

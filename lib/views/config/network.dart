@@ -1,6 +1,6 @@
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
-import 'package:longyunvpn/providers/config.dart';
+import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,9 +45,7 @@ class TUNItem extends ConsumerWidget {
       delegate: SwitchDelegate(
         value: enable,
         onChanged: (value) async {
-          ref
-              .read(patchClashConfigProvider.notifier)
-              .update((state) => state.copyWith.tun(enable: value));
+          ref.read(systemActionProvider.notifier).setTun(value);
         },
       ),
     );
@@ -118,9 +116,7 @@ class SystemProxyItem extends ConsumerWidget {
       delegate: SwitchDelegate(
         value: systemProxy,
         onChanged: (bool value) async {
-          ref
-              .read(networkSettingProvider.notifier)
-              .update((state) => state.copyWith(systemProxy: value));
+          ref.read(systemActionProvider.notifier).setSystemProxy(value);
         },
       ),
     );
@@ -198,6 +194,30 @@ class TunStackItem extends ConsumerWidget {
               .update((state) => state.copyWith.tun(stack: value));
         },
         title: appLocalizations.stackMode,
+      ),
+    );
+  }
+}
+
+class BlockQuicItem extends ConsumerWidget {
+  const BlockQuicItem({super.key});
+
+  @override
+  Widget build(BuildContext context, ref) {
+    final appLocalizations = context.appLocalizations;
+    final blockQuic = ref.watch(
+      patchClashConfigProvider.select((state) => state.blockQuic),
+    );
+    return ListItem.switchItem(
+      title: Text(appLocalizations.blockQuic),
+      subtitle: Text(appLocalizations.blockQuicDesc),
+      delegate: SwitchDelegate(
+        value: blockQuic,
+        onChanged: (value) {
+          ref
+              .read(patchClashConfigProvider.notifier)
+              .update((state) => state.copyWith(blockQuic: value));
+        },
       ),
     );
   }
@@ -365,6 +385,7 @@ class NetworkListView extends StatelessWidget {
           if (system.isDesktop) const TUNItem(),
           if (system.isMacOS) const AutoSetSystemDnsItem(),
           const TunStackItem(),
+          const BlockQuicItem(),
           if (!system.isDesktop) ...[
             const RouteModeItem(),
             const RouteAddressItem(),

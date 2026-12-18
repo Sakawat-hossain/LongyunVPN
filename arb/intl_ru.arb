@@ -974,5 +974,7 @@
   "subscriptionStatusTitle": "Статус подписки",
   "generalSection": "Основные",
   "connectionSection": "Подключение",
-  "diagnosticsAndMoreSection": "Диагностика и прочее"
+  "diagnosticsAndMoreSection": "Диагностика и прочее",
+  "blockQuic": "Блокировать QUIC (HTTP/3)",
+  "blockQuicDesc": "Отклонять UDP/443 в режиме правил, чтобы браузеры использовали более быстрый TCP через TUN"
 }

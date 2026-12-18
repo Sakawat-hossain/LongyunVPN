@@ -132,6 +132,33 @@ void main() {
     expect(container.read(patchClashConfigProvider).tun.enable, isTrue);
   });
 
+  testWidgets('HeroModeBar enabling TUN turns System Proxy off on desktop', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrapWithApp(
+        const HeroModeBar(),
+        overrides: [setupActionProvider.overrideWith(_FakeSetupAction.new)],
+      ),
+    );
+    await tester.pump();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HeroModeBar)),
+    );
+    container.listen(networkSettingProvider, (_, _) {});
+    container
+        .read(networkSettingProvider.notifier)
+        .update((state) => state.copyWith(systemProxy: true));
+    expect(container.read(networkSettingProvider).systemProxy, isTrue);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+
+    expect(container.read(patchClashConfigProvider).tun.enable, isTrue);
+    expect(container.read(networkSettingProvider).systemProxy, isFalse);
+  });
+
   testWidgets('HeroSpeedCards renders Download Speed and Upload Speed cards', (
     tester,
   ) async {

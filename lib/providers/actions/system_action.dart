@@ -59,16 +59,38 @@ class SystemAction extends _$SystemAction {
     }
   }
 
-  void updateTun() {
+  void setTun(bool enable) {
     ref
         .read(patchClashConfigProvider.notifier)
-        .update((state) => state.copyWith.tun(enable: !state.tun.enable));
+        .update((state) => state.copyWith.tun(enable: enable));
+    if (system.isDesktop &&
+        enable &&
+        ref.read(networkSettingProvider).systemProxy) {
+      ref
+          .read(networkSettingProvider.notifier)
+          .update((state) => state.copyWith(systemProxy: false));
+    }
+  }
+
+  void setSystemProxy(bool enable) {
+    ref
+        .read(networkSettingProvider.notifier)
+        .update((state) => state.copyWith(systemProxy: enable));
+    if (system.isDesktop &&
+        enable &&
+        ref.read(patchClashConfigProvider).tun.enable) {
+      ref
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith.tun(enable: false));
+    }
+  }
+
+  void updateTun() {
+    setTun(!ref.read(patchClashConfigProvider).tun.enable);
   }
 
   void updateSystemProxy() {
-    ref
-        .read(networkSettingProvider.notifier)
-        .update((state) => state.copyWith(systemProxy: !state.systemProxy));
+    setSystemProxy(!ref.read(networkSettingProvider).systemProxy);
   }
 
   void updateAutoLaunch() {

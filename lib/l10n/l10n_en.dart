@@ -2864,4 +2864,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diagnosticsAndMoreSection => 'Diagnostics & More';
+
+  @override
+  String get blockQuic => 'Block QUIC (HTTP/3)';
+
+  @override
+  String get blockQuicDesc =>
+      'Reject UDP/443 in Rule mode so browsers use faster TCP over TUN';
 }

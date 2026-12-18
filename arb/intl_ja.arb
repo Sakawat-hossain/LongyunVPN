@@ -974,5 +974,7 @@
   "subscriptionStatusTitle": "サブスクリプション状態",
   "generalSection": "一般",
   "connectionSection": "接続",
-  "diagnosticsAndMoreSection": "診断・その他"
+  "diagnosticsAndMoreSection": "診断・その他",
+  "blockQuic": "QUIC (HTTP/3) をブロック",
+  "blockQuicDesc": "ルールモードで UDP/443 を拒否し、TUN 経由でブラウザが高速な TCP を使用するようにします"
 }
