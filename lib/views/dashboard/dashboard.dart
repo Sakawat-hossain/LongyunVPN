@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
-import 'package:longyunvpn/l10n/l10n.dart';
 import 'package:longyunvpn/manager/window_manager.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
@@ -60,48 +59,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     ref.read(coreActionProvider.notifier).restartCore();
   }
 
-  Future<void> _showLanguageSheet() async {
-    final l = context.appLocalizations;
-    final currentLocaleStr = ref.read(appSettingProvider).locale;
-    final currentLocale = utils.getLocaleForString(currentLocaleStr);
-    final options = <Locale?>[
-      null,
-      ...AppLocalizations.supportedLocales.where((loc) => loc.toString() != 'zh'),
-    ];
-    await showSheet(
-      context: context,
-      builder: (_) => AdaptiveSheetScaffold(
-        title: l.language,
-        body: ListView.separated(
-          padding: const EdgeInsets.all(12),
-          itemCount: options.length,
-          separatorBuilder: (_, _) => const Divider(height: 0),
-          itemBuilder: (ctx, index) {
-            final loc = options[index];
-            final label = loc == null
-                ? ctx.appLocalizations.defaultText
-                : localizedMessageByKey(ctx.appLocalizations, loc.toString());
-            final selected = loc == currentLocale;
-            return ListTile(
-              title: Text(label),
-              trailing: selected
-                  ? Icon(
-                      Icons.check_rounded,
-                      color: Theme.of(ctx).colorScheme.primary,
-                    )
-                  : null,
-              onTap: () {
-                ref
-                    .read(appSettingProvider.notifier)
-                    .update((state) => state.copyWith(locale: loc?.toString()));
-                Navigator.of(ctx).pop();
-              },
-            );
-          },
-        ),
-      ),
-    );
-  }
+  Future<void> _showLanguageSheet() => showLanguagePickerSheet(context, ref);
 
   void _pushPage(Widget page) {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));

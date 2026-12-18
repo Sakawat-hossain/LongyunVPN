@@ -2352,14 +2352,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get openInApp => 'Mở trong LongyunVPN';
 
   @override
-  String get resetSubscribeUrl => 'Đặt lại URL đăng ký';
+  String get resetSubscribeUrl => 'Đặt lại khóa truy cập';
 
   @override
   String get resetSubscribeUrlTip =>
-      'Thao tác này sẽ tạo một liên kết đăng ký mới và thông tin xác thực nút mới. Các thiết bị khác của bạn sẽ ngừng kết nối cho đến khi bạn nhập liên kết mới trên từng thiết bị. Tiếp tục?';
+      'Thao tác này sẽ tạo khóa truy cập thiết bị mới và làm mới thông tin máy chủ. Các thiết bị đã đăng nhập khác có thể cần làm mới để tiếp tục kết nối. Tiếp tục?';
 
   @override
-  String get resetSubscribeUrlSuccess => 'Đã đặt lại và nhập lại URL đăng ký';
+  String get resetSubscribeUrlSuccess => 'Đã đặt lại và đồng bộ khóa truy cập';
 
   @override
   String get connectAction => 'Kết nối';
@@ -2884,4 +2884,19 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get blockQuicDesc =>
       'Từ chối UDP/443 ở chế độ Quy tắc để trình duyệt dùng TCP nhanh hơn qua TUN';
+
+  @override
+  String get accountAndSecuritySection => 'Tài khoản & Bảo mật';
+
+  @override
+  String get activeSessions => 'Phiên hoạt động';
+
+  @override
+  String get changePassword => 'Đổi mật khẩu';
+
+  @override
+  String get expiryEmailReminders => 'Email nhắc hết hạn';
+
+  @override
+  String get lowTrafficEmailReminders => 'Email nhắc sắp hết lưu lượng';
 }

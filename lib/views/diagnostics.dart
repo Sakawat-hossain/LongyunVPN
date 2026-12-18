@@ -209,18 +209,21 @@ class DiagnosticRunner {
     if (server == null || server.isEmpty) {
       set(idx('dns'), DiagStatus.skip, l.detailNoServerAddress);
     } else if (InternetAddress.tryParse(server) != null) {
-      set(idx('dns'), DiagStatus.skip, l.detailDirectIp(server));
+      set(idx('dns'), DiagStatus.skip, 'Direct endpoint — no lookup needed');
     } else {
       try {
         final addrs = await InternetAddress.lookup(server).timeout(_dnsTimeout);
         if (addrs.isEmpty) {
-          set(idx('dns'), DiagStatus.fail, l.detailNoAddressRecords(server));
+          set(idx('dns'), DiagStatus.fail, 'No DNS records returned');
         } else {
-          set(idx('dns'), DiagStatus.pass,
-              '$server → ${addrs.map((a) => a.address).take(3).join(', ')}');
+          set(
+            idx('dns'),
+            DiagStatus.pass,
+            'Resolved (${addrs.length} IP${addrs.length == 1 ? '' : 's'})',
+          );
         }
       } catch (e) {
-        set(idx('dns'), DiagStatus.fail, _clean(e, l));
+        set(idx('dns'), DiagStatus.fail, _clean(e, l, server: server));
       }
     }
 
@@ -241,7 +244,7 @@ class DiagnosticRunner {
             l.detailReachableMs(sw.elapsedMilliseconds), sw.elapsedMilliseconds);
       } catch (e) {
         sw.stop();
-        set(idx('tcp'), DiagStatus.fail, _clean(e, l));
+        set(idx('tcp'), DiagStatus.fail, _clean(e, l, server: server));
       }
     }
 
@@ -280,13 +283,11 @@ class DiagnosticRunner {
             host: spec.sni ?? server,
             onBadCertificate: (_) => true, // we only verify the handshake
           ).timeout(_tlsTimeout);
-          final cn = _certName(secure.peerCertificate);
           await secure.close();
-          set(idx('tls'), DiagStatus.pass,
-              cn != null ? l.detailHandshakeOkCert(cn) : l.detailHandshakeOk);
+          set(idx('tls'), DiagStatus.pass, l.detailHandshakeOk);
         } catch (e) {
           raw?.destroy();
-          set(idx('tls'), DiagStatus.fail, _clean(e, l));
+          set(idx('tls'), DiagStatus.fail, _clean(e, l, server: server));
         }
       }
     }
@@ -308,7 +309,7 @@ class DiagnosticRunner {
                 : l.detailNoResponseProxy);
       }
     } catch (e) {
-      set(idx('http'), DiagStatus.fail, _clean(e, l));
+      set(idx('http'), DiagStatus.fail, _clean(e, l, server: server));
     }
 
     return steps;
@@ -321,14 +322,7 @@ class DiagnosticRunner {
     return DiagStatus.pending;
   }
 
-  static String? _certName(X509Certificate? cert) {
-    if (cert == null) return null;
-    final subject = cert.subject;
-    final match = RegExp(r'CN=([^,/\n]+)').firstMatch(subject);
-    return match?.group(1)?.trim() ?? (subject.isNotEmpty ? subject : null);
-  }
-
-  static String _clean(Object e, AppLocalizations l) {
+  static String _clean(Object e, AppLocalizations l, {String? server}) {
     var s = e.toString();
     if (s.startsWith('SocketException: ')) s = s.substring(17);
     if (s.startsWith('HandshakeException: ')) s = s.substring(20);
@@ -336,9 +330,17 @@ class DiagnosticRunner {
     if (s.contains('TimeoutException')) s = l.timedOut;
     final paren = s.indexOf(' (');
     if (paren > 0) s = s.substring(0, paren);
+    if (server != null && server.isNotEmpty) {
+      s = s.replaceAll(server, '[server]');
+    }
     return s.trim();
   }
 }
+
+/// Formats a node's diagnostic report lines without exposing raw server IPs,
+/// hostnames, or ports.
+String formatDiagnosticNodeHeader(NodeSpec spec) =>
+    '[${spec.name}]  ${spec.protocolSummary}';
 
 // ── Page ────────────────────────────────────────────────────────────────────
 
@@ -540,8 +542,7 @@ class _DiagnosticsViewState extends ConsumerState<DiagnosticsView> {
     for (final spec in _nodes) {
       final d = _results[spec.name]!;
       b.writeln();
-      b.writeln('[${spec.name}]  ${spec.type}'
-          '${spec.server != null ? '  ${spec.server}:${spec.port ?? '?'}' : ''}');
+      b.writeln(formatDiagnosticNodeHeader(spec));
       b.writeln('  Health: ${d.verdictText(l)}');
       for (final s in d.steps) {
         b.writeln('  - ${s.title}: ${s.status.name}'
@@ -864,10 +865,7 @@ class _NodeCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    diagnostic.spec.protocolSummary +
-                        (diagnostic.spec.server != null
-                            ? ' · ${diagnostic.spec.server}:${diagnostic.spec.port ?? '?'}'
-                            : ''),
+                    diagnostic.spec.protocolSummary,
                     style: theme.textTheme.bodySmall
                         ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),

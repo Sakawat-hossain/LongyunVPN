@@ -65,11 +65,20 @@ class AboutContent extends StatelessWidget {
                 );
               },
             ),
-            const SizedBox(height: 24),
-            Text(
-              appLocalizations.desc,
-              style: Theme.of(context).textTheme.bodySmall,
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                appLocalizations.desc,
+                textAlign: TextAlign.justify,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontSize: 13.5,
+                  height: 1.55,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
+            const SizedBox(height: 4),
           ],
         ),
       ),

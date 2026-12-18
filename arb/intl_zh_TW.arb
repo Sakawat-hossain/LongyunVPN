@@ -818,9 +818,9 @@
   "reload": "重新載入",
   "openInBrowser": "在瀏覽器中開啟",
   "openInApp": "在 LongyunVPN 中開啟",
-  "resetSubscribeUrl": "重設訂閱連結",
-  "resetSubscribeUrlTip": "這將產生新的訂閱連結與新的節點憑證。在您於其他裝置匯入新連結之前，這些裝置將無法連線。是否繼續？",
-  "resetSubscribeUrlSuccess": "訂閱連結已重設並重新匯入",
+  "resetSubscribeUrl": "重設存取金鑰",
+  "resetSubscribeUrlTip": "這將產生新的裝置存取金鑰與節點憑證。您的其他已登入裝置可能需要重新整理設定才能保持連線。是否繼續？",
+  "resetSubscribeUrlSuccess": "存取金鑰已重設並同步",
   "connectAction": "連線",
   "disconnectAction": "中斷連線",
   "orderHistory": "訂單紀錄",
@@ -976,5 +976,10 @@
   "connectionSection": "連線設定",
   "diagnosticsAndMoreSection": "診斷與更多",
   "blockQuic": "封鎖 QUIC (HTTP/3)",
-  "blockQuicDesc": "在規則模式下拒絕 UDP 443，讓瀏覽器在 TUN 模式下改用更快的 TCP 連線"
+  "blockQuicDesc": "在規則模式下拒絕 UDP 443，讓瀏覽器在 TUN 模式下改用更快的 TCP 連線",
+  "accountAndSecuritySection": "帳號與安全",
+  "activeSessions": "作用中工作階段",
+  "changePassword": "變更密碼",
+  "expiryEmailReminders": "到期電子郵件提醒",
+  "lowTrafficEmailReminders": "低流量電子郵件提醒"
 }

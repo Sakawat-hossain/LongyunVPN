@@ -3,11 +3,20 @@ import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/views/account_center.dart';
-import 'package:longyunvpn/views/in_app_browser.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+
+/// Signs out the current account and clears its synced profile(s) from the device.
+Future<void> signOutAndClearAccountProfiles(WidgetRef ref) async {
+  final url = ref.read(authProvider).subscribeInfo?.subscribeUrl;
+  if (url != null && url.isNotEmpty) {
+    await ref.read(profilesActionProvider.notifier).removeProfilesForUrl(url);
+  }
+  ref.invalidate(premiumProvider);
+  await ref.read(authProvider.notifier).logout();
+}
 
 /// Standalone Account page (reachable from the Profiles top-bar icon).
 class AccountView extends ConsumerWidget {
@@ -43,8 +52,6 @@ class AccountSummary extends ConsumerStatefulWidget {
 
 class _AccountSummaryState extends ConsumerState<AccountSummary> {
   bool _resetting = false;
-  bool _openingSso = false;
-  bool _deleting = false;
 
   @override
   void initState() {
@@ -55,39 +62,7 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
     });
   }
 
-  Future<void> _updateReminder({bool? expire, bool? traffic}) async {
-    try {
-      await xboardApi.updateReminderPreferences(
-        remindExpire: expire,
-        remindTraffic: traffic,
-      );
-      await ref.read(authProvider.notifier).refresh();
-      if (mounted) {
-        globalState.showNotifier(context.appLocalizations.preferencesSaved);
-      }
-    } catch (e) {
-      if (mounted) globalState.showNotifier(e.toString());
-    }
-  }
-
-  Future<void> _openWebPanelSso() async {
-    if (_openingSso) return;
-    setState(() => _openingSso = true);
-    try {
-      final url = await xboardApi.getQuickLoginUrl();
-      if (!mounted) return;
-      await openInApp(context, url: url, title: appBrandName);
-    } catch (e) {
-      if (e is XboardApiException && e.isAmbiguousWrite) {
-        await ref.read(authProvider.notifier).refresh();
-      }
-      if (mounted) globalState.showNotifier(e.toString());
-    } finally {
-      if (mounted) setState(() => _openingSso = false);
-    }
-  }
-
-  /// Regenerates the subscription URL on the panel, then re-imports it here.
+  /// Regenerates the access key on the panel, then re-imports the profile here.
   Future<void> _handleResetSubscribeUrl() async {
     final l = context.appLocalizations;
     final confirmed = await globalState.showMessage(
@@ -114,102 +89,7 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
     }
   }
 
-  /// Signing out takes the account's subscription with it.
-  Future<void> _handleLogout() async {
-    final url = ref.read(authProvider).subscribeInfo?.subscribeUrl;
-    if (url != null && url.isNotEmpty) {
-      await ref.read(profilesActionProvider.notifier).removeProfilesForUrl(url);
-    }
-    ref.invalidate(premiumProvider);
-    await ref.read(authProvider.notifier).logout();
-  }
-
-  Future<void> _handleDeleteAccount() async {
-    if (_deleting) return;
-    final l = context.appLocalizations;
-    final email = ref.read(authProvider).userInfo?.email ?? '';
-    final confirmed = await globalState.showCommonDialog<bool>(
-      child: Builder(
-        builder: (dialogContext) => CommonDialog(
-          title: l.deleteAccountConfirmTitle,
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l.cancel),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(dialogContext).colorScheme.error,
-                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(l.deleteAccount),
-            ),
-          ],
-          child: Text(l.deleteAccountConfirmBody(email)),
-        ),
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    setState(() => _deleting = true);
-    try {
-      await xboardApi.createTicket(
-        subject: 'Account Deletion Request',
-        level: 2,
-        message:
-            'User $email requested permanent account and data deletion from the LongyunVPN app at ${DateTime.now().toUtc().toIso8601String()}.',
-      );
-      if (!mounted) return;
-      await _handleLogout();
-      await globalState.showCommonDialog<void>(
-        child: Builder(
-          builder: (dialogContext) => CommonDialog(
-            title: l.deleteAccount,
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop();
-                  globalState.openUrl(appAccountDeletionUrl);
-                },
-                child: Text(l.openWebDeletionPage),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text(l.confirm),
-              ),
-            ],
-            child: Text(l.deleteAccountSubmitted),
-          ),
-        ),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      await globalState.showCommonDialog<void>(
-        child: Builder(
-          builder: (dialogContext) => CommonDialog(
-            title: l.deleteAccount,
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text(l.cancel),
-              ),
-              FilledButton(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop();
-                  globalState.openUrl(appAccountDeletionUrl);
-                },
-                child: Text(l.openWebDeletionPage),
-              ),
-            ],
-            child: Text(l.deleteAccountSubmitFailed),
-          ),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _deleting = false);
-    }
-  }
+  Future<void> _handleLogout() => signOutAndClearAccountProfiles(ref);
 
   static String _fmtBytes(num bytes) {
     final gb = bytes / (1024 * 1024 * 1024);
@@ -489,89 +369,6 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
-
-        // Account Services Card
-        _AccountSectionCard(
-          backgroundColor: cardBg,
-          borderColor: cardBorder,
-          radius: 18,
-          child: Column(
-            children: [
-              ListTile(
-                leading: const _AccountIconBadge(
-                  icon: Icons.devices_other_outlined,
-                  color: Color(0xFF2563EB),
-                ),
-                title: const Text('Active Sessions'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ActiveSessionsView(),
-                  ),
-                ),
-              ),
-              Divider(height: 0, indent: 62, color: cardBorder),
-              ListTile(
-                leading: const _AccountIconBadge(
-                  icon: Icons.lock_reset_outlined,
-                  color: Color(0xFF0D9488),
-                ),
-                title: const Text('Change Password'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => showChangePasswordDialog(context),
-              ),
-              if (!isPlayStoreDistribution) ...[
-                Divider(height: 0, indent: 62, color: cardBorder),
-                ListTile(
-                  leading: _AccountIconBadge(
-                    icon: Icons.open_in_browser_outlined,
-                    color: colors.primary,
-                  ),
-                  title: const Text('Web Panel (1-Click Login)'),
-                  trailing: _openingSso
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.chevron_right),
-                  onTap: _openWebPanelSso,
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // Reminder preferences
-        _AccountSectionCard(
-          backgroundColor: cardBg,
-          borderColor: cardBorder,
-          radius: 18,
-          child: Column(
-            children: [
-              SwitchListTile(
-                secondary: const _AccountIconBadge(
-                  icon: Icons.notifications_active_outlined,
-                  color: Color(0xFFD97706),
-                ),
-                title: const Text('Expiry email reminders'),
-                value: user.remindExpire != 0,
-                onChanged: (v) => _updateReminder(expire: v),
-              ),
-              Divider(height: 0, indent: 62, color: cardBorder),
-              SwitchListTile(
-                secondary: const _AccountIconBadge(
-                  icon: Icons.data_usage_outlined,
-                  color: Color(0xFF7C3AED),
-                ),
-                title: const Text('Low-traffic email reminders'),
-                value: user.remindTraffic != 0,
-                onChanged: (v) => _updateReminder(traffic: v),
-              ),
-            ],
-          ),
-        ),
         const SizedBox(height: 16),
 
         // Primary Actions
@@ -611,7 +408,7 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
                           dimension: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.link_off, size: 18),
+                      : const Icon(Icons.key_rounded, size: 18),
                   label: Text(
                     l.resetSubscribeUrl,
                     maxLines: 1,
@@ -643,30 +440,231 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
             ],
           )
         else
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: _resetting ? null : _handleResetSubscribeUrl,
+                  icon: _resetting
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.key_rounded, size: 20),
+                  label: Text(l.resetSubscribeUrl),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: _handleLogout,
+                  icon: const Icon(Icons.logout, size: 20),
+                  label: Text(l.logOut),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// Account management & security items (Active Sessions, Change Password,
+/// Email Reminders, and Delete Account) rendered inside Settings.
+class AccountSecuritySettingsCard extends ConsumerStatefulWidget {
+  const AccountSecuritySettingsCard({super.key});
+
+  @override
+  ConsumerState<AccountSecuritySettingsCard> createState() =>
+      _AccountSecuritySettingsCardState();
+}
+
+class _AccountSecuritySettingsCardState
+    extends ConsumerState<AccountSecuritySettingsCard> {
+  bool _deleting = false;
+
+  Future<void> _updateReminder({bool? expire, bool? traffic}) async {
+    try {
+      await xboardApi.updateReminderPreferences(
+        remindExpire: expire,
+        remindTraffic: traffic,
+      );
+      await ref.read(authProvider.notifier).refresh();
+      if (mounted) {
+        globalState.showNotifier(context.appLocalizations.preferencesSaved);
+      }
+    } catch (e) {
+      if (mounted) globalState.showNotifier(e.toString());
+    }
+  }
+
+  Future<void> _handleDeleteAccount() async {
+    if (_deleting) return;
+    final l = context.appLocalizations;
+    final email = ref.read(authProvider).userInfo?.email ?? '';
+    final confirmed = await globalState.showCommonDialog<bool>(
+      child: Builder(
+        builder: (dialogContext) => CommonDialog(
+          title: l.deleteAccountConfirmTitle,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l.cancel),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l.deleteAccount),
+            ),
+          ],
+          child: Text(l.deleteAccountConfirmBody(email)),
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deleting = true);
+    try {
+      await xboardApi.createTicket(
+        subject: 'Account Deletion Request',
+        level: 2,
+        message:
+            'User $email requested permanent account and data deletion from the LongyunVPN app at ${DateTime.now().toUtc().toIso8601String()}.',
+      );
+      if (!mounted) return;
+      await signOutAndClearAccountProfiles(ref);
+      await globalState.showCommonDialog<void>(
+        child: Builder(
+          builder: (dialogContext) => CommonDialog(
+            title: l.deleteAccount,
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  globalState.openUrl(appAccountDeletionUrl);
+                },
+                child: Text(l.openWebDeletionPage),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(l.confirm),
+              ),
+            ],
+            child: Text(l.deleteAccountSubmitted),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      await globalState.showCommonDialog<void>(
+        child: Builder(
+          builder: (dialogContext) => CommonDialog(
+            title: l.deleteAccount,
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(l.cancel),
+              ),
+              FilledButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  globalState.openUrl(appAccountDeletionUrl);
+                },
+                child: Text(l.openWebDeletionPage),
+              ),
+            ],
+            child: Text(l.deleteAccountSubmitFailed),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isLight = theme.brightness == Brightness.light;
+    final l = context.appLocalizations;
+    final auth = ref.watch(authProvider);
+    final user = auth.userInfo;
+    if (auth.status != AuthStatus.loggedIn || user == null) {
+      return const SizedBox.shrink();
+    }
+
+    final cardBg = isLight ? Colors.white : colors.surfaceContainerLow;
+    final cardBorder = colors.outlineVariant.withValues(
+      alpha: isLight ? 0.55 : 0.35,
+    );
+
+    return _AccountSectionCard(
+      backgroundColor: cardBg,
+      borderColor: cardBorder,
+      radius: 18,
+      child: Column(
+        children: [
+          ListTile(
+            leading: const _AccountIconBadge(
+              icon: Icons.devices_other_outlined,
+              color: Color(0xFF2563EB),
+            ),
+            title: Text(l.activeSessions),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ActiveSessionsView(),
               ),
             ),
-            onPressed: _resetting ? null : _handleResetSubscribeUrl,
-            icon: _resetting
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.link_off, size: 20),
-            label: Text(l.resetSubscribeUrl),
           ),
-
-        const SizedBox(height: 12),
-        // Delete Account (Mandatory Google Play Account Deletion entry)
-        _AccountSectionCard(
-          backgroundColor: cardBg,
-          borderColor: colors.error.withValues(alpha: isLight ? 0.35 : 0.45),
-          radius: 18,
-          child: ListTile(
+          Divider(height: 0, color: cardBorder),
+          ListTile(
+            leading: const _AccountIconBadge(
+              icon: Icons.lock_reset_outlined,
+              color: Color(0xFF0D9488),
+            ),
+            title: Text(l.changePassword),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => showChangePasswordDialog(context),
+          ),
+          Divider(height: 0, color: cardBorder),
+          SwitchListTile(
+            secondary: const _AccountIconBadge(
+              icon: Icons.notifications_active_outlined,
+              color: Color(0xFFD97706),
+            ),
+            title: Text(l.expiryEmailReminders),
+            value: user.remindExpire != 0,
+            onChanged: (v) => _updateReminder(expire: v),
+          ),
+          Divider(height: 0, color: cardBorder),
+          SwitchListTile(
+            secondary: const _AccountIconBadge(
+              icon: Icons.data_usage_outlined,
+              color: Color(0xFF7C3AED),
+            ),
+            title: Text(l.lowTrafficEmailReminders),
+            value: user.remindTraffic != 0,
+            onChanged: (v) => _updateReminder(traffic: v),
+          ),
+          Divider(height: 0, color: cardBorder),
+          ListTile(
             enabled: !_deleting,
             leading: _AccountIconBadge(
               icon: Icons.delete_forever_outlined,
@@ -695,8 +693,8 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
                 : Icon(Icons.chevron_right, color: colors.error),
             onTap: _handleDeleteAccount,
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

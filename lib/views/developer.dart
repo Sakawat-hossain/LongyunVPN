@@ -9,7 +9,6 @@ import 'package:longyunvpn/providers/config.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class DeveloperView extends ConsumerWidget {
@@ -89,46 +88,6 @@ class DeveloperView extends ConsumerWidget {
             }
           },
         ),
-        // The exact mihomo config the app hands the core (written on setup at
-        // action.dart:_setupConfig). Handy for diffing against another client's
-        // generated config for the same subscription.
-        ListItem(
-          title: Text(appLocalizations.copyEffectiveConfig),
-          minVerticalPadding: 12,
-          onTap: () async {
-            final content = await _readEffectiveConfig();
-            if (content == null) {
-              if (context.mounted) {
-                context.showNotifier(appLocalizations.noActiveProfileImport);
-              }
-              return;
-            }
-            await Clipboard.setData(ClipboardData(text: content));
-            if (context.mounted) {
-              context.showNotifier(appLocalizations.copySuccess);
-            }
-          },
-        ),
-        ListItem(
-          title: Text(appLocalizations.exportEffectiveConfig),
-          minVerticalPadding: 12,
-          onTap: () async {
-            final path = await appPath.configFilePath;
-            if (!await File(path).exists()) {
-              if (context.mounted) {
-                context.showNotifier(appLocalizations.noActiveProfileImport);
-              }
-              return;
-            }
-            final saved = await picker.saveFileWithPath(
-              'longyunvpn-effective-config.yaml',
-              path,
-            );
-            if (saved != null && context.mounted) {
-              context.showNotifier(appLocalizations.exportSuccess);
-            }
-          },
-        ),
         // Persistent crash log (uncaught framework/async errors + init
         // failures), for diagnosing field crashes.
         ListItem(
@@ -153,12 +112,6 @@ class DeveloperView extends ConsumerWidget {
         ),
       ],
     );
-  }
-
-  Future<String?> _readEffectiveConfig() async {
-    final file = File(await appPath.configFilePath);
-    if (!await file.exists()) return null;
-    return file.readAsString();
   }
 
   @override

@@ -2245,14 +2245,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get openInApp => '在 LongyunVPN 中打开';
 
   @override
-  String get resetSubscribeUrl => '重置订阅链接';
+  String get resetSubscribeUrl => '重置访问密钥';
 
   @override
   String get resetSubscribeUrlTip =>
-      '将生成新的订阅链接和新的节点凭据。在其他设备上导入新链接之前，这些设备将无法连接。是否继续？';
+      '将生成新的设备访问密钥并更新节点凭据。您的其他已登录设备可能需要刷新配置才能继续连接。是否继续？';
 
   @override
-  String get resetSubscribeUrlSuccess => '订阅链接已重置并重新导入';
+  String get resetSubscribeUrlSuccess => '访问密钥已重置并同步';
 
   @override
   String get connectAction => '连接';
@@ -2742,6 +2742,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get blockQuicDesc => '在规则模式下拒绝 UDP 443，让浏览器在 TUN 模式下改用更快的 TCP 连接';
+
+  @override
+  String get accountAndSecuritySection => '账号与安全';
+
+  @override
+  String get activeSessions => '活跃设备';
+
+  @override
+  String get changePassword => '修改密码';
+
+  @override
+  String get expiryEmailReminders => '到期邮件提醒';
+
+  @override
+  String get lowTrafficEmailReminders => '低流量邮件提醒';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -4985,14 +5000,14 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get openInApp => '在 LongyunVPN 中打开';
 
   @override
-  String get resetSubscribeUrl => '重置订阅链接';
+  String get resetSubscribeUrl => '重置访问密钥';
 
   @override
   String get resetSubscribeUrlTip =>
-      '将生成新的订阅链接和新的节点凭据。在其他设备上导入新链接之前，这些设备将无法连接。是否继续？';
+      '将生成新的设备访问密钥并更新节点凭据。您的其他已登录设备可能需要刷新配置才能继续连接。是否继续？';
 
   @override
-  String get resetSubscribeUrlSuccess => '订阅链接已重置并重新导入';
+  String get resetSubscribeUrlSuccess => '访问密钥已重置并同步';
 
   @override
   String get connectAction => '连接';
@@ -5482,6 +5497,21 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get blockQuicDesc => '在规则模式下拒绝 UDP 443，让浏览器在 TUN 模式下改用更快的 TCP 连接';
+
+  @override
+  String get accountAndSecuritySection => '账号与安全';
+
+  @override
+  String get activeSessions => '活跃设备';
+
+  @override
+  String get changePassword => '修改密码';
+
+  @override
+  String get expiryEmailReminders => '到期邮件提醒';
+
+  @override
+  String get lowTrafficEmailReminders => '低流量邮件提醒';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -7757,14 +7787,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get openInApp => '在 LongyunVPN 中開啟';
 
   @override
-  String get resetSubscribeUrl => '重設訂閱連結';
+  String get resetSubscribeUrl => '重設存取金鑰';
 
   @override
   String get resetSubscribeUrlTip =>
-      '這將產生新的訂閱連結與新的節點憑證。在您於其他裝置匯入新連結之前，這些裝置將無法連線。是否繼續？';
+      '這將產生新的裝置存取金鑰與節點憑證。您的其他已登入裝置可能需要重新整理設定才能保持連線。是否繼續？';
 
   @override
-  String get resetSubscribeUrlSuccess => '訂閱連結已重設並重新匯入';
+  String get resetSubscribeUrlSuccess => '存取金鑰已重設並同步';
 
   @override
   String get connectAction => '連線';
@@ -8256,4 +8286,19 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get blockQuicDesc => '在規則模式下拒絕 UDP 443，讓瀏覽器在 TUN 模式下改用更快的 TCP 連線';
+
+  @override
+  String get accountAndSecuritySection => '帳號與安全';
+
+  @override
+  String get activeSessions => '作用中工作階段';
+
+  @override
+  String get changePassword => '變更密碼';
+
+  @override
+  String get expiryEmailReminders => '到期電子郵件提醒';
+
+  @override
+  String get lowTrafficEmailReminders => '低流量電子郵件提醒';
 }

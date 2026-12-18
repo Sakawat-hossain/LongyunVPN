@@ -818,9 +818,9 @@
   "reload": "পুনরায় লোড করুন",
   "openInBrowser": "ব্রাউজারে খুলুন",
   "openInApp": "LongyunVPN-এ খুলুন",
-  "resetSubscribeUrl": "সাবস্ক্রিপশন URL রিসেট করুন",
-  "resetSubscribeUrlTip": "এটি একটি নতুন সাবস্ক্রিপশন লিংক এবং নতুন নোড তথ্য তৈরি করবে। আপনার অন্যান্য ডিভাইসে নতুন লিংকটি আমদানি না করা পর্যন্ত সেগুলোতে সংযোগ বন্ধ থাকবে। চালিয়ে যেতে চান?",
-  "resetSubscribeUrlSuccess": "সাবস্ক্রিপশন URL রিসেট ও পুনরায় আমদানি হয়েছে",
+  "resetSubscribeUrl": "অ্যাক্সেস কী রিসেট",
+  "resetSubscribeUrlTip": "এটি একটি নতুন ডিভাইস অ্যাক্সেস কী এবং সার্ভার শংসাপত্র তৈরি করবে। সংযুক্ত থাকতে আপনার অন্যান্য লগইন করা ডিভাইসগুলোতে রিফ্রেশ করার প্রয়োজন হতে পারে। চালিয়ে যেতে চান?",
+  "resetSubscribeUrlSuccess": "অ্যাক্সেস কী রিসেট এবং সিঙ্ক হয়েছে",
   "connectAction": "সংযোগ করুন",
   "disconnectAction": "বিচ্ছিন্ন করুন",
   "orderHistory": "অর্ডারের ইতিহাস",
@@ -976,5 +976,10 @@
   "connectionSection": "সংযোগ",
   "diagnosticsAndMoreSection": "ডায়াগনস্টিকস ও আরও",
   "blockQuic": "QUIC (HTTP/3) ব্লক করুন",
-  "blockQuicDesc": "রুল মোডে UDP/443 বন্ধ করে ব্রাউজারকে TUN-এ দ্রুত TCP ব্যবহার করতে বাধ্য করুন"
+  "blockQuicDesc": "রুল মোডে UDP/443 বন্ধ করে ব্রাউজারকে TUN-এ দ্রুত TCP ব্যবহার করতে বাধ্য করুন",
+  "accountAndSecuritySection": "অ্যাকাউন্ট ও নিরাপত্তা",
+  "activeSessions": "সক্রিয় সেশন",
+  "changePassword": "পাসওয়ার্ড পরিবর্তন করুন",
+  "expiryEmailReminders": "মেয়াদোত্তীর্ণ ইমেইল অনুস্মারক",
+  "lowTrafficEmailReminders": "কম ট্রাফিক ইমেইল অনুস্মারক"
 }

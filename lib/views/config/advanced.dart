@@ -5,7 +5,6 @@ import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/views/config/dns.dart';
 import 'package:longyunvpn/views/config/network.dart';
 import 'package:longyunvpn/views/config/on_demand.dart';
-import 'package:longyunvpn/views/config/scripts.dart';
 import 'package:longyunvpn/widgets/list.dart';
 import 'package:longyunvpn/widgets/scaffold.dart';
 import 'package:flutter/material.dart';
@@ -78,12 +77,6 @@ class AdvancedConfigView extends StatelessWidget {
         subtitle: Text(appLocalizations.controlGlobalAddedRules),
         leading: const Icon(Icons.library_books),
         delegate: const OpenDelegate(widget: AddedRulesView(), blur: false),
-      ),
-      ListItem.open(
-        title: Text(appLocalizations.script),
-        subtitle: Text(appLocalizations.overrideScript),
-        leading: const Icon(Icons.rocket, fontWeight: FontWeight.w900),
-        delegate: const OpenDelegate(widget: ScriptsView(), blur: false),
       ),
     ];
     return BaseScaffold(

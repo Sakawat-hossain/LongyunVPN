@@ -149,11 +149,21 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
         ? resolvedNodeName
         : title;
 
+    final primaryNodeTitle = resolvedNodeName != l.noNodeSelected
+        ? resolvedNodeName
+        : title;
+    final hasResolvedNode = resolvedNodeName != l.noNodeSelected;
+    final secondaryGroupLabel = hasResolvedNode &&
+            title.isNotEmpty &&
+            title != profile?.label
+        ? title
+        : null;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: isLight ? Colors.white : theme.colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(
             alpha: isLight ? 0.45 : 0.3,
@@ -179,37 +189,34 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title,
+                      primaryNodeTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     GestureDetector(
                       onTap: resolvedProxy == null
                           ? null
                           : () => proxyDelayTest(resolvedProxy!, testUrl),
                       child: Row(
                         children: [
-                          Flexible(
-                            child: Text(
-                              resolvedNodeName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                          if (hasResolvedNode) ...[
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: delay != null && delay > 0
+                                    ? delayColor
+                                    : (delay != null && delay <= 0
+                                        ? theme.colorScheme.error
+                                        : theme.colorScheme.outline),
+                                shape: BoxShape.circle,
                               ),
                             ),
-                          ),
-                          if (resolvedNodeName != l.noNodeSelected) ...[
-                            Text(
-                              ' · ',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
+                            const SizedBox(width: 5),
                             Text(
                               delayText,
                               style: theme.textTheme.bodySmall?.copyWith(
@@ -217,7 +224,35 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                          ],
+                            if (secondaryGroupLabel != null) ...[
+                              Text(
+                                ' · ',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              Flexible(
+                                child: Text(
+                                  secondaryGroupLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ] else
+                            Flexible(
+                              child: Text(
+                                l.noNodeSelected,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -227,21 +262,52 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
             ],
           );
 
+          Widget buildCompactRefreshIcon() {
+            return Tooltip(
+              message: l.refresh,
+              child: Material(
+                color: theme.colorScheme.primary.withValues(
+                  alpha: isLight ? 0.10 : 0.20,
+                ),
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _refreshing ? null : _refreshSubscription,
+                  customBorder: const CircleBorder(),
+                  child: SizedBox.square(
+                    dimension: 32,
+                    child: Center(
+                      child: _refreshing
+                          ? SizedBox.square(
+                              dimension: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: theme.colorScheme.primary,
+                              ),
+                            )
+                          : Icon(
+                              Icons.refresh_rounded,
+                              size: 17,
+                              color: theme.colorScheme.primary,
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }
+
           Widget buildRefreshButton() {
             return FilledButton.tonalIcon(
               style: FilledButton.styleFrom(
                 visualDensity: VisualDensity.compact,
-                minimumSize: compact ? Size.zero : null,
-                tapTargetSize: compact
-                    ? MaterialTapTargetSize.shrinkWrap
-                    : MaterialTapTargetSize.padded,
                 backgroundColor: theme.colorScheme.primary.withValues(
                   alpha: isLight ? 0.10 : 0.20,
                 ),
                 foregroundColor: theme.colorScheme.primary,
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 10 : 12,
-                  vertical: compact ? 5 : 9,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -250,32 +316,29 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
               onPressed: _refreshing ? null : _refreshSubscription,
               icon: _refreshing
                   ? SizedBox.square(
-                      dimension: compact ? 12 : 14,
+                      dimension: 14,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
                         color: theme.colorScheme.primary,
                       ),
                     )
-                  : Icon(Icons.refresh_rounded, size: compact ? 14 : 16),
+                  : const Icon(Icons.refresh_rounded, size: 16),
               label: Text(
                 l.refresh,
-                style: (compact
-                        ? theme.textTheme.labelSmall
-                        : theme.textTheme.bodySmall)
-                    ?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             );
           }
 
-          Widget buildSwitchNodeButton() {
+          Widget buildSwitchNodeButton({bool isCompact = false}) {
             return FilledButton.tonal(
               style: FilledButton.styleFrom(
                 visualDensity: VisualDensity.compact,
-                minimumSize: compact ? Size.zero : null,
-                tapTargetSize: compact
+                minimumSize: isCompact ? Size.zero : null,
+                tapTargetSize: isCompact
                     ? MaterialTapTargetSize.shrinkWrap
                     : MaterialTapTargetSize.padded,
                 backgroundColor: isLight
@@ -283,11 +346,11 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
                     : theme.colorScheme.surfaceContainerHigh,
                 foregroundColor: theme.colorScheme.onSurface,
                 padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 10 : 12,
-                  vertical: compact ? 5 : 9,
+                  horizontal: isCompact ? 10 : 12,
+                  vertical: isCompact ? 7 : 9,
                 ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
               onPressed: () => _openNodePicker(context, groups, activeGroup),
@@ -295,39 +358,33 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    l.switchNode,
-                    style: (compact
-                            ? theme.textTheme.labelSmall
+                    isCompact ? l.switchNode.split(' ').first : l.switchNode,
+                    style: (isCompact
+                            ? theme.textTheme.labelMedium
                             : theme.textTheme.bodySmall)
                         ?.copyWith(
                           color: theme.colorScheme.onSurface,
                           fontWeight: FontWeight.w600,
                         ),
                   ),
-                  SizedBox(width: compact ? 2 : 4),
+                  const SizedBox(width: 2),
                   Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: compact ? 15 : 17,
+                    Icons.chevron_right_rounded,
+                    size: isCompact ? 16 : 18,
                   ),
                 ],
               ),
             );
           }
 
-          if (compact && constraints.maxWidth >= 290) {
+          if (compact && constraints.maxWidth >= 280) {
             return Row(
               children: [
                 Expanded(child: nodeInfo),
-                const SizedBox(width: 10),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    buildRefreshButton(),
-                    const SizedBox(height: 6),
-                    buildSwitchNodeButton(),
-                  ],
-                ),
+                const SizedBox(width: 8),
+                buildCompactRefreshIcon(),
+                const SizedBox(width: 6),
+                buildSwitchNodeButton(isCompact: true),
               ],
             );
           }

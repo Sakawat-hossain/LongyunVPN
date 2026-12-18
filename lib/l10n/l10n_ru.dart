@@ -2379,15 +2379,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get openInApp => 'Открыть в LongyunVPN';
 
   @override
-  String get resetSubscribeUrl => 'Сбросить ссылку подписки';
+  String get resetSubscribeUrl => 'Сбросить ключ доступа';
 
   @override
   String get resetSubscribeUrlTip =>
-      'Будут созданы новая ссылка подписки и новые учётные данные узлов. Другие устройства перестанут подключаться, пока вы не импортируете на них новую ссылку. Продолжить?';
+      'Будут созданы новый ключ доступа устройства и учётные данные серверов. На других авторизованных устройствах может потребоваться обновление для продолжения работы. Продолжить?';
 
   @override
   String get resetSubscribeUrlSuccess =>
-      'Ссылка подписки сброшена и импортирована заново';
+      'Ключ доступа сброшен и синхронизирован';
 
   @override
   String get connectAction => 'Подключить';
@@ -2910,4 +2910,19 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get blockQuicDesc =>
       'Отклонять UDP/443 в режиме правил, чтобы браузеры использовали более быстрый TCP через TUN';
+
+  @override
+  String get accountAndSecuritySection => 'Аккаунт и безопасность';
+
+  @override
+  String get activeSessions => 'Активные сеансы';
+
+  @override
+  String get changePassword => 'Сменить пароль';
+
+  @override
+  String get expiryEmailReminders => 'Email-напоминания об истечении';
+
+  @override
+  String get lowTrafficEmailReminders => 'Email-напоминания о трафике';
 }

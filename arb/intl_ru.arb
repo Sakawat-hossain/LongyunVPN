@@ -818,9 +818,9 @@
   "reload": "Обновить",
   "openInBrowser": "Открыть в браузере",
   "openInApp": "Открыть в LongyunVPN",
-  "resetSubscribeUrl": "Сбросить ссылку подписки",
-  "resetSubscribeUrlTip": "Будут созданы новая ссылка подписки и новые учётные данные узлов. Другие устройства перестанут подключаться, пока вы не импортируете на них новую ссылку. Продолжить?",
-  "resetSubscribeUrlSuccess": "Ссылка подписки сброшена и импортирована заново",
+  "resetSubscribeUrl": "Сбросить ключ доступа",
+  "resetSubscribeUrlTip": "Будут созданы новый ключ доступа устройства и учётные данные серверов. На других авторизованных устройствах может потребоваться обновление для продолжения работы. Продолжить?",
+  "resetSubscribeUrlSuccess": "Ключ доступа сброшен и синхронизирован",
   "connectAction": "Подключить",
   "disconnectAction": "Отключить",
   "orderHistory": "История заказов",
@@ -976,5 +976,10 @@
   "connectionSection": "Подключение",
   "diagnosticsAndMoreSection": "Диагностика и прочее",
   "blockQuic": "Блокировать QUIC (HTTP/3)",
-  "blockQuicDesc": "Отклонять UDP/443 в режиме правил, чтобы браузеры использовали более быстрый TCP через TUN"
+  "blockQuicDesc": "Отклонять UDP/443 в режиме правил, чтобы браузеры использовали более быстрый TCP через TUN",
+  "accountAndSecuritySection": "Аккаунт и безопасность",
+  "activeSessions": "Активные сеансы",
+  "changePassword": "Сменить пароль",
+  "expiryEmailReminders": "Email-напоминания об истечении",
+  "lowTrafficEmailReminders": "Email-напоминания о трафике"
 }

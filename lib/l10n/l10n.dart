@@ -4415,19 +4415,19 @@ abstract class AppLocalizations {
   /// No description provided for @resetSubscribeUrl.
   ///
   /// In en, this message translates to:
-  /// **'Reset subscription URL'**
+  /// **'Reset Access Key'**
   String get resetSubscribeUrl;
 
   /// No description provided for @resetSubscribeUrlTip.
   ///
   /// In en, this message translates to:
-  /// **'This generates a new subscription link and new node credentials. Your other devices will stop connecting until you import the new link on each of them. Continue?'**
+  /// **'This generates a new device access key and refreshes your server credentials. Your other signed-in devices may need to refresh to stay connected. Continue?'**
   String get resetSubscribeUrlTip;
 
   /// No description provided for @resetSubscribeUrlSuccess.
   ///
   /// In en, this message translates to:
-  /// **'Subscription URL reset and re-imported'**
+  /// **'Access key reset and synced'**
   String get resetSubscribeUrlSuccess;
 
   /// No description provided for @connectAction.
@@ -5365,6 +5365,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reject UDP/443 in Rule mode so browsers use faster TCP over TUN'**
   String get blockQuicDesc;
+
+  /// No description provided for @accountAndSecuritySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Account & Security'**
+  String get accountAndSecuritySection;
+
+  /// No description provided for @activeSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Sessions'**
+  String get activeSessions;
+
+  /// No description provided for @changePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get changePassword;
+
+  /// No description provided for @expiryEmailReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry email reminders'**
+  String get expiryEmailReminders;
+
+  /// No description provided for @lowTrafficEmailReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Low-traffic email reminders'**
+  String get lowTrafficEmailReminders;
 }
 
 class _AppLocalizationsDelegate

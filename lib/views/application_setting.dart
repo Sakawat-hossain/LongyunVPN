@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/plugins/app.dart';
 import 'package:longyunvpn/providers/app.dart';
@@ -360,10 +362,12 @@ class ApplicationSettingView extends StatelessWidget {
       const OpenLogsItem(),
       const CloseConnectionsItem(),
       const UsageItem(),
-      const BatteryOptimizationItem(),
+      if (system.isAndroid && !isPlayStoreDistribution)
+        const BatteryOptimizationItem(),
       if (system.isAndroid) const KillSwitchItem(),
       if (system.isDesktop) const DesktopKillSwitchItem(),
-      const AutoCheckUpdateItem(),
+      if (!(Platform.isAndroid && isPlayStoreDistribution))
+        const AutoCheckUpdateItem(),
     ];
     return BaseScaffold(
       title: context.appLocalizations.application,

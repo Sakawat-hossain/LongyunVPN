@@ -18,6 +18,8 @@ import 'package:longyunvpn/providers/auth.dart';
 import 'package:longyunvpn/providers/premium.dart';
 import 'package:longyunvpn/providers/state.dart';
 import 'package:longyunvpn/views/account.dart';
+import 'package:longyunvpn/views/application_setting.dart';
+import 'package:longyunvpn/views/diagnostics.dart';
 import 'package:longyunvpn/views/premium.dart';
 import 'package:longyunvpn/views/proxies/card.dart';
 import 'package:longyunvpn/views/proxies/common.dart';
@@ -168,6 +170,8 @@ void main() {
 
     expect(find.text('Terms of Service'), findsOneWidget);
     expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(find.text('LongyunVPN'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
     expect(find.byType(Checkbox), findsOneWidget);
 
     Finder fieldFor(String label) => find.ancestor(
@@ -190,12 +194,12 @@ void main() {
     );
   });
 
-  testWidgets('AccountSummary renders redesigned cards, Delete Account, and obeys Play Store flag', (
+  testWidgets('AccountSummary renders clean cards, Reset Access Key, and obeys Play Store flag', (
     tester,
   ) async {
     final activeAuth = _activeAuthState();
 
-    // Direct mode shows Web Panel & Renew / Upgrade + Delete Account.
+    // Direct mode shows Renew / Upgrade, Reset Access Key & Log out, with Web Panel and security settings removed.
     debugPlayStoreDistributionOverride = false;
     addTearDown(() => debugPlayStoreDistributionOverride = null);
 
@@ -212,14 +216,16 @@ void main() {
 
     expect(find.text('user@longyunvpn.com'), findsOneWidget);
     expect(find.text('VIP Pro'), findsOneWidget);
-    expect(find.text('Active Sessions'), findsOneWidget);
-    expect(find.text('Change Password'), findsOneWidget);
-    expect(find.text('Web Panel (1-Click Login)'), findsOneWidget);
     expect(find.text('Renew / Upgrade'), findsOneWidget);
-    expect(find.text('Delete Account'), findsOneWidget);
+    expect(find.text('Reset Access Key'), findsOneWidget);
+    expect(find.text('Log out'), findsOneWidget);
+    expect(find.text('Web Panel (1-Click Login)'), findsNothing);
+    expect(find.text('Active Sessions'), findsNothing);
+    expect(find.text('Change Password'), findsNothing);
+    expect(find.text('Delete Account'), findsNothing);
     expect(tester.takeException(), isNull);
 
-    // Play Store companion mode hides Web Panel SSO and Renew / Upgrade.
+    // Play Store companion mode hides Renew / Upgrade.
     debugPlayStoreDistributionOverride = true;
     await tester.pumpWidget(
       _wrapApp(
@@ -234,18 +240,18 @@ void main() {
 
     expect(find.text('Web Panel (1-Click Login)'), findsNothing);
     expect(find.text('Renew / Upgrade'), findsNothing);
-    expect(find.text('Delete Account'), findsOneWidget);
+    expect(find.text('Reset Access Key'), findsOneWidget);
     expect(find.text('Log out'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('PremiumView switches cleanly between direct Plans/Orders and Play Store companion status', (
+  testWidgets('PremiumView renders period cards without ChoiceChip checkmarks', (
     tester,
   ) async {
     final activeAuth = _activeAuthState();
     final samplePremium = _samplePremiumState();
 
-    // Direct mode: shows Plans/Orders pill bar and plan CTA.
+    // Direct mode: shows Plans/Orders pill bar, period cards (not ChoiceChip), and plan CTA.
     debugPlayStoreDistributionOverride = false;
     addTearDown(() => debugPlayStoreDistributionOverride = null);
 
@@ -273,6 +279,9 @@ void main() {
 
     expect(find.text('Order history'), findsOneWidget);
     expect(find.text('VIP Pro'), findsOneWidget);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.text('Monthly'), findsOneWidget);
+    expect(find.text('Yearly'), findsOneWidget);
     expect(find.textContaining('Renew'), findsWidgets);
     expect(tester.takeException(), isNull);
 
@@ -306,9 +315,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('SettingsView groups sections cleanly, exposes legal links, and hides Invite on Play builds', (
+  testWidgets('SettingsView exposes Account & Security, hides Backup & Invite on Play builds, and hides Profiles', (
     tester,
   ) async {
+    final activeAuth = _activeAuthState();
     globalState.packageInfo = PackageInfo(
       appName: 'LongyunVPN',
       packageName: 'com.longyunvpn.app',
@@ -324,6 +334,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          authProvider.overrideWith(() => _StubAuthNotifier(activeAuth)),
           isMobileViewProvider.overrideWith((_) => true),
           viewWidthProvider.overrideWith((_) => 390),
           moreToolsSelectorStateProvider.overrideWith(
@@ -358,7 +369,20 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Account & Security'), findsOneWidget);
+    expect(find.text('Active Sessions'), findsOneWidget);
+    expect(find.text('Change Password'), findsOneWidget);
+    expect(find.text('Expiry email reminders'), findsOneWidget);
+    expect(find.text('Low-traffic email reminders'), findsOneWidget);
+    expect(find.text('Delete Account'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('General'), 250);
+    await tester.pumpAndSettle();
     expect(find.text('General'), findsOneWidget);
+    expect(find.text('Backup and Restore'), findsNothing);
+
+    await tester.scrollUntilVisible(find.text('Connection'), 250);
+    await tester.pumpAndSettle();
     expect(find.text('Connection'), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('Diagnostics & More'), 250);
@@ -376,6 +400,34 @@ void main() {
     expect(find.text('Terms of Service'), findsOneWidget);
     expect(find.text('Disclaimer'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ApplicationSettingView hides updater and battery optimization on Play builds', (
+    tester,
+  ) async {
+    debugPlayStoreDistributionOverride = true;
+    addTearDown(() => debugPlayStoreDistributionOverride = null);
+
+    await tester.pumpWidget(_wrapApp(const ApplicationSettingView()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ignore Battery Optimization'), findsNothing);
+    expect(find.text('Auto check for updates'), findsNothing);
+  });
+
+  test('formatDiagnosticNodeHeader omits raw server host, IP, and port', () {
+    const spec = NodeSpec(
+      name: 'USA L06 | Reality | x1',
+      type: 'vless',
+      server: '162.35.23.82',
+      port: 443,
+      isReality: true,
+    );
+    final header = formatDiagnosticNodeHeader(spec);
+    expect(header, contains('USA L06 | Reality | x1'));
+    expect(header, contains('vless (REALITY)'));
+    expect(header, isNot(contains('162.35.23.82')));
+    expect(header, isNot(contains('443')));
   });
 
   testWidgets('ProxyCard displays circular CountryFlagBadge without overflow at narrow mobile widths', (

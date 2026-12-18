@@ -1233,39 +1233,58 @@ class _PlanCard extends StatelessWidget {
                 ),
             ],
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (canRenew)
-                  for (final entry in plan.periodPrices.entries)
-                    ChoiceChip(
-                      selected: entry.key == selectedPeriod,
-                      onSelected: busy
-                          ? null
-                          : (_) => onPeriodChange(entry.key),
-                      label: Text(
-                        '${_periodLabel(context, entry.key)} · '
-                        '${formatPrice(entry.value)}',
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final options = <({
+                  String key,
+                  String title,
+                  String priceLabel,
+                  bool selected,
+                  bool isResetOption,
+                })>[
+                  if (canRenew)
+                    for (final entry in plan.periodPrices.entries)
+                      (
+                        key: entry.key,
+                        title: _periodLabel(context, entry.key),
+                        priceLabel: formatPrice(entry.value),
+                        selected: entry.key == selectedPeriod,
+                        isResetOption: false,
                       ),
+                  if (resetPriceCents != null && resetPriceCents! > 0)
+                    (
+                      key: xboardResetPeriod,
+                      title: context.appLocalizations.resetTraffic,
+                      priceLabel: formatPrice(resetPriceCents!),
+                      selected: isReset,
+                      isResetOption: true,
                     ),
-                if (resetPriceCents != null && resetPriceCents! > 0)
-                  ChoiceChip(
-                    selected: isReset,
-                    onSelected: busy
-                        ? null
-                        : (_) => onPeriodChange(xboardResetPeriod),
-                    avatar: Icon(
-                      Icons.restart_alt,
-                      size: 16,
-                      color: colors.tertiary,
-                    ),
-                    label: Text(
-                      '${context.appLocalizations.resetTraffic} · '
-                      '${formatPrice(resetPriceCents!)}',
-                    ),
-                  ),
-              ],
+                ];
+                if (options.isEmpty) return const SizedBox.shrink();
+                const spacing = 10.0;
+                final columns = options.length == 1
+                    ? 1
+                    : (constraints.maxWidth >= 520 ? 3 : 2);
+                final tileWidth =
+                    (constraints.maxWidth - spacing * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: [
+                    for (final option in options)
+                      SizedBox(
+                        width: tileWidth,
+                        child: _PeriodOptionCard(
+                          title: option.title,
+                          priceLabel: option.priceLabel,
+                          selected: option.selected,
+                          enabled: !busy,
+                          onTap: () => onPeriodChange(option.key),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 16),
             SizedBox(
@@ -1547,6 +1566,8 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isLight = theme.brightness == Brightness.light;
     final l = context.appLocalizations;
     final baseCents = widget.orderAmountCents;
     final discountedBase = _discountedBaseCents;
@@ -1560,52 +1581,158 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
         // Lift above the keyboard when the coupon field is focused.
         padding: EdgeInsets.fromLTRB(
           16,
-          16,
+          10,
           16,
           16 + MediaQuery.of(context).viewInsets.bottom,
         ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                l.checkout,
-                style: theme.textTheme.titleMedium,
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
+              Row(
+                children: [
+                  Text(
+                    l.checkout,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const Spacer(),
+                  Material(
+                    color: colors.surfaceContainerHighest.withValues(
+                      alpha: isLight ? 0.65 : 0.45,
+                    ),
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => Navigator.of(context).pop(),
+                      customBorder: const CircleBorder(),
+                      child: SizedBox.square(
+                        dimension: 32,
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
               Text(
                 l.paymentMethod,
-                style: theme.textTheme.labelLarge,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              const SizedBox(height: 4),
-              for (final method in widget.methods)
+              const SizedBox(height: 10),
+              for (var i = 0; i < widget.methods.length; i++) ...[
                 () {
+                  final method = widget.methods[i];
+                  final selected = _method.id == method.id;
                   final feeText = _feeSubtitle(l, method);
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    leading: Icon(
-                      _method.id == method.id
-                          ? Icons.radio_button_checked
-                          : Icons.radio_button_unchecked,
-                      color: _method.id == method.id
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurfaceVariant,
+                  final bg = selected
+                      ? colors.primary.withValues(alpha: isLight ? 0.06 : 0.14)
+                      : (isLight ? Colors.white : colors.surfaceContainerLow);
+                  final border = selected
+                      ? colors.primary
+                      : colors.outlineVariant.withValues(
+                          alpha: isLight ? 0.65 : 0.4,
+                        );
+                  return Material(
+                    color: bg,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                        color: border,
+                        width: selected ? 1.5 : 1.0,
+                      ),
                     ),
-                    title: Text(method.name),
-                    subtitle: feeText == null
-                        ? null
-                        : Text(
-                            feeText,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => setState(() => _method = method),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          children: [
+                            _PaymentBrandIcon(method: method),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    method.name,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  if (feeText != null) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      feeText,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ),
-                          ),
-                    onTap: () => setState(() => _method = method),
+                            const SizedBox(width: 8),
+                            Container(
+                              width: 20,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: selected
+                                      ? colors.primary
+                                      : colors.outline,
+                                  width: selected ? 2 : 1.5,
+                                ),
+                              ),
+                              child: selected
+                                  ? Center(
+                                      child: Container(
+                                        width: 10,
+                                        height: 10,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: colors.primary,
+                                        ),
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   );
                 }(),
-              const SizedBox(height: 8),
+                if (i < widget.methods.length - 1) const SizedBox(height: 10),
+              ],
+              const SizedBox(height: 14),
               if (widget.showCoupon) ...[
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1623,10 +1750,34 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                           }
                         },
                         decoration: InputDecoration(
-                          labelText: l.couponCodeOptional,
-                          prefixIcon: const Icon(Icons.local_offer_outlined),
-                          border: const OutlineInputBorder(),
+                          hintText: l.couponCodeOptional,
+                          prefixIcon: const Icon(
+                            Icons.local_offer_outlined,
+                            size: 19,
+                          ),
+                          filled: true,
+                          fillColor: isLight
+                              ? colors.surfaceContainerLow
+                              : colors.surfaceContainerHigh,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                              color: colors.outlineVariant,
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                              color: colors.outlineVariant.withValues(
+                                alpha: isLight ? 0.65 : 0.4,
+                              ),
+                            ),
+                          ),
                           isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 14,
+                          ),
                           errorText: _couponError,
                         ),
                       ),
@@ -1636,6 +1787,12 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                       SizedBox(
                         height: 48,
                         child: FilledButton.tonal(
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
                           onPressed: _checkingCoupon ? null : _applyCoupon,
                           child: _checkingCoupon
                               ? const SizedBox.square(
@@ -1656,20 +1813,26 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                     '${l.couponApplied(_appliedCoupon!.name)}'
                     '${_discountCents > 0 ? ' (-${widget.formatPrice(_discountCents)})' : ''}',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: Colors.green,
+                      color: const Color(0xFF16A34A),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
               ],
               if (totalDue != null && baseCents != null) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: theme.colorScheme.outlineVariant),
+                    color: isLight
+                        ? colors.surfaceContainerLow
+                        : colors.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: colors.outlineVariant.withValues(
+                        alpha: isLight ? 0.6 : 0.35,
+                      ),
+                    ),
                   ),
                   child: Column(
                     children: [
@@ -1681,17 +1844,18 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                         _PriceSummaryRow(
                           label: l.couponDiscount,
                           value: '-${widget.formatPrice(_discountCents)}',
-                          valueColor: Colors.green,
+                          valueColor: const Color(0xFF16A34A),
                         ),
                       if (feeCents > 0)
                         _PriceSummaryRow(
                           label: l.paymentFee,
                           value: '+${widget.formatPrice(feeCents)}',
                         ),
-                      const Divider(height: 14),
+                      Divider(height: 16, color: colors.outlineVariant),
                       _PriceSummaryRow(
                         label: l.totalLabel,
                         value: widget.formatPrice(totalDue),
+                        valueColor: colors.primary,
                         bold: true,
                       ),
                     ],
@@ -1702,6 +1866,12 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
                   onPressed: () => Navigator.of(context).pop(
                     _CheckoutResult(
                       method: _method,
@@ -1710,7 +1880,13 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                           : _couponController.text.trim(),
                     ),
                   ),
-                  child: Text(l.continueToPayment),
+                  child: Text(
+                    l.continueToPayment,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: colors.onPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -1719,6 +1895,242 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
       ),
     );
   }
+}
+
+class _PeriodOptionCard extends StatelessWidget {
+  final String title;
+  final String priceLabel;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  const _PeriodOptionCard({
+    required this.title,
+    required this.priceLabel,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isLight = theme.brightness == Brightness.light;
+    final bg = selected
+        ? colors.primary
+        : (isLight ? Colors.white : colors.surfaceContainerLow);
+    final borderColor = selected
+        ? colors.primary
+        : colors.outlineVariant.withValues(alpha: isLight ? 0.65 : 0.40);
+    final titleColor = selected ? colors.onPrimary : colors.onSurfaceVariant;
+    final priceColor = selected ? colors.onPrimary : colors.onSurface;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor, width: selected ? 1.5 : 1.0),
+        boxShadow: selected
+            ? [
+                BoxShadow(
+                  color: colors.primary.withValues(alpha: isLight ? 0.25 : 0.35),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: titleColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  priceLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: priceColor,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PaymentBrandIcon extends StatelessWidget {
+  final XboardPaymentMethod method;
+
+  const _PaymentBrandIcon({required this.method});
+
+  @override
+  Widget build(BuildContext context) {
+    final descriptor = '${method.name} ${method.icon ?? ''}'.toLowerCase();
+    if (descriptor.contains('alipay') || descriptor.contains('支付宝')) {
+      return _buildSquareBadge(
+        const Color(0xFF1677FF),
+        const Center(
+          child: Text(
+            '支',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              height: 1.0,
+            ),
+          ),
+        ),
+      );
+    }
+    if (descriptor.contains('wechat') ||
+        descriptor.contains('wxpay') ||
+        descriptor.contains('微信')) {
+      return _buildSquareBadge(
+        const Color(0xFF07C160),
+        Center(
+          child: CustomPaint(
+            size: const Size(22, 22),
+            painter: _WeChatPayLogoPainter(),
+          ),
+        ),
+      );
+    }
+    if (descriptor.contains('usdt') ||
+        descriptor.contains('crypto') ||
+        descriptor.contains('trc') ||
+        descriptor.contains('erc')) {
+      return _buildSquareBadge(
+        const Color(0xFF26A17B),
+        const Center(
+          child: Text(
+            '₮',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              height: 1.0,
+            ),
+          ),
+        ),
+      );
+    }
+    if (descriptor.contains('paypal')) {
+      return _buildSquareBadge(
+        const Color(0xFF003087),
+        const Center(
+          child: Text(
+            'P',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontStyle: FontStyle.italic,
+              fontWeight: FontWeight.w900,
+              height: 1.0,
+            ),
+          ),
+        ),
+      );
+    }
+    if (descriptor.contains('stripe') ||
+        descriptor.contains('card') ||
+        descriptor.contains('visa') ||
+        descriptor.contains('master')) {
+      return _buildSquareBadge(
+        const Color(0xFF635BFF),
+        const Center(
+          child: Icon(
+            Icons.credit_card_rounded,
+            color: Colors.white,
+            size: 20,
+          ),
+        ),
+      );
+    }
+    return _buildSquareBadge(
+      Theme.of(context).colorScheme.primary,
+      const Center(
+        child: Icon(
+          Icons.account_balance_wallet_rounded,
+          color: Colors.white,
+          size: 20,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSquareBadge(Color bg, Widget child) {
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _WeChatPayLogoPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final bubblePaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+
+    // Speech bubble oval + tail mimicking the recognizable WeChat Pay emblem.
+    final ovalRect = Rect.fromLTWH(w * 0.08, h * 0.14, w * 0.84, h * 0.66);
+    canvas.drawOval(ovalRect, bubblePaint);
+    final tail = Path()
+      ..moveTo(w * 0.25, h * 0.72)
+      ..lineTo(w * 0.16, h * 0.88)
+      ..lineTo(w * 0.42, h * 0.78)
+      ..close();
+    canvas.drawPath(tail, bubblePaint);
+
+    // Inner checkmark slash in WeChat green.
+    final checkPaint = Paint()
+      ..color = const Color(0xFF07C160)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.11
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final check = Path()
+      ..moveTo(w * 0.30, h * 0.47)
+      ..lineTo(w * 0.46, h * 0.60)
+      ..lineTo(w * 0.73, h * 0.35);
+    canvas.drawPath(check, checkPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _PriceSummaryRow extends StatelessWidget {

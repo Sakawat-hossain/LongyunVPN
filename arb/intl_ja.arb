@@ -818,9 +818,9 @@
   "reload": "再読み込み",
   "openInBrowser": "ブラウザで開く",
   "openInApp": "LongyunVPN で開く",
-  "resetSubscribeUrl": "サブスクリプション URL をリセット",
-  "resetSubscribeUrlTip": "新しいサブスクリプションリンクとノード認証情報が生成されます。他の端末では、新しいリンクを取り込むまで接続できなくなります。続行しますか？",
-  "resetSubscribeUrlSuccess": "サブスクリプション URL をリセットし、再取得しました",
+  "resetSubscribeUrl": "アクセスキーをリセット",
+  "resetSubscribeUrlTip": "新しいデバイスアクセスキーとサーバー認証情報が生成されます。他のログイン済み端末では、接続を維持するために再読み込みが必要になる場合があります。続行しますか？",
+  "resetSubscribeUrlSuccess": "アクセスキーをリセットして同期しました",
   "connectAction": "接続",
   "disconnectAction": "切断",
   "orderHistory": "注文履歴",
@@ -976,5 +976,10 @@
   "connectionSection": "接続",
   "diagnosticsAndMoreSection": "診断・その他",
   "blockQuic": "QUIC (HTTP/3) をブロック",
-  "blockQuicDesc": "ルールモードで UDP/443 を拒否し、TUN 経由でブラウザが高速な TCP を使用するようにします"
+  "blockQuicDesc": "ルールモードで UDP/443 を拒否し、TUN 経由でブラウザが高速な TCP を使用するようにします",
+  "accountAndSecuritySection": "アカウントとセキュリティ",
+  "activeSessions": "アクティブなセッション",
+  "changePassword": "パスワードを変更",
+  "expiryEmailReminders": "有効期限メール通知",
+  "lowTrafficEmailReminders": "残量低下メール通知"
 }

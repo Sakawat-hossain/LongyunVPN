@@ -74,13 +74,6 @@ class Navigation {
         modes: const [NavigationItemMode.desktop, NavigationItemMode.more],
       ),
       NavigationItem(
-        icon: const Icon(Icons.folder_outlined),
-        label: PageLabel.profiles,
-        builder: (_) =>
-            const ProfilesView(key: GlobalObjectKey(PageLabel.profiles)),
-        modes: const [NavigationItemMode.more],
-      ),
-      NavigationItem(
         icon: const Icon(Icons.view_timeline_outlined),
         label: PageLabel.requests,
         builder: (_) =>

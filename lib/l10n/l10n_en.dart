@@ -2343,15 +2343,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openInApp => 'Open in LongyunVPN';
 
   @override
-  String get resetSubscribeUrl => 'Reset subscription URL';
+  String get resetSubscribeUrl => 'Reset Access Key';
 
   @override
   String get resetSubscribeUrlTip =>
-      'This generates a new subscription link and new node credentials. Your other devices will stop connecting until you import the new link on each of them. Continue?';
+      'This generates a new device access key and refreshes your server credentials. Your other signed-in devices may need to refresh to stay connected. Continue?';
 
   @override
-  String get resetSubscribeUrlSuccess =>
-      'Subscription URL reset and re-imported';
+  String get resetSubscribeUrlSuccess => 'Access key reset and synced';
 
   @override
   String get connectAction => 'Connect';
@@ -2871,4 +2870,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get blockQuicDesc =>
       'Reject UDP/443 in Rule mode so browsers use faster TCP over TUN';
+
+  @override
+  String get accountAndSecuritySection => 'Account & Security';
+
+  @override
+  String get activeSessions => 'Active Sessions';
+
+  @override
+  String get changePassword => 'Change Password';
+
+  @override
+  String get expiryEmailReminders => 'Expiry email reminders';
+
+  @override
+  String get lowTrafficEmailReminders => 'Low-traffic email reminders';
 }

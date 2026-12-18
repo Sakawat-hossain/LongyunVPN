@@ -433,10 +433,29 @@ void main() {
           .toList();
       expect(desktopItems.any((e) => e.label == PageLabel.tools), isTrue);
       expect(desktopItems.any((e) => e.label == PageLabel.settings), isFalse);
+      expect(allItems.any((e) => e.label == PageLabel.profiles), isFalse);
       final toolsItem = desktopItems.firstWhere(
         (e) => e.label == PageLabel.tools,
       );
       expect(toolsItem.icon.icon, Icons.build_outlined);
     },
   );
+
+  testWidgets('HeroStatusPill omits latency ms when connected', (tester) async {
+    await tester.pumpWidget(
+      _wrapWithApp(
+        const HeroStatusPill(),
+        overrides: [
+          runTimeProvider.overrideWithBuild((_, _) => 122000),
+          delayDataSourceProvider.overrideWithBuild(
+            (_, _) => const {'https://cp.cloudflare.com/generate_204': {'Node A': 215}},
+          ),
+        ],
+      ),
+    );
+    await tester.pump();
+
+    expect(find.textContaining('Connected · 00:02:02'), findsOneWidget);
+    expect(find.textContaining('ms'), findsNothing);
+  });
 }

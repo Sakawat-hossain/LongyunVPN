@@ -464,7 +464,6 @@ class ExternalControllerItem extends ConsumerWidget {
 
 final generalItems = <Widget>[
   const LogLevelItem(),
-  const UaItem(),
   if (system.isDesktop) const KeepAliveIntervalItem(),
   const TestUrlItem(),
   const PortItem(),
@@ -475,8 +474,6 @@ final generalItems = <Widget>[
   const AppendSystemDNSItem(),
   const FindProcessItem(),
   const TcpConcurrentItem(),
-  const GeodataLoaderItem(),
-  const ExternalControllerItem(),
 ].separated(const Divider(height: 0)).toList();
 
 class _PortDialog extends ConsumerStatefulWidget {

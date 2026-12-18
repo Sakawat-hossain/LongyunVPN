@@ -330,7 +330,6 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
 
   List<Proxy> currentProxies = [];
   String? testUrl;
-  ProxyQuickFilter _quickFilter = ProxyQuickFilter.all;
 
   @override
   void initState() {
@@ -375,106 +374,44 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
   @override
   Widget build(BuildContext context) {
     final group = widget.group;
-    final allRealProxies = realServerNodes(group.all);
-    final proxies = _quickFilter == ProxyQuickFilter.all
-        ? allRealProxies
-        : allRealProxies
-            .where((proxy) => matchesProxyQuickFilter(proxy, _quickFilter))
-            .toList();
+    final proxies = realServerNodes(group.all);
     testUrl = group.testUrl;
     currentProxies = proxies;
-    if (allRealProxies.isEmpty) {
+    if (proxies.isEmpty) {
       // A group with no proxies (e.g. an empty Auto Select) — show the same
       // "No nodes found / please refresh" hint instead of a blank grid.
       return const NoNodesHint();
     }
-    final availableFilters = ProxyQuickFilter.values.where((filter) {
-      if (filter == ProxyQuickFilter.all || filter == _quickFilter) {
-        return true;
-      }
-      return allRealProxies.any((p) => matchesProxyQuickFilter(p, filter));
-    }).toList();
 
-    return Column(
-      children: [
-        if (availableFilters.length > 1)
-          SizedBox(
-            height: 44,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              itemCount: availableFilters.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (_, index) {
-                final filter = availableFilters[index];
-                final selected = _quickFilter == filter;
-                return FilterChip(
-                  label: Text(filter.label),
-                  selected: selected,
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  onSelected: (_) {
-                    setState(() {
-                      _quickFilter =
-                          selected ? ProxyQuickFilter.all : filter;
-                    });
-                  },
-                );
-              },
-            ),
-          ),
-        Expanded(
-          child: proxies.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'No nodes match "${_quickFilter.label}"',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () {
-                          setState(() => _quickFilter = ProxyQuickFilter.all);
-                        },
-                        child: const Text('Show All'),
-                      ),
-                    ],
-                  ),
-                )
-              : CommonScrollBar(
-                  controller: _controller,
-                  child: GridView.builder(
-                    key: _getPageStorageKey(),
-                    controller: _controller,
-                    padding: EdgeInsets.only(
-                      top: availableFilters.length > 1 ? 8 : 16,
-                      left: 16,
-                      right: 16,
-                      bottom: 96,
-                    ),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: widget.columns,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                      mainAxisExtent: getItemHeight(widget.cardType),
-                    ),
-                    itemCount: currentProxies.length,
-                    itemBuilder: (_, index) {
-                      final proxy = currentProxies[index];
-                      return ProxyCard(
-                        testUrl: group.testUrl,
-                        groupType: group.type,
-                        type: widget.cardType,
-                        proxy: proxy,
-                        groupName: group.name,
-                      );
-                    },
-                  ),
-                ),
+    return CommonScrollBar(
+      controller: _controller,
+      child: GridView.builder(
+        key: _getPageStorageKey(),
+        controller: _controller,
+        padding: const EdgeInsets.only(
+          top: 16,
+          left: 16,
+          right: 16,
+          bottom: 96,
         ),
-      ],
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: widget.columns,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          mainAxisExtent: getItemHeight(widget.cardType),
+        ),
+        itemCount: currentProxies.length,
+        itemBuilder: (_, index) {
+          final proxy = currentProxies[index];
+          return ProxyCard(
+            testUrl: group.testUrl,
+            groupType: group.type,
+            type: widget.cardType,
+            proxy: proxy,
+            groupName: group.name,
+          );
+        },
+      ),
     );
   }
 }

@@ -2290,14 +2290,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get openInApp => 'LongyunVPN에서 열기';
 
   @override
-  String get resetSubscribeUrl => '구독 URL 재설정';
+  String get resetSubscribeUrl => '액세스 키 재설정';
 
   @override
   String get resetSubscribeUrlTip =>
-      '새 구독 링크와 새 노드 자격 증명이 생성됩니다. 다른 기기에서는 새 링크를 각각 다시 가져오기 전까지 연결이 중단됩니다. 계속하시겠습니까?';
+      '새 기기 액세스 키와 서버 자격 증명이 생성됩니다. 로그인된 다른 기기는 연결을 유지하기 위해 새로고침이 필요할 수 있습니다. 계속하시겠습니까?';
 
   @override
-  String get resetSubscribeUrlSuccess => '구독 URL이 재설정되어 다시 가져왔습니다';
+  String get resetSubscribeUrlSuccess => '액세스 키가 재설정되어 동기화되었습니다';
 
   @override
   String get connectAction => '연결';
@@ -2798,4 +2798,19 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get blockQuicDesc =>
       '규칙 모드에서 UDP/443을 차단해 브라우저가 TUN에서 더 빠른 TCP를 사용하도록 합니다';
+
+  @override
+  String get accountAndSecuritySection => '계정 및 보안';
+
+  @override
+  String get activeSessions => '활성 세션';
+
+  @override
+  String get changePassword => '비밀번호 변경';
+
+  @override
+  String get expiryEmailReminders => '만료 이메일 알림';
+
+  @override
+  String get lowTrafficEmailReminders => '트래픽 부족 이메일 알림';
 }

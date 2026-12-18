@@ -1,8 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
-import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 
@@ -32,11 +33,8 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
     );
     _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    );
-    if (_isStart) {
-      _pulseController.repeat(reverse: true);
-    }
+      duration: const Duration(milliseconds: 2600),
+    )..repeat();
     ref.listenManual(isStartProvider, (prev, next) {
       if (next != _isStart) {
         _isStart = next;
@@ -57,11 +55,8 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
       if (!mounted) return;
       if (_isStart) {
         _toggleController.forward();
-        _pulseController.repeat(reverse: true);
       } else {
         _toggleController.reverse();
-        _pulseController.stop();
-        _pulseController.value = 0;
       }
     });
   }
@@ -100,23 +95,8 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
             builder: (_, _) {
               final t = _toggleController.value.clamp(0.0, 1.0);
               final pulse = _pulseController.value;
-              final haloAlpha = ((isLight ? 0.24 : 0.34) + 0.14 * pulse) * t;
-              final outerOrbitalSize = 182.0 + (2.0 * pulse * t);
-              final middleOrbitalSize = 156.0 + (1.5 * pulse * t);
-              final orbitalOuterColor = Color.lerp(
-                theme.colorScheme.outlineVariant.withValues(
-                  alpha: isLight ? 0.22 : 0.14,
-                ),
-                primary.withValues(alpha: (isLight ? 0.18 : 0.24) + 0.06 * pulse),
-                t,
-              )!;
-              final orbitalMiddleColor = Color.lerp(
-                theme.colorScheme.outlineVariant.withValues(
-                  alpha: isLight ? 0.32 : 0.22,
-                ),
-                primary.withValues(alpha: (isLight ? 0.32 : 0.42) + 0.08 * pulse),
-                t,
-              )!;
+              final breathe = 0.5 - 0.5 * _cosWave(pulse);
+              final haloAlpha = ((isLight ? 0.24 : 0.34) + 0.14 * breathe) * t;
               final outerRingColor = Color.lerp(
                 isLight
                     ? const Color(0xFFEAECEF)
@@ -154,50 +134,66 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
                   child: SizedBox.square(
                     dimension: 184,
                     child: Stack(
+                      clipBehavior: Clip.none,
                       alignment: Alignment.center,
                       children: [
-                        if (t > 0.01)
-                          Container(
-                            width: 184,
-                            height: 184,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(
-                                colors: [
-                                  primary.withValues(
-                                    alpha: (isLight ? 0.22 : 0.30) * t,
-                                  ),
-                                  primary.withValues(
-                                    alpha: (isLight ? 0.06 : 0.10) * t,
-                                  ),
-                                  primary.withValues(alpha: 0.0),
-                                ],
-                                stops: const [0.45, 0.78, 1.0],
+                        Container(
+                          width: 184 + (4 * t * breathe),
+                          height: 184 + (4 * t * breathe),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                primary.withValues(
+                                  alpha:
+                                      (isLight ? 0.05 : 0.08) +
+                                      (isLight ? 0.17 : 0.24) * t,
+                                ),
+                                primary.withValues(
+                                  alpha:
+                                      (isLight ? 0.015 : 0.03) +
+                                      (isLight ? 0.05 : 0.08) * t,
+                                ),
+                                primary.withValues(alpha: 0.0),
+                              ],
+                              stops: const [0.45, 0.78, 1.0],
+                            ),
+                          ),
+                        ),
+                        for (var i = 0; i < 3; i++)
+                          () {
+                            final rawPhase = (pulse + i / 3) % 1.0;
+                            final eased = Curves.easeOut.transform(rawPhase);
+                            final ringSize =
+                                134.0 + (48.0 + 12.0 * t) * eased;
+                            final idleAlpha =
+                                (1.0 - rawPhase) * (isLight ? 0.22 : 0.18);
+                            final activeAlpha =
+                                (1.0 - rawPhase) * (isLight ? 0.48 : 0.56);
+                            final ringAlpha =
+                                idleAlpha + (activeAlpha - idleAlpha) * t;
+                            final idleColor = Color.lerp(
+                              theme.colorScheme.outlineVariant,
+                              primary,
+                              0.45,
+                            )!;
+                            final ringColor = Color.lerp(
+                              idleColor,
+                              primary,
+                              t,
+                            )!.withValues(alpha: ringAlpha.clamp(0.0, 1.0));
+                            return Container(
+                              width: ringSize,
+                              height: ringSize,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: ringColor,
+                                  width: 1.2 + 0.5 * (1.0 - rawPhase) * t,
+                                ),
                               ),
-                            ),
-                          ),
-                        Container(
-                          width: outerOrbitalSize,
-                          height: outerOrbitalSize,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: orbitalOuterColor,
-                              width: 1.2,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: middleOrbitalSize,
-                          height: middleOrbitalSize,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: orbitalMiddleColor,
-                              width: 1.4,
-                            ),
-                          ),
-                        ),
+                            );
+                          }(),
                         Container(
                           width: 132,
                           height: 132,
@@ -212,8 +208,8 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
                               if (t > 0.01) ...[
                                 BoxShadow(
                                   color: primary.withValues(alpha: haloAlpha),
-                                  blurRadius: 28 + 12 * pulse,
-                                  spreadRadius: 3 + 4 * pulse,
+                                  blurRadius: 28 + 12 * breathe,
+                                  spreadRadius: 3 + 4 * breathe,
                                 ),
                                 BoxShadow(
                                   color: primary.withValues(alpha: 0.18 * t),
@@ -222,11 +218,13 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
                                 ),
                               ] else
                                 BoxShadow(
-                                  color: Colors.black.withValues(
-                                    alpha: isLight ? 0.06 : 0.28,
+                                  color: primary.withValues(
+                                    alpha:
+                                        (isLight ? 0.04 : 0.08) +
+                                        0.04 * breathe,
                                   ),
-                                  blurRadius: 22,
-                                  offset: const Offset(0, 8),
+                                  blurRadius: 20 + 4 * breathe,
+                                  offset: const Offset(0, 6),
                                 ),
                             ],
                           ),
@@ -257,6 +255,7 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
       ),
     );
   }
+  double _cosWave(double t) => math.cos(t * math.pi * 2);
 }
 
 class HeroStatusPill extends ConsumerWidget {
@@ -273,39 +272,6 @@ class HeroStatusPill extends ConsumerWidget {
     final coreStatus = ref.watch(coreStatusProvider);
     final attempt = ref.watch(reconnectAttemptProvider);
 
-    int? activeDelay;
-    if (isStart) {
-      final groups = ref.watch(currentGroupsStateProvider).value;
-      final profile = ref.watch(currentProfileProvider);
-      final allGroups = ref.watch(groupsProvider);
-      Group? activeGroup;
-      if (groups.isNotEmpty) {
-        final name = profile?.currentGroupName;
-        activeGroup = (name != null && name.isNotEmpty)
-            ? (groups.getGroup(name) ?? groups.first)
-            : groups.first;
-      }
-      if (activeGroup != null) {
-        final selectedState = computeRealSelectedProxyState(
-          activeGroup.name,
-          groups: allGroups,
-          selectedMap: profile?.selectedMap ?? const <String, String>{},
-        );
-        if (selectedState.proxyName.isNotEmpty) {
-          final testUrl = (selectedState.testUrl != null &&
-                  selectedState.testUrl!.isNotEmpty)
-              ? selectedState.testUrl
-              : activeGroup.testUrl;
-          activeDelay = ref.watch(
-            delayProvider(
-              proxyName: selectedState.proxyName,
-              testUrl: testUrl,
-            ),
-          );
-        }
-      }
-    }
-
     final Color dotColor;
     final String label;
     if (coreStatus == CoreStatus.connecting && attempt > 0) {
@@ -316,10 +282,7 @@ class HeroStatusPill extends ConsumerWidget {
       label = l.suspended;
     } else if (isStart) {
       dotColor = const Color(0xFF22C55E);
-      final delaySuffix = (activeDelay != null && activeDelay > 0)
-          ? ' · $activeDelay ms'
-          : '';
-      label = '${l.connected} · ${utils.getTimeText(runTime)}$delaySuffix';
+      label = '${l.connected} · ${utils.getTimeText(runTime)}';
     } else {
       dotColor = isLight ? const Color(0xFFCBD5E1) : const Color(0xFF64748B);
       label = l.notConnected;

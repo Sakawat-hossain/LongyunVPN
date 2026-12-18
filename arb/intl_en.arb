@@ -818,9 +818,9 @@
   "reload": "Reload",
   "openInBrowser": "Open in browser",
   "openInApp": "Open in LongyunVPN",
-  "resetSubscribeUrl": "Reset subscription URL",
-  "resetSubscribeUrlTip": "This generates a new subscription link and new node credentials. Your other devices will stop connecting until you import the new link on each of them. Continue?",
-  "resetSubscribeUrlSuccess": "Subscription URL reset and re-imported",
+  "resetSubscribeUrl": "Reset Access Key",
+  "resetSubscribeUrlTip": "This generates a new device access key and refreshes your server credentials. Your other signed-in devices may need to refresh to stay connected. Continue?",
+  "resetSubscribeUrlSuccess": "Access key reset and synced",
   "connectAction": "Connect",
   "disconnectAction": "Disconnect",
   "orderHistory": "Order history",
@@ -1011,5 +1011,10 @@
   "connectionSection": "Connection",
   "diagnosticsAndMoreSection": "Diagnostics & More",
   "blockQuic": "Block QUIC (HTTP/3)",
-  "blockQuicDesc": "Reject UDP/443 in Rule mode so browsers use faster TCP over TUN"
+  "blockQuicDesc": "Reject UDP/443 in Rule mode so browsers use faster TCP over TUN",
+  "accountAndSecuritySection": "Account & Security",
+  "activeSessions": "Active Sessions",
+  "changePassword": "Change Password",
+  "expiryEmailReminders": "Expiry email reminders",
+  "lowTrafficEmailReminders": "Low-traffic email reminders"
 }

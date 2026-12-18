@@ -251,9 +251,24 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          Center(
+                            child: Image.asset(
+                              'assets/images/icon.png',
+                              width: 68,
+                              height: 68,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            appName,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 20),
                           Text(
                             context.appLocalizations.signUp,
-                            style: Theme.of(context).textTheme.headlineSmall
+                            style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           if (_configError != null) ...[

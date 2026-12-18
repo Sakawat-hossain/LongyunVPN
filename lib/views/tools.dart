@@ -2,14 +2,13 @@ import 'dart:io';
 
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
-import 'package:longyunvpn/l10n/l10n.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/views/about.dart';
 import 'package:longyunvpn/views/access.dart';
+import 'package:longyunvpn/views/account.dart';
 import 'package:longyunvpn/views/application_setting.dart';
-import 'package:longyunvpn/views/backup_and_restore.dart';
 import 'package:longyunvpn/views/config/config.dart';
 import 'package:longyunvpn/views/hotkey.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
@@ -163,10 +162,12 @@ class SettingsView extends ConsumerWidget {
         )
         .toList();
 
+    final auth = ref.watch(authProvider);
+    final isLoggedInAccount =
+        auth.status == AuthStatus.loggedIn && auth.userInfo != null;
     final generalItems = <Widget>[
       const _LocaleItem(useBadge: true),
       const _ThemeItem(useBadge: true),
-      const _BackupItem(useBadge: true),
       const _SettingItem(useBadge: true),
       if (system.isDesktop) const _HotkeyItem(useBadge: true),
       if (system.isWindows) const _LoopbackItem(useBadge: true),
@@ -196,6 +197,11 @@ class SettingsView extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
         children: [
+          if (isLoggedInAccount) ...[
+            _SettingsSectionHeader(title: l.accountAndSecuritySection),
+            const AccountSecuritySettingsCard(),
+            const SizedBox(height: 16),
+          ],
           _SettingsSectionHeader(title: l.generalSection),
           _SettingsGroupCard(items: generalItems),
           const SizedBox(height: 16),
@@ -238,19 +244,13 @@ class _LocaleItem extends ConsumerWidget {
   final bool useBadge;
   const _LocaleItem({this.useBadge = false});
 
-  String _getLocaleString(BuildContext context, Locale? locale) {
-    if (locale == null) return context.appLocalizations.defaultText;
-    return localizedMessageByKey(context.appLocalizations, locale.toString());
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = ref.watch(
       appSettingProvider.select((state) => state.locale),
     );
     final subTitle = locale ?? context.appLocalizations.defaultText;
-    final currentLocale = utils.getLocaleForString(locale);
-    return ListItem<Locale?>.options(
+    return ListItem(
       leading: useBadge
           ? const _SettingsIconBadge(
               icon: Icons.language_outlined,
@@ -261,22 +261,8 @@ class _LocaleItem extends ConsumerWidget {
       subtitle: Text(
         localizedMessageByKey(context.appLocalizations, subTitle),
       ),
-      delegate: OptionsDelegate(
-        title: context.appLocalizations.language,
-        options: [
-          null,
-          ...AppLocalizations.supportedLocales.where(
-            (l) => l.toString() != 'zh',
-          ),
-        ],
-        onChanged: (Locale? locale) {
-          ref
-              .read(appSettingProvider.notifier)
-              .update((state) => state.copyWith(locale: locale?.toString()));
-        },
-        textBuilder: (locale) => _getLocaleString(context, locale),
-        value: currentLocale,
-      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => showLanguagePickerSheet(context, ref),
     );
   }
 }
@@ -297,26 +283,6 @@ class _ThemeItem extends StatelessWidget {
       title: Text(context.appLocalizations.theme),
       subtitle: Text(context.appLocalizations.themeDesc),
       delegate: const OpenDelegate(widget: ThemeView()),
-    );
-  }
-}
-
-class _BackupItem extends StatelessWidget {
-  final bool useBadge;
-  const _BackupItem({this.useBadge = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: useBadge
-          ? const _SettingsIconBadge(
-              icon: Icons.cloud_sync_outlined,
-              color: Color(0xFF0D9488),
-            )
-          : const Icon(Icons.cloud_sync),
-      title: Text(context.appLocalizations.backupAndRestore),
-      subtitle: Text(context.appLocalizations.backupAndRestoreDesc),
-      delegate: const OpenDelegate(widget: BackupAndRestore()),
     );
   }
 }

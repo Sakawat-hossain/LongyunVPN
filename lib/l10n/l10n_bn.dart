@@ -2365,15 +2365,14 @@ class AppLocalizationsBn extends AppLocalizations {
   String get openInApp => 'LongyunVPN-এ খুলুন';
 
   @override
-  String get resetSubscribeUrl => 'সাবস্ক্রিপশন URL রিসেট করুন';
+  String get resetSubscribeUrl => 'অ্যাক্সেস কী রিসেট';
 
   @override
   String get resetSubscribeUrlTip =>
-      'এটি একটি নতুন সাবস্ক্রিপশন লিংক এবং নতুন নোড তথ্য তৈরি করবে। আপনার অন্যান্য ডিভাইসে নতুন লিংকটি আমদানি না করা পর্যন্ত সেগুলোতে সংযোগ বন্ধ থাকবে। চালিয়ে যেতে চান?';
+      'এটি একটি নতুন ডিভাইস অ্যাক্সেস কী এবং সার্ভার শংসাপত্র তৈরি করবে। সংযুক্ত থাকতে আপনার অন্যান্য লগইন করা ডিভাইসগুলোতে রিফ্রেশ করার প্রয়োজন হতে পারে। চালিয়ে যেতে চান?';
 
   @override
-  String get resetSubscribeUrlSuccess =>
-      'সাবস্ক্রিপশন URL রিসেট ও পুনরায় আমদানি হয়েছে';
+  String get resetSubscribeUrlSuccess => 'অ্যাক্সেস কী রিসেট এবং সিঙ্ক হয়েছে';
 
   @override
   String get connectAction => 'সংযোগ করুন';
@@ -2899,4 +2898,19 @@ class AppLocalizationsBn extends AppLocalizations {
   @override
   String get blockQuicDesc =>
       'রুল মোডে UDP/443 বন্ধ করে ব্রাউজারকে TUN-এ দ্রুত TCP ব্যবহার করতে বাধ্য করুন';
+
+  @override
+  String get accountAndSecuritySection => 'অ্যাকাউন্ট ও নিরাপত্তা';
+
+  @override
+  String get activeSessions => 'সক্রিয় সেশন';
+
+  @override
+  String get changePassword => 'পাসওয়ার্ড পরিবর্তন করুন';
+
+  @override
+  String get expiryEmailReminders => 'মেয়াদোত্তীর্ণ ইমেইল অনুস্মারক';
+
+  @override
+  String get lowTrafficEmailReminders => 'কম ট্রাফিক ইমেইল অনুস্মারক';
 }

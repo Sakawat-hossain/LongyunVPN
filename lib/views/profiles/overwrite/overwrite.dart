@@ -1,9 +1,6 @@
-import 'dart:async';
-
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/providers/providers.dart';
-import 'package:longyunvpn/views/profiles/preview.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,14 +24,6 @@ class _OverwriteViewState extends ConsumerState<OverwriteView> {
     super.initState();
   }
 
-  Future<void> _handlePreview() async {
-    final profile = ref.read(profileProvider(widget.profileId));
-    if (profile == null) {
-      return;
-    }
-    BaseNavigator.push<String>(context, PreviewProfileView(profile: profile));
-  }
-
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
@@ -42,15 +31,6 @@ class _OverwriteViewState extends ConsumerState<OverwriteView> {
       profileId: widget.profileId,
       child: CommonScaffold(
         title: appLocalizations.overrideConfig,
-        actions: [
-          CommonMinFilledButtonTheme(
-            child: FilledButton(
-              onPressed: _handlePreview,
-              child: Text(appLocalizations.preview),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
         body: const CustomScrollView(slivers: [_Title(), _Content()]),
       ),
     );

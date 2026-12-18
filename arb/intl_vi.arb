@@ -818,9 +818,9 @@
   "reload": "Tải lại",
   "openInBrowser": "Mở trong trình duyệt",
   "openInApp": "Mở trong LongyunVPN",
-  "resetSubscribeUrl": "Đặt lại URL đăng ký",
-  "resetSubscribeUrlTip": "Thao tác này sẽ tạo một liên kết đăng ký mới và thông tin xác thực nút mới. Các thiết bị khác của bạn sẽ ngừng kết nối cho đến khi bạn nhập liên kết mới trên từng thiết bị. Tiếp tục?",
-  "resetSubscribeUrlSuccess": "Đã đặt lại và nhập lại URL đăng ký",
+  "resetSubscribeUrl": "Đặt lại khóa truy cập",
+  "resetSubscribeUrlTip": "Thao tác này sẽ tạo khóa truy cập thiết bị mới và làm mới thông tin máy chủ. Các thiết bị đã đăng nhập khác có thể cần làm mới để tiếp tục kết nối. Tiếp tục?",
+  "resetSubscribeUrlSuccess": "Đã đặt lại và đồng bộ khóa truy cập",
   "connectAction": "Kết nối",
   "disconnectAction": "Ngắt kết nối",
   "orderHistory": "Lịch sử đơn hàng",
@@ -976,5 +976,10 @@
   "connectionSection": "Kết nối",
   "diagnosticsAndMoreSection": "Chẩn đoán & Khác",
   "blockQuic": "Chặn QUIC (HTTP/3)",
-  "blockQuicDesc": "Từ chối UDP/443 ở chế độ Quy tắc để trình duyệt dùng TCP nhanh hơn qua TUN"
+  "blockQuicDesc": "Từ chối UDP/443 ở chế độ Quy tắc để trình duyệt dùng TCP nhanh hơn qua TUN",
+  "accountAndSecuritySection": "Tài khoản & Bảo mật",
+  "activeSessions": "Phiên hoạt động",
+  "changePassword": "Đổi mật khẩu",
+  "expiryEmailReminders": "Email nhắc hết hạn",
+  "lowTrafficEmailReminders": "Email nhắc sắp hết lưu lượng"
 }
