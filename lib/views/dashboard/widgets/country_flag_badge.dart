@@ -32,6 +32,20 @@ const Set<String> _vectorFlagCodes = {
   'PL',
   'UA',
   'CN',
+  'BD',
+  'PK',
+  'NO',
+  'FI',
+  'DK',
+  'AT',
+  'BE',
+  'IE',
+  'RO',
+  'CZ',
+  'MX',
+  'AR',
+  'ZA',
+  'NZ',
 };
 
 const List<(String, String)> _keywordToCountryCode = [
@@ -127,11 +141,45 @@ const List<(String, String)> _keywordToCountryCode = [
   ('UKRAINE', 'UA'),
   ('中国', 'CN'),
   ('CHINA', 'CN'),
+  ('孟加拉', 'BD'),
+  ('BANGLADESH', 'BD'),
+  ('DHAKA', 'BD'),
+  ('达卡', 'BD'),
+  ('CHITTAGONG', 'BD'),
+  ('বাংলাদেশ', 'BD'),
+  ('巴基斯坦', 'PK'),
+  ('PAKISTAN', 'PK'),
+  ('挪威', 'NO'),
+  ('NORWAY', 'NO'),
+  ('芬兰', 'FI'),
+  ('FINLAND', 'FI'),
+  ('丹麦', 'DK'),
+  ('DENMARK', 'DK'),
+  ('奥地利', 'AT'),
+  ('AUSTRIA', 'AT'),
+  ('比利时', 'BE'),
+  ('BELGIUM', 'BE'),
+  ('爱尔兰', 'IE'),
+  ('IRELAND', 'IE'),
+  ('罗马尼亚', 'RO'),
+  ('ROMANIA', 'RO'),
+  ('捷克', 'CZ'),
+  ('CZECH', 'CZ'),
+  ('墨西哥', 'MX'),
+  ('MEXICO', 'MX'),
+  ('阿根廷', 'AR'),
+  ('ARGENTINA', 'AR'),
+  ('南非', 'ZA'),
+  ('SOUTH AFRICA', 'ZA'),
+  ('新西兰', 'NZ'),
+  ('NEW ZEALAND', 'NZ'),
 ];
 
 final RegExp _codeTokenRegex = RegExp(
-  r'(?:^|[^A-Z])(US|HK|JP|SG|KR|TW|UK|GB|DE|FR|CA|AU|RU|IN|VN|NL|CH|TR|MY|TH|ID|PH|BR|AE|IT|ES|SE|PL|UA|CN)(?:$|[^A-Z])',
+  r'(?:^|[^A-Z])(US|HK|JP|SG|KR|TW|UK|GB|DE|FR|CA|AU|RU|IN|VN|NL|CH|TR|MY|TH|ID|PH|BR|AE|IT|ES|SE|PL|UA|CN|BD|PK|NO|FI|DK|AT|BE|IE|RO|CZ|MX|AR|ZA|NZ)(?:$|[^A-Z])',
 );
+
+final RegExp _trailingNumberRegex = RegExp(r'\d\s*$');
 
 /// Extracts a 2-letter uppercase ISO country code (or `null` for generic
 ////smart-connect groups) from [nodeName].
@@ -160,10 +208,20 @@ String? countryCodeForNode(String nodeName) {
     if (upper.contains(keyword)) return code;
   }
 
-  final match = _codeTokenRegex.firstMatch(upper);
-  final token = match?.group(1);
-  if (token == null) return null;
-  return token == 'UK' ? 'GB' : token;
+  for (final match in _codeTokenRegex.allMatches(upper)) {
+    final token = match.group(1);
+    if (token == null) continue;
+    // Skip data-unit labels such as "252 GB" rather than mistaking them for UK.
+    if (token == 'GB') {
+      final tokenStart = upper.indexOf('GB', match.start);
+      if (tokenStart > 0 &&
+          _trailingNumberRegex.hasMatch(upper.substring(0, tokenStart))) {
+        continue;
+      }
+    }
+    return token == 'UK' ? 'GB' : token;
+  }
+  return null;
 }
 
 /// Converts a 2-letter ASCII country [code] to its Unicode regional indicator
@@ -359,6 +417,78 @@ class _VectorFlagPainter extends CustomPainter {
         ]);
       case 'CN':
         _paintCn(canvas, w, h);
+      case 'BD':
+        _paintBd(canvas, w, h);
+      case 'PK':
+        _paintPk(canvas, w, h);
+      case 'NO':
+        _paintNordicCross(
+          canvas,
+          w,
+          h,
+          const Color(0xFFBA0C2F),
+          Colors.white,
+          innerCross: const Color(0xFF00205B),
+        );
+      case 'FI':
+        _paintNordicCross(
+          canvas,
+          w,
+          h,
+          Colors.white,
+          const Color(0xFF002F6C),
+        );
+      case 'DK':
+        _paintNordicCross(
+          canvas,
+          w,
+          h,
+          const Color(0xFFC8102E),
+          Colors.white,
+        );
+      case 'AT':
+        _paintHorizontalStripes(canvas, w, h, const [
+          Color(0xFFED2939),
+          Colors.white,
+          Color(0xFFED2939),
+        ]);
+      case 'BE':
+        _paintVerticalStripes(canvas, w, h, const [
+          Color(0xFF111827),
+          Color(0xFFFDDA24),
+          Color(0xFFEF3340),
+        ]);
+      case 'IE':
+        _paintVerticalStripes(canvas, w, h, const [
+          Color(0xFF169B62),
+          Colors.white,
+          Color(0xFFFF883E),
+        ]);
+      case 'RO':
+        _paintVerticalStripes(canvas, w, h, const [
+          Color(0xFF002B7F),
+          Color(0xFFFCD116),
+          Color(0xFFCE1126),
+        ]);
+      case 'CZ':
+        _paintCz(canvas, w, h);
+      case 'MX':
+        _paintVerticalStripes(canvas, w, h, const [
+          Color(0xFF006847),
+          Colors.white,
+          Color(0xFFCE1126),
+        ]);
+        canvas.drawCircle(
+          Offset(w * 0.5, h * 0.5),
+          w * 0.08,
+          Paint()..color = const Color(0xFF8C6239),
+        );
+      case 'AR':
+        _paintAr(canvas, w, h);
+      case 'ZA':
+        _paintZa(canvas, w, h);
+      case 'NZ':
+        _paintNz(canvas, w, h);
     }
   }
 
@@ -768,13 +898,135 @@ class _VectorFlagPainter extends CustomPainter {
   }
 
   void _paintSe(Canvas canvas, double w, double h) {
+    _paintNordicCross(
+      canvas,
+      w,
+      h,
+      const Color(0xFF006AA7),
+      const Color(0xFFFECC02),
+    );
+  }
+
+  void _paintNordicCross(
+    Canvas canvas,
+    double w,
+    double h,
+    Color bg,
+    Color cross, {
+    Color? innerCross,
+  }) {
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = bg);
+    final crossPaint = Paint()..color = cross;
+    canvas.drawRect(Rect.fromLTWH(w * 0.28, 0, w * 0.18, h), crossPaint);
+    canvas.drawRect(Rect.fromLTWH(0, h * 0.41, w, h * 0.18), crossPaint);
+    if (innerCross != null) {
+      final innerPaint = Paint()..color = innerCross;
+      canvas.drawRect(Rect.fromLTWH(w * 0.32, 0, w * 0.10, h), innerPaint);
+      canvas.drawRect(Rect.fromLTWH(0, h * 0.45, w, h * 0.10), innerPaint);
+    }
+  }
+
+  void _paintBd(Canvas canvas, double w, double h) {
     canvas.drawRect(
       Rect.fromLTWH(0, 0, w, h),
-      Paint()..color = const Color(0xFF006AA7),
+      Paint()..color = const Color(0xFF006A4E),
     );
-    final yellow = Paint()..color = const Color(0xFFFECC02);
-    canvas.drawRect(Rect.fromLTWH(w * 0.30, 0, w * 0.16, h), yellow);
-    canvas.drawRect(Rect.fromLTWH(0, h * 0.42, w, h * 0.16), yellow);
+    canvas.drawCircle(
+      Offset(w * 0.45, h * 0.50),
+      w * 0.27,
+      Paint()..color = const Color(0xFFF42A41),
+    );
+  }
+
+  void _paintPk(Canvas canvas, double w, double h) {
+    const green = Color(0xFF01411C);
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = green);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w * 0.25, h),
+      Paint()..color = Colors.white,
+    );
+    final white = Paint()..color = Colors.white;
+    canvas.drawCircle(Offset(w * 0.60, h * 0.50), w * 0.21, white);
+    canvas.drawCircle(
+      Offset(w * 0.66, h * 0.45),
+      w * 0.17,
+      Paint()..color = green,
+    );
+    _drawStar(canvas, Offset(w * 0.69, h * 0.37), w * 0.08, white);
+  }
+
+  void _paintCz(Canvas canvas, double w, double h) {
+    _paintHorizontalStripes(canvas, w, h, const [
+      Colors.white,
+      Color(0xFFD7141A),
+    ]);
+    final triangle = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w * 0.52, h * 0.5)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(triangle, Paint()..color = const Color(0xFF11457E));
+  }
+
+  void _paintAr(Canvas canvas, double w, double h) {
+    _paintHorizontalStripes(canvas, w, h, const [
+      Color(0xFF74ACDF),
+      Colors.white,
+      Color(0xFF74ACDF),
+    ]);
+    canvas.drawCircle(
+      Offset(w * 0.5, h * 0.5),
+      w * 0.11,
+      Paint()..color = const Color(0xFFF6B40E),
+    );
+  }
+
+  void _paintZa(Canvas canvas, double w, double h) {
+    _paintHorizontalStripes(canvas, w, h, const [
+      Color(0xFFE03C31),
+      Color(0xFF001489),
+    ]);
+    final yShape = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w * 0.52, h * 0.5)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, h * 0.1)
+        ..lineTo(w * 0.46, h * 0.5)
+        ..lineTo(w, h * 0.5)
+        ..lineTo(w, h * 0.38)
+        ..lineTo(w * 0.52, h * 0.38)
+        ..lineTo(w * 0.12, 0)
+        ..lineTo(0, 0)
+        ..close(),
+      Paint()..color = const Color(0xFF007749),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(w * 0.45, h * 0.38, w * 0.55, h * 0.24),
+      Paint()..color = const Color(0xFF007749),
+    );
+    canvas.drawPath(yShape, Paint()..color = const Color(0xFF007749));
+    final inner = Path()
+      ..moveTo(0, h * 0.18)
+      ..lineTo(w * 0.34, h * 0.5)
+      ..lineTo(0, h * 0.82)
+      ..close();
+    canvas.drawPath(inner, Paint()..color = const Color(0xFF111827));
+  }
+
+  void _paintNz(Canvas canvas, double w, double h) {
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w, h),
+      Paint()..color = const Color(0xFF012169),
+    );
+    _paintUnionJack(canvas, Rect.fromLTWH(0, 0, w * 0.52, h * 0.52));
+    final redStar = Paint()..color = const Color(0xFFC8102E);
+    _drawStar(canvas, Offset(w * 0.74, h * 0.24), w * 0.06, redStar);
+    _drawStar(canvas, Offset(w * 0.84, h * 0.45), w * 0.06, redStar);
+    _drawStar(canvas, Offset(w * 0.64, h * 0.49), w * 0.055, redStar);
+    _drawStar(canvas, Offset(w * 0.74, h * 0.76), w * 0.07, redStar);
   }
 
   void _paintCn(Canvas canvas, double w, double h) {

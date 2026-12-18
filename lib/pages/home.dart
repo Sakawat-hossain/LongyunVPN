@@ -56,10 +56,11 @@ class HomePage extends StatelessWidget {
                 ),
               );
               if (isMobile) {
+                final isLight = Theme.brightnessOf(context) == Brightness.light;
+                final navBg = isLight ? Colors.white : const Color(0xFF161920);
                 return AnnotatedRegion<SystemUiOverlayStyle>(
                   value: systemUiOverlayStyle.copyWith(
-                    systemNavigationBarColor:
-                        context.colorScheme.surfaceContainer,
+                    systemNavigationBarColor: navBg,
                   ),
                   child: Column(
                     children: [
@@ -74,13 +75,24 @@ class HomePage extends StatelessWidget {
                           child: child!,
                         ),
                       ),
-                      MediaQuery.removePadding(
-                        removeTop: true,
-                        removeBottom: false,
-                        removeLeft: true,
-                        removeRight: true,
-                        context: context,
-                        child: bottomNavigationBar,
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: navBg,
+                          border: Border(
+                            top: BorderSide(
+                              color: context.colorScheme.outlineVariant
+                                  .withValues(alpha: isLight ? 0.35 : 0.25),
+                            ),
+                          ),
+                        ),
+                        child: MediaQuery.removePadding(
+                          removeTop: true,
+                          removeBottom: false,
+                          removeLeft: true,
+                          removeRight: true,
+                          context: context,
+                          child: bottomNavigationBar,
+                        ),
                       ),
                     ],
                   ),
@@ -217,17 +229,19 @@ class _HomePageViewState extends ConsumerState<_HomePageView> {
 class _NavigationBarDefaultsM3 extends NavigationBarThemeData {
   _NavigationBarDefaultsM3(this.context)
     : super(
-        height: 80.0,
-        elevation: 3.0,
+        height: 68.0,
+        elevation: 0.0,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       );
 
   final BuildContext context;
   late final ColorScheme _colors = Theme.of(context).colorScheme;
   late final TextTheme _textTheme = Theme.of(context).textTheme;
+  late final bool _isLight = Theme.brightnessOf(context) == Brightness.light;
 
   @override
-  Color? get backgroundColor => _colors.surfaceContainer;
+  Color? get backgroundColor =>
+      _isLight ? Colors.white : const Color(0xFF161920);
 
   @override
   Color? get shadowColor => Colors.transparent;
@@ -243,14 +257,15 @@ class _NavigationBarDefaultsM3 extends NavigationBarThemeData {
         color: states.contains(WidgetState.disabled)
             ? _colors.onSurfaceVariant.opacity38
             : states.contains(WidgetState.selected)
-            ? _colors.onSecondaryContainer
+            ? _colors.primary
             : _colors.onSurfaceVariant,
       );
     });
   }
 
   @override
-  Color? get indicatorColor => _colors.secondaryContainer;
+  Color? get indicatorColor =>
+      _colors.primary.withValues(alpha: _isLight ? 0.14 : 0.22);
 
   @override
   ShapeBorder? get indicatorShape => const StadiumBorder();
@@ -259,12 +274,14 @@ class _NavigationBarDefaultsM3 extends NavigationBarThemeData {
   WidgetStateProperty<TextStyle?>? get labelTextStyle {
     return WidgetStateProperty.resolveWith((Set<WidgetState> states) {
       final TextStyle style = _textTheme.labelMedium!;
+      final selected = states.contains(WidgetState.selected);
       return style.apply(
         overflow: TextOverflow.ellipsis,
+        fontWeightDelta: selected ? 1 : 0,
         color: states.contains(WidgetState.disabled)
             ? _colors.onSurfaceVariant.opacity38
-            : states.contains(WidgetState.selected)
-            ? _colors.onSurface
+            : selected
+            ? _colors.primary
             : _colors.onSurfaceVariant,
       );
     });

@@ -227,71 +227,117 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
             ],
           );
 
+          Widget buildRefreshButton() {
+            return FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                minimumSize: compact ? Size.zero : null,
+                tapTargetSize: compact
+                    ? MaterialTapTargetSize.shrinkWrap
+                    : MaterialTapTargetSize.padded,
+                backgroundColor: theme.colorScheme.primary.withValues(
+                  alpha: isLight ? 0.10 : 0.20,
+                ),
+                foregroundColor: theme.colorScheme.primary,
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 10 : 12,
+                  vertical: compact ? 5 : 9,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: _refreshing ? null : _refreshSubscription,
+              icon: _refreshing
+                  ? SizedBox.square(
+                      dimension: compact ? 12 : 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: theme.colorScheme.primary,
+                      ),
+                    )
+                  : Icon(Icons.refresh_rounded, size: compact ? 14 : 16),
+              label: Text(
+                l.refresh,
+                style: (compact
+                        ? theme.textTheme.labelSmall
+                        : theme.textTheme.bodySmall)
+                    ?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+            );
+          }
+
+          Widget buildSwitchNodeButton() {
+            return FilledButton.tonal(
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                minimumSize: compact ? Size.zero : null,
+                tapTargetSize: compact
+                    ? MaterialTapTargetSize.shrinkWrap
+                    : MaterialTapTargetSize.padded,
+                backgroundColor: isLight
+                    ? const Color(0xFFF1F3F6)
+                    : theme.colorScheme.surfaceContainerHigh,
+                foregroundColor: theme.colorScheme.onSurface,
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 10 : 12,
+                  vertical: compact ? 5 : 9,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: () => _openNodePicker(context, groups, activeGroup),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l.switchNode,
+                    style: (compact
+                            ? theme.textTheme.labelSmall
+                            : theme.textTheme.bodySmall)
+                        ?.copyWith(
+                          color: theme.colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                  SizedBox(width: compact ? 2 : 4),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: compact ? 15 : 17,
+                  ),
+                ],
+              ),
+            );
+          }
+
+          if (compact && constraints.maxWidth >= 290) {
+            return Row(
+              children: [
+                Expanded(child: nodeInfo),
+                const SizedBox(width: 10),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    buildRefreshButton(),
+                    const SizedBox(height: 6),
+                    buildSwitchNodeButton(),
+                  ],
+                ),
+              ],
+            );
+          }
+
           final actionButtons = Wrap(
             spacing: 8,
             runSpacing: 8,
             alignment: WrapAlignment.end,
             crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              FilledButton.tonalIcon(
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: theme.colorScheme.primary.withValues(
-                    alpha: isLight ? 0.10 : 0.20,
-                  ),
-                  foregroundColor: theme.colorScheme.primary,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                onPressed: _refreshing ? null : _refreshSubscription,
-                icon: _refreshing
-                    ? SizedBox.square(
-                        dimension: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: theme.colorScheme.primary,
-                        ),
-                      )
-                    : const Icon(Icons.refresh_rounded, size: 16),
-                label: Text(
-                  l.refresh,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-              FilledButton.tonal(
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: isLight
-                      ? const Color(0xFFF1F3F6)
-                      : theme.colorScheme.surfaceContainerHigh,
-                  foregroundColor: theme.colorScheme.onSurface,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                onPressed: () => _openNodePicker(context, groups, activeGroup),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      l.switchNode,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(width: 4),
-                    const Icon(Icons.keyboard_arrow_down_rounded, size: 17),
-                  ],
-                ),
-              ),
-            ],
+            children: [buildRefreshButton(), buildSwitchNodeButton()],
           );
 
           if (compact) {

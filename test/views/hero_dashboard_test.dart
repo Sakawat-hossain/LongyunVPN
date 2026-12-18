@@ -154,10 +154,15 @@ void main() {
     expect(countryCodeForNode('韩国春川 3x'), 'KR');
     expect(countryCodeForNode('🇸🇬 Direct Flag'), 'SG');
     expect(countryCodeForNode('UK London 01'), 'GB');
+    expect(countryCodeForNode('BD Dhaka 01'), 'BD');
+    expect(countryCodeForNode('孟加拉 L01'), 'BD');
+    expect(countryCodeForNode('Bangladesh High Speed'), 'BD');
+    expect(countryCodeForNode('🇧🇩 BD-01'), 'BD');
+    expect(countryCodeForNode('Traffic 252 GB'), isNull);
     expect(countryCodeForNode('Smart Failover'), isNull);
   });
 
-  testWidgets('CountryFlagBadge paints vector circular flag instead of US text', (
+  testWidgets('CountryFlagBadge paints vector circular flag instead of US or BD text', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -165,6 +170,7 @@ void main() {
         const Row(
           children: [
             CountryFlagBadge(nodeName: 'USA 美国L06 | Reality | x1', size: 40),
+            CountryFlagBadge(nodeName: 'BD Dhaka 01', size: 40),
             CountryFlagBadge(nodeName: 'Smart Failover', size: 40),
           ],
         ),
@@ -173,9 +179,17 @@ void main() {
     await tester.pump();
 
     expect(find.text('US'), findsNothing);
+    expect(find.text('BD'), findsNothing);
     expect(
       find.descendant(
-        of: find.byType(CountryFlagBadge).first,
+        of: find.byType(CountryFlagBadge).at(0),
+        matching: find.byType(CustomPaint),
+      ),
+      findsAtLeastNWidgets(1),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(CountryFlagBadge).at(1),
         matching: find.byType(CustomPaint),
       ),
       findsAtLeastNWidgets(1),
@@ -320,6 +334,50 @@ void main() {
         expect(rect.right, lessThanOrEqualTo(380));
         expect(rect.top, greaterThanOrEqualTo(kWindowCaptionHeight - 2));
       }
+    },
+  );
+
+  testWidgets(
+    'phone layout places Download and Upload speed cards side by side near bottom',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 780));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith(_NoopAuthNotifier.new),
+            setupActionProvider.overrideWith(_FakeSetupAction.new),
+            coreStatusProvider.overrideWithBuild((_, _) => CoreStatus.connected),
+            isMobileViewProvider.overrideWith((_) => true),
+            profilesStreamProvider.overrideWith(
+              (_) => Stream.value(const <Profile>[]),
+            ),
+          ],
+          child: const MaterialApp(
+            locale: Locale('en'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: DashboardView(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.takeException(), isNull);
+
+      final downRect = tester.getRect(find.text('Download Speed'));
+      final upRect = tester.getRect(find.text('Upload Speed'));
+      expect(downRect.top, closeTo(upRect.top, 2.0));
+      expect(downRect.right, lessThan(upRect.left));
+
+      final speedRect = tester.getRect(find.byType(HeroSpeedCards));
+      expect(speedRect.bottom, greaterThan(680));
     },
   );
 }

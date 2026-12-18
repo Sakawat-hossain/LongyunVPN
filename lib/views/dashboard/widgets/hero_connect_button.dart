@@ -99,39 +99,29 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
             builder: (_, _) {
               final t = _toggleController.value.clamp(0.0, 1.0);
               final pulse = _pulseController.value;
-              final haloAlpha = (0.18 + 0.14 * pulse) * t;
+              final haloAlpha = ((isLight ? 0.28 : 0.38) + 0.14 * pulse) * t;
               final outerRingColor = Color.lerp(
                 isLight
                     ? const Color(0xFFEAECEF)
                     : theme.colorScheme.surfaceContainerHighest,
-                primary.withValues(alpha: isLight ? 0.28 : 0.50),
+                primary.withValues(alpha: isLight ? 0.24 : 0.34),
                 t,
               )!;
               final innerFill = Color.lerp(
                 isLight ? Colors.white : const Color(0xFF1F242D),
-                isLight
-                    ? Color.alphaBlend(
-                        primary.withValues(alpha: 0.09),
-                        Colors.white,
-                      )
-                    : Color.alphaBlend(
-                        primary.withValues(alpha: 0.26),
-                        const Color(0xFF1A1F29),
-                      ),
+                primary,
                 t,
               )!;
               final borderColor = Color.lerp(
                 theme.colorScheme.outlineVariant.withValues(
                   alpha: isLight ? 0.55 : 0.35,
                 ),
-                isLight
-                    ? Colors.white.withValues(alpha: 0.92)
-                    : primary.withValues(alpha: 0.72),
+                Colors.white.withValues(alpha: isLight ? 0.85 : 0.22),
                 t,
               )!;
               final iconColor = Color.lerp(
                 isLight ? const Color(0xFF334155) : theme.colorScheme.onSurface,
-                primary,
+                theme.colorScheme.onPrimary,
                 t,
               )!;
 
@@ -140,8 +130,8 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
                 child: MouseRegion(
                   cursor: SystemMouseCursors.click,
                   child: Container(
-                    width: 132,
-                    height: 132,
+                    width: 136,
+                    height: 136,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: outerRingColor,
@@ -149,12 +139,12 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
                         if (t > 0.01) ...[
                           BoxShadow(
                             color: primary.withValues(alpha: haloAlpha),
-                            blurRadius: 28 + 14 * pulse,
+                            blurRadius: 30 + 14 * pulse,
                             spreadRadius: 4 + 6 * pulse,
                           ),
                           BoxShadow(
-                            color: primary.withValues(alpha: 0.16 * t),
-                            blurRadius: 12,
+                            color: primary.withValues(alpha: 0.20 * t),
+                            blurRadius: 14,
                             spreadRadius: 1,
                           ),
                         ] else
@@ -167,7 +157,7 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
                           ),
                       ],
                     ),
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(11),
                     child: Container(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,

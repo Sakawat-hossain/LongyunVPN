@@ -52,7 +52,7 @@ class HeroSpeedCards extends ConsumerWidget {
           accent: theme.colorScheme.primary.withValues(alpha: 0.78),
         );
 
-        if (constraints.maxWidth < 380) {
+        if (constraints.maxWidth < 280) {
           return Column(
             children: [
               downCard,
@@ -62,10 +62,11 @@ class HeroSpeedCards extends ConsumerWidget {
           );
         }
 
+        final spacing = constraints.maxWidth < 430 ? 10.0 : 14.0;
         return Row(
           children: [
             Expanded(child: downCard),
-            const SizedBox(width: 14),
+            SizedBox(width: spacing),
             Expanded(child: upCard),
           ],
         );
@@ -93,89 +94,123 @@ class _SpeedCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isLight = theme.brightness == Brightness.light;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-      decoration: BoxDecoration(
-        color: isLight ? Colors.white : theme.colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(
-            alpha: isLight ? 0.45 : 0.3,
-          ),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.2),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: accent.withValues(alpha: isLight ? 0.12 : 0.22),
-                ),
-                child: Icon(icon, size: 14, color: accent),
+    return LayoutBuilder(
+      builder: (_, cardConstraints) {
+        final compact = cardConstraints.maxWidth < 195;
+        final headerRow = Row(
+          children: [
+            Container(
+              width: compact ? 22 : 24,
+              height: compact ? 22 : 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: accent.withValues(alpha: isLight ? 0.12 : 0.22),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
-                  ),
+              child: Icon(icon, size: compact ? 13 : 14, color: accent),
+            ),
+            SizedBox(width: compact ? 6 : 8),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
                 ),
+              ),
+            ),
+          ],
+        );
+
+        final speedValue = FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            speedText,
+            maxLines: 1,
+            style: (compact
+                    ? theme.textTheme.titleMedium
+                    : theme.textTheme.titleLarge)
+                ?.copyWith(
+                  fontWeight: compact ? FontWeight.w800 : FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  letterSpacing: -0.3,
+                ),
+          ),
+        );
+
+        return Container(
+          padding: EdgeInsets.fromLTRB(
+            compact ? 12 : 16,
+            compact ? 12 : 14,
+            compact ? 12 : 14,
+            compact ? 10 : 14,
+          ),
+          decoration: BoxDecoration(
+            color: isLight ? Colors.white : theme.colorScheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: theme.colorScheme.outlineVariant.withValues(
+                alpha: isLight ? 0.45 : 0.3,
+              ),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.2),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                flex: 5,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    speedText,
-                    maxLines: 1,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      letterSpacing: -0.3,
+          child: compact
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    headerRow,
+                    const SizedBox(height: 6),
+                    speedValue,
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      height: 30,
+                      width: double.infinity,
+                      child: LineChart(
+                        gradient: true,
+                        color: accent,
+                        points: points,
+                      ),
                     ),
-                  ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    headerRow,
+                    const SizedBox(height: 10),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(flex: 5, child: speedValue),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 4,
+                          child: SizedBox(
+                            height: 40,
+                            child: LineChart(
+                              gradient: true,
+                              color: accent,
+                              points: points,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 4,
-                child: SizedBox(
-                  height: 40,
-                  child: LineChart(
-                    gradient: true,
-                    color: accent,
-                    points: points,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

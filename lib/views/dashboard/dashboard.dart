@@ -269,7 +269,12 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
             },
           )
         : Padding(
-            padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 12, 18, 4),
+            padding: EdgeInsets.fromLTRB(
+              isMobile ? 16 : 24,
+              isMobile ? 8 : 12,
+              18,
+              4,
+            ),
             child: Row(
               children: [
                 if (isMobile) ...[
@@ -330,8 +335,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                 child: LayoutBuilder(
                   builder: (_, constraints) {
                     final horizontalPad = isMobile ? 16.0 : 28.0;
-                    final minAnchoredHeight =
-                        constraints.maxWidth < 430 ? 640.0 : 480.0;
+                    const minAnchoredHeight = 470.0;
                     if (constraints.maxHeight >= minAnchoredHeight) {
                       return Padding(
                         padding: EdgeInsets.fromLTRB(

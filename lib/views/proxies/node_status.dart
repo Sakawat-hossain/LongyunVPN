@@ -8,6 +8,7 @@ import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/views/dashboard/subscription_status.dart';
+import 'package:longyunvpn/views/dashboard/widgets/country_flag_badge.dart';
 import 'package:longyunvpn/views/proxies/common.dart';
 import 'unlock_probe_sheet.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
@@ -55,27 +56,22 @@ List<Proxy> collectNodes(List<Group> groups) {
 
 /// Parses the leading country code from a node name, e.g. "HK 香港L01 | x1.5"
 /// -> "HK", "USA 美国L01" -> "US". Anchored to the start so a mid-name token
-/// (like the "GB" in a "… 252 GB" traffic label) is never mistaken for a flag.
+/// (like the "GB" in a "… 252 GB" traffic label) is never mistaken for a flag,
+/// falling back to [countryCodeForNode] for localized/emoji-prefixed names.
 String? _countryCode(String name) {
   final match = RegExp(r'^\s*([A-Za-z]{2,3})\b').firstMatch(name);
-  if (match == null) return null;
-  final raw = match.group(1)!.toUpperCase();
-  const aliases = {'USA': 'US', 'UK': 'GB', 'ENG': 'GB', 'UAE': 'AE'};
-  final code = aliases[raw] ?? raw;
-  return code.length >= 2 ? code.substring(0, 2) : null;
+  if (match != null) {
+    final raw = match.group(1)!.toUpperCase();
+    const aliases = {'USA': 'US', 'UK': 'GB', 'ENG': 'GB', 'UAE': 'AE'};
+    final code = aliases[raw] ?? raw;
+    if (code.length >= 2) return code.substring(0, 2);
+  }
+  return countryCodeForNode(name);
 }
 
 // isRealServerNode now lives in common.dart, so this screen, the node list and
 // quick-connect all agree on what counts as a server rather than each deciding
 // separately.
-
-/// Converts an ISO country code to its flag emoji (regional indicators).
-String _flagEmoji(String code) {
-  if (code.length != 2) return '';
-  const base = 0x1F1E6; // regional indicator 'A'
-  final cu = code.toUpperCase().codeUnits;
-  return String.fromCharCodes([base + (cu[0] - 65), base + (cu[1] - 65)]);
-}
 
 /// Parses a traffic multiplier such as "x1.5" from a node name.
 String? _multiplier(String name) {
@@ -949,18 +945,24 @@ class _CountryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final flag = _flagEmoji(code);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(20),
         color: theme.colorScheme.surfaceContainerHighest,
       ),
-      child: EmojiText(
-        flag.isEmpty ? code : '$flag $code',
-        style: theme.textTheme.labelSmall?.copyWith(
-          fontWeight: FontWeight.w700,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CountryFlagBadge(nodeName: code, size: 16),
+          const SizedBox(width: 5),
+          Text(
+            code,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
