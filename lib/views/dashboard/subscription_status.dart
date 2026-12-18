@@ -143,28 +143,13 @@ class SubscriptionStatusCard extends ConsumerStatefulWidget {
 
 class _SubscriptionStatusCardState
     extends ConsumerState<SubscriptionStatusCard> {
-  List<XboardTrafficLog> _trafficLogs = const [];
-  bool _showChart = false;
-
   @override
   void initState() {
     super.initState();
-    // Re-fetch account info (traffic/expiry) whenever the dashboard is shown.
+    // Re-fetch account info (traffic/expiry) whenever the card is shown.
     Future(() {
       if (!mounted) return;
       ref.read(authProvider.notifier).refresh();
-      _loadDashboardExtras();
-    });
-  }
-
-  Future<void> _loadDashboardExtras() async {
-    final extras = await loadDashboardExtrasSafely(
-      fetchNotices: () async => const <XboardNotice>[],
-      fetchTrafficLogs: () => xboardApi.getTrafficLogs(),
-    );
-    if (!mounted || extras.trafficLogs == null) return;
-    setState(() {
-      _trafficLogs = extras.trafficLogs!;
     });
   }
 
@@ -341,41 +326,14 @@ class _SubscriptionStatusCardState
                   ),
                 ],
               ),
-              if (resetLabel != null || _trafficLogs.isNotEmpty) ...[
+              if (resetLabel != null) ...[
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    if (resetLabel != null)
-                      Text(
-                        resetLabel,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    const Spacer(),
-                    if (_trafficLogs.isNotEmpty)
-                      TextButton.icon(
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                        ),
-                        onPressed: () =>
-                            setState(() => _showChart = !_showChart),
-                        icon: Icon(
-                          _showChart ? Icons.expand_less : Icons.bar_chart,
-                          size: 16,
-                        ),
-                        label: Text(
-                          _showChart ? l.hideChart : l.dailyTraffic,
-                          style: theme.textTheme.labelSmall,
-                        ),
-                      ),
-                  ],
+                Text(
+                  resetLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ],
-              if (_showChart && _trafficLogs.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                _TrafficLogStrip(logs: _trafficLogs, accentColor: statusColor),
               ],
             ],
             const SizedBox(height: 18),
@@ -491,53 +449,6 @@ class _DaysLeft extends StatelessWidget {
               color: theme.colorScheme.onSurfaceVariant,
             )),
       ],
-    );
-  }
-}
-
-class _TrafficLogStrip extends StatelessWidget {
-  final List<XboardTrafficLog> logs;
-  final Color accentColor;
-
-  const _TrafficLogStrip({required this.logs, required this.accentColor});
-
-  @override
-  Widget build(BuildContext context) {
-    final recent = aggregateDailyTraffic(logs);
-    if (recent.isEmpty) return const SizedBox.shrink();
-    var maxBytes = 1;
-    for (final entry in recent) {
-      if (entry.totalBytes > maxBytes) maxBytes = entry.totalBytes;
-    }
-
-    return SizedBox(
-      height: 56,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final entry in recent)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                child: Tooltip(
-                  message:
-                      '${entry.label}: '
-                      '${_SubscriptionStatusCardState._fmtBytes(entry.totalBytes)}',
-                  child: FractionallySizedBox(
-                    heightFactor: (entry.totalBytes / maxBytes).clamp(0.12, 1.0),
-                    alignment: Alignment.bottomCenter,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: 0.72),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

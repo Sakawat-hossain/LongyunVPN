@@ -103,13 +103,6 @@ class Navigation {
         description: 'logsDesc',
         modes: openLogs ? const [NavigationItemMode.more] : const [],
       ),
-      NavigationItem(
-        icon: const Icon(Icons.settings_outlined),
-        label: PageLabel.settings,
-        builder: (_) =>
-            const SettingsView(key: GlobalObjectKey(PageLabel.settings)),
-        modes: const [NavigationItemMode.more],
-      ),
     ];
   }
 

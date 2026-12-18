@@ -3,7 +3,6 @@ import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
-import 'package:longyunvpn/views/account.dart';
 import 'package:longyunvpn/views/profiles/overwrite/overwrite.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
@@ -83,22 +82,6 @@ class _ProfilesViewState extends State<ProfilesView> {
 
   List<Widget> _buildActions(List<Profile> profiles) {
     return [
-      // Account lives with the profile options now.
-      Consumer(
-        builder: (_, ref, _) {
-          final loggedIn = ref.watch(
-            authProvider.select((s) => s.status == AuthStatus.loggedIn),
-          );
-          if (!loggedIn) return const SizedBox.shrink();
-          return IconButton(
-            tooltip: context.appLocalizations.account,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const AccountView()),
-            ),
-            icon: const Icon(Icons.account_circle),
-          );
-        },
-      ),
       if (profiles.isNotEmpty) ...[
         IconButton(
           onPressed: () {
@@ -180,11 +163,6 @@ class _ProfilesViewState extends State<ProfilesView> {
                                 ),
                               ),
                           ],
-                        ),
-                        // Full account overview lives on the Profiles page now.
-                        const Padding(
-                          padding: EdgeInsets.only(top: 20),
-                          child: AccountSummary(),
                         ),
                       ],
                     ),

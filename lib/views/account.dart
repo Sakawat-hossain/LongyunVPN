@@ -46,7 +46,6 @@ class AccountSummary extends ConsumerStatefulWidget {
 class _AccountSummaryState extends ConsumerState<AccountSummary> {
   bool _resetting = false;
   bool _openingSso = false;
-  XboardAccountStat? _stat;
 
   @override
   void initState() {
@@ -54,15 +53,7 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
     Future(() {
       if (!mounted) return;
       ref.read(authProvider.notifier).refresh();
-      _loadStat();
     });
-  }
-
-  Future<void> _loadStat() async {
-    try {
-      final stat = await xboardApi.getAccountStat();
-      if (mounted) setState(() => _stat = stat);
-    } catch (_) {}
   }
 
   Future<void> _updateReminder({bool? expire, bool? traffic}) async {
@@ -157,6 +148,7 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
     final theme = Theme.of(context);
     final l = context.appLocalizations;
     final auth = ref.watch(authProvider);
+    final isMobile = ref.watch(isMobileViewProvider);
     final user = auth.userInfo;
     if (auth.status != AuthStatus.loggedIn || user == null) {
       return const SizedBox.shrink();
@@ -371,57 +363,6 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
           child: Column(
             children: [
               ListTile(
-                leading: const Icon(Icons.campaign_outlined),
-                title: Text(l.announcements),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => showNoticesSheet(context),
-              ),
-              const Divider(height: 0),
-              ListTile(
-                leading: const Icon(Icons.card_giftcard_outlined),
-                title: const Text('Gift Card / Redeem'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const GiftCardView(),
-                  ),
-                ),
-              ),
-              const Divider(height: 0),
-              ListTile(
-                leading: const Icon(Icons.support_agent_outlined),
-                title: const Text('Support Tickets'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if ((_stat?.openTickets ?? 0) > 0)
-                      Badge(label: Text('${_stat!.openTickets}')),
-                    const SizedBox(width: 4),
-                    const Icon(Icons.chevron_right),
-                  ],
-                ),
-                onTap: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const TicketsView(),
-                    ),
-                  );
-                  if (mounted) _loadStat();
-                },
-              ),
-              const Divider(height: 0),
-              ListTile(
-                leading: const Icon(Icons.group_add_outlined),
-                title: const Text('Invite & Earn'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const InviteHubView(),
-                  ),
-                ),
-              ),
-              const Divider(height: 0),
-              ListTile(
                 leading: const Icon(Icons.devices_other_outlined),
                 title: const Text('Active Sessions'),
                 trailing: const Icon(Icons.chevron_right),
@@ -500,12 +441,14 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
               : const Icon(Icons.link_off, size: 20),
           label: Text(l.resetSubscribeUrl),
         ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: _handleLogout,
-          icon: const Icon(Icons.logout, size: 20),
-          label: Text(l.logOut),
-        ),
+        if (isMobile) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _handleLogout,
+            icon: const Icon(Icons.logout, size: 20),
+            label: Text(l.logOut),
+          ),
+        ],
       ],
     );
   }
