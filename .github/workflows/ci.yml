@@ -126,7 +126,7 @@ jobs:
               echo "sdk.dir=${ANDROID_HOME}"
             fi
           } > local.properties
-          gradle :common:testDebugUnitTest :service:testDebugUnitTest :app:testDebugUnitTest --no-daemon
+          gradle :common:testDebugUnitTest :service:testDebugUnitTest :app:testDirectDebugUnitTest :app:testPlayDebugUnitTest --no-daemon
 
   helper:
     name: rust helper & ffi check

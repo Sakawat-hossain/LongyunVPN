@@ -2692,4 +2692,69 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get expandSidebar => 'サイドバーを展開';
+
+  @override
+  String get privacyPolicy => 'プライバシーポリシー';
+
+  @override
+  String get termsOfService => '利用規約';
+
+  @override
+  String get legalAndPrivacy => '法的情報とプライバシー';
+
+  @override
+  String get agreeToPoliciesLabel => '次に同意します：';
+
+  @override
+  String get andWord => 'および';
+
+  @override
+  String get pleaseAgreeToPolicies => '続行するには利用規約とプライバシーポリシーに同意してください。';
+
+  @override
+  String get vpnDisclosureTitle => 'VPNサービスとプライバシーのお知らせ';
+
+  @override
+  String get vpnDisclosureBody =>
+      'LongyunVPNは安全で暗号化された端末レベルのトンネルを確立するためにAndroidのVpnServiceを使用します。閲覧履歴の記録や広告目的のトラフィック転送は行いません。メールアドレスとサブスクリプション情報はアカウント認証とサービス提供のためにのみ処理されます。';
+
+  @override
+  String get deleteAccount => 'アカウントを削除';
+
+  @override
+  String get deleteAccountSubtitle => 'アカウントと関連データを完全に削除します';
+
+  @override
+  String get deleteAccountConfirmTitle => 'アカウントを削除しますか？';
+
+  @override
+  String deleteAccountConfirmBody(Object email) {
+    return '$email の永久アカウント削除リクエストを送信します。プロフィール、有効なセッション、サブスクリプションデータは7日以内に完全に削除され、元に戻せません。';
+  }
+
+  @override
+  String get deleteAccountSubmitted => 'アカウント削除リクエストを送信しました。ログアウトされました。';
+
+  @override
+  String get deleteAccountSubmitFailed =>
+      'リクエストを自動送信できませんでした。Webサイトの削除ページから手続きできます。';
+
+  @override
+  String get openWebDeletionPage => 'Web削除ページを開く';
+
+  @override
+  String get playStorePlanManagementHint =>
+      'サブスクリプションは既存のLongyunVPNアカウントで管理されています。変更後にアクセスを同期するには「更新」をタップしてください。';
+
+  @override
+  String get subscriptionStatusTitle => 'サブスクリプション状態';
+
+  @override
+  String get generalSection => '一般';
+
+  @override
+  String get connectionSection => '接続';
+
+  @override
+  String get diagnosticsAndMoreSection => '診断・その他';
 }

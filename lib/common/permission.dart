@@ -53,6 +53,9 @@ class Permissions {
   }
 
   Future<void> checkLocationPermissions() async {
+    if (system.isAndroid && isPlayStoreDistribution) {
+      return;
+    }
     if (!(system.isAndroid || system.isMacOS)) {
       return;
     }

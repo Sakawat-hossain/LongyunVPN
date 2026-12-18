@@ -2809,4 +2809,72 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get expandSidebar => 'Mở rộng thanh bên';
+
+  @override
+  String get privacyPolicy => 'Chính sách bảo mật';
+
+  @override
+  String get termsOfService => 'Điều khoản dịch vụ';
+
+  @override
+  String get legalAndPrivacy => 'Pháp lý & Bảo mật';
+
+  @override
+  String get agreeToPoliciesLabel => 'Tôi đồng ý với';
+
+  @override
+  String get andWord => 'và';
+
+  @override
+  String get pleaseAgreeToPolicies =>
+      'Vui lòng đồng ý với Điều khoản dịch vụ và Chính sách bảo mật để tiếp tục.';
+
+  @override
+  String get vpnDisclosureTitle => 'Thông báo dịch vụ VPN & Bảo mật';
+
+  @override
+  String get vpnDisclosureBody =>
+      'LongyunVPN sử dụng VpnService của hệ thống Android để thiết lập đường hầm mã hóa ở cấp thiết bị nhằm kết nối an toàn và riêng tư. Chúng tôi không ghi lại nhật ký duyệt web hoặc chuyển hướng lưu lượng cho mục đích quảng cáo. Email và dữ liệu gói cước chỉ dùng để xác thực và cung cấp dịch vụ.';
+
+  @override
+  String get deleteAccount => 'Xóa tài khoản';
+
+  @override
+  String get deleteAccountSubtitle =>
+      'Xóa vĩnh viễn tài khoản và dữ liệu liên quan của bạn';
+
+  @override
+  String get deleteAccountConfirmTitle => 'Xóa tài khoản?';
+
+  @override
+  String deleteAccountConfirmBody(Object email) {
+    return 'Thao tác này sẽ gửi yêu cầu xóa vĩnh viễn tài khoản $email. Hồ sơ tài khoản, phiên đăng nhập và dữ liệu gói cước sẽ bị xóa vĩnh viễn trong vòng 7 ngày và không thể hoàn tác.';
+  }
+
+  @override
+  String get deleteAccountSubmitted =>
+      'Đã gửi yêu cầu xóa tài khoản. Bạn đã được đăng xuất.';
+
+  @override
+  String get deleteAccountSubmitFailed =>
+      'Không thể gửi yêu cầu tự động. Bạn có thể hoàn tất việc xóa tài khoản trên trang web của chúng tôi.';
+
+  @override
+  String get openWebDeletionPage => 'Mở trang xóa trên web';
+
+  @override
+  String get playStorePlanManagementHint =>
+      'Gói đăng ký được quản lý thông qua tài khoản LongyunVPN hiện tại của bạn. Nhấn Làm mới sau khi thay đổi để đồng bộ quyền truy cập.';
+
+  @override
+  String get subscriptionStatusTitle => 'Trạng thái gói đăng ký';
+
+  @override
+  String get generalSection => 'Chung';
+
+  @override
+  String get connectionSection => 'Kết nối';
+
+  @override
+  String get diagnosticsAndMoreSection => 'Chẩn đoán & Khác';
 }

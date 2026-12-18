@@ -124,7 +124,8 @@ class AboutLinks extends StatelessWidget {
     // It matters more than a convenience: a manual check passes isUser, which
     // is what bypasses "Skip this version". Without it, an Android user who
     // skipped a release could never be offered it again.
-    final showUpdate = !Platform.isIOS;
+    final showUpdate =
+        !Platform.isIOS && !(Platform.isAndroid && isPlayStoreDistribution);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,

@@ -984,5 +984,30 @@
   "sessionTraffic": "Session traffic",
   "giftCardTitle": "Gift Card",
   "collapseSidebar": "Collapse sidebar",
-  "expandSidebar": "Expand sidebar"
+  "expandSidebar": "Expand sidebar",
+  "privacyPolicy": "Privacy Policy",
+  "termsOfService": "Terms of Service",
+  "legalAndPrivacy": "Legal & Privacy",
+  "agreeToPoliciesLabel": "I agree to the",
+  "andWord": "and",
+  "pleaseAgreeToPolicies": "Please agree to the Terms of Service and Privacy Policy to continue.",
+  "vpnDisclosureTitle": "VPN Service & Privacy Notice",
+  "vpnDisclosureBody": "LongyunVPN uses Android's system VpnService to establish an encrypted device-level tunnel for private and secure internet connectivity. We do not log your browsing activity or redirect traffic for advertising. Account email and subscription metadata are processed only to authenticate your account and deliver service.",
+  "deleteAccount": "Delete Account",
+  "deleteAccountSubtitle": "Permanently delete your account and associated data",
+  "deleteAccountConfirmTitle": "Delete Account?",
+  "deleteAccountConfirmBody": "This will submit a permanent account deletion request for {email}. Your account profile, active sessions, and subscription data will be permanently erased within 7 days. This action cannot be undone.",
+  "@deleteAccountConfirmBody": {
+    "placeholders": {
+      "email": {}
+    }
+  },
+  "deleteAccountSubmitted": "Account deletion request submitted. You have been signed out.",
+  "deleteAccountSubmitFailed": "Could not submit the request automatically. You can complete account deletion on our website.",
+  "openWebDeletionPage": "Open Web Deletion Page",
+  "playStorePlanManagementHint": "Subscriptions are managed through your existing LongyunVPN account. Tap Refresh after making any changes to sync your access.",
+  "subscriptionStatusTitle": "Subscription Status",
+  "generalSection": "General",
+  "connectionSection": "Connection",
+  "diagnosticsAndMoreSection": "Diagnostics & More"
 }

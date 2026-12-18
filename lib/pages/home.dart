@@ -247,8 +247,14 @@ class _FloatingMobileNavBar extends StatelessWidget {
               for (var i = 0; i < items.length; i++)
                 Expanded(
                   child: _FloatingNavTabItem(
-                    icon: items[i].icon,
-                    label: localizedMessageByKey(l, items[i].label.name),
+                    icon: (isPlayStoreDistribution &&
+                            items[i].label == PageLabel.premium)
+                        ? const Icon(Icons.workspace_premium_outlined)
+                        : items[i].icon,
+                    label: (isPlayStoreDistribution &&
+                            items[i].label == PageLabel.premium)
+                        ? l.planLabel
+                        : localizedMessageByKey(l, items[i].label.name),
                     selected: i == currentIndex,
                     isLight: isLight,
                     onTap: () => onSelected(i),

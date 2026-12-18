@@ -255,17 +255,136 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
   Widget build(BuildContext context) {
     final state = ref.watch(premiumProvider);
     final auth = ref.watch(authProvider);
+    final l = context.appLocalizations;
+
+    if (isPlayStoreDistribution) {
+      return CommonScaffold(
+        title: l.subscriptionStatusTitle,
+        actions: [
+          IconButton(
+            tooltip: l.refresh,
+            onPressed: state.isPurchasing ? null : _onRefresh,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+        body: _buildPlayStoreCompanionBody(context, state, auth),
+      );
+    }
 
     return CommonScaffold(
-      title: context.appLocalizations.premium,
+      title: l.premium,
       actions: [
         IconButton(
-          tooltip: context.appLocalizations.refresh,
+          tooltip: l.refresh,
           onPressed: state.isPurchasing ? null : _onRefresh,
           icon: const Icon(Icons.refresh),
         ),
       ],
       body: _buildBody(state, auth),
+    );
+  }
+
+  Widget _buildPlayStoreCompanionBody(
+    BuildContext context,
+    PremiumState state,
+    AuthState auth,
+  ) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final l = context.appLocalizations;
+    final isLight = theme.brightness == Brightness.light;
+    final cardBg = isLight ? Colors.white : colors.surfaceContainerLow;
+    final cardBorder = colors.outlineVariant.withValues(
+      alpha: isLight ? 0.55 : 0.35,
+    );
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+      children: [
+        _StatusBanner(auth: auth),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: cardBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: colors.primary.withValues(
+                        alpha: isLight ? 0.12 : 0.22,
+                      ),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.info_outline_rounded,
+                      size: 18,
+                      color: colors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      l.subscriptionStatusTitle,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                l.playStorePlanManagementHint,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  onPressed: state.isPurchasing ? null : _onRefresh,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: Text(l.refresh),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (state.orders.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(
+              l.orderHistory,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          for (final order in state.orders) ...[
+            _OrderTile(
+              order: order,
+              formatPrice: _formatPrice,
+              showActions: false,
+              onPay: _onPayOrder,
+              onCancel: _onCancelOrder,
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ],
     );
   }
 
@@ -319,28 +438,11 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
                   onRetrySync: _onRetrySync,
                 ),
               ],
-              const SizedBox(height: 16),
-              SegmentedButton<_PremiumTab>(
-                segments: [
-                  ButtonSegment(
-                    value: _PremiumTab.plans,
-                    icon: const Icon(Icons.workspace_premium_outlined),
-                    label: Text(context.appLocalizations.premium),
-                  ),
-                  ButtonSegment(
-                    value: _PremiumTab.orders,
-                    icon: const Icon(Icons.receipt_long_outlined),
-                    label: Text(context.appLocalizations.orderHistory),
-                  ),
-                ],
-                selected: {_tab},
-                showSelectedIcon: false,
-                onSelectionChanged: (value) =>
-                    setState(() => _tab = value.first),
+              const SizedBox(height: 14),
+              _PremiumSegmentBar(
+                selected: _tab,
+                onChanged: (next) => setState(() => _tab = next),
               ),
-              // Breathing room under the switch. The first plan used to begin
-              // immediately below it, so the two read as one stuck-together
-              // block instead of a control and the thing it controls.
               const SizedBox(height: 4),
             ],
           ),
@@ -378,7 +480,7 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
     int? activePlanId,
   ) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
       children: [
         for (final plan in sellablePlans) ...[
           () {
@@ -402,6 +504,10 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
               onPeriodChange: (period) =>
                   setState(() => _selectedPeriod[plan.id] = period),
               onBuy: () => _onBuy(plan, selectedPeriod),
+              onResetTraffic:
+                  isCurrent && (plan.resetPrice ?? 0) > 0
+                  ? () => _onBuy(plan, xboardResetPeriod)
+                  : null,
             );
           }(),
           const SizedBox(height: 16),
@@ -542,12 +648,14 @@ class _EmptyOrders extends StatelessWidget {
 class _OrderTile extends StatelessWidget {
   final XboardOrder order;
   final String Function(int cents) formatPrice;
+  final bool showActions;
   final Future<void> Function(XboardOrder order) onPay;
   final Future<void> Function(XboardOrder order) onCancel;
 
   const _OrderTile({
     required this.order,
     required this.formatPrice,
+    this.showActions = true,
     required this.onPay,
     required this.onCancel,
   });
@@ -641,7 +749,7 @@ class _OrderTile extends StatelessWidget {
                 ),
               ],
             ),
-            if (order.isPayable) ...[
+            if (showActions && order.isPayable) ...[
               const SizedBox(height: 6),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -674,71 +782,178 @@ class _StatusBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isLight = theme.brightness == Brightness.light;
     final active = auth.hasActiveSubscription;
     final paidPlan = auth.hasPaidPlan;
     final exhausted = auth.isTrafficExhausted;
     final expiredAt = auth.subscribeInfo?.expiredAt ?? auth.userInfo?.expiredAt;
     final l = context.appLocalizations;
+    final planName = auth.subscribeInfo?.plan?['name']?.toString();
     final String title;
     final String subtitle;
+    final bool healthy = paidPlan && active;
     if (exhausted) {
       title = l.statusTrafficExhausted;
       final resetText = resolveResetSchedule(auth.subscribeInfo).format(l);
       subtitle = resetText != null
           ? '${l.trafficExhaustedBannerHint} ($resetText)'
           : l.trafficExhaustedBannerHint;
-    } else if (paidPlan && active) {
-      title = l.subscriptionActive;
+    } else if (healthy) {
+      title = (planName != null && planName.isNotEmpty)
+          ? '${l.statusActive} · $planName'
+          : l.subscriptionActive;
       if (expiredAt == null) {
         subtitle = l.lifetimePlan;
       } else {
         final date = DateTime.fromMillisecondsSinceEpoch(expiredAt * 1000);
-        subtitle = l.expiresDate(DateFormat.yMMMd().format(date));
+        final daysLeft =
+            ((expiredAt * 1000 - DateTime.now().millisecondsSinceEpoch) /
+                    86400000)
+                .ceil();
+        subtitle = daysLeft > 0
+            ? '${l.expiresDate(DateFormat.yMMMd().format(date))} · ${l.nDaysLeft(daysLeft)}'
+            : l.expiresDate(DateFormat.yMMMd().format(date));
       }
     } else {
       title = l.noSubscription;
       subtitle = l.noActivePlanChoose;
     }
-    final color = (paidPlan && active)
-        ? theme.colorScheme.primaryContainer
-        : theme.colorScheme.errorContainer;
-    final onColor = (paidPlan && active)
-        ? theme.colorScheme.onPrimaryContainer
-        : theme.colorScheme.onErrorContainer;
-    return Card(
-      color: color,
-      elevation: 0,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Icon(
-              (paidPlan && active)
-                  ? Icons.verified_user
-                  : Icons.info_outline,
-              color: onColor,
+    final statusColor = healthy ? const Color(0xFF16A34A) : colors.error;
+    final cardBg = isLight ? Colors.white : colors.surfaceContainerLow;
+    final borderColor = healthy
+        ? statusColor.withValues(alpha: isLight ? 0.35 : 0.45)
+        : colors.error.withValues(alpha: isLight ? 0.35 : 0.45);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: statusColor.withValues(alpha: isLight ? 0.12 : 0.22),
+              shape: BoxShape.circle,
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: onColor,
-                    ),
+            child: Icon(
+              healthy ? Icons.verified_user_rounded : Icons.info_outline_rounded,
+              size: 19,
+              color: statusColor,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: theme.textTheme.bodyMedium?.copyWith(color: onColor),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PremiumSegmentBar extends StatelessWidget {
+  final _PremiumTab selected;
+  final ValueChanged<_PremiumTab> onChanged;
+
+  const _PremiumSegmentBar({
+    required this.selected,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final l = context.appLocalizations;
+    final isLight = theme.brightness == Brightness.light;
+    final barBg = isLight ? Colors.white : colors.surfaceContainerLow;
+    final borderColor = colors.outlineVariant.withValues(
+      alpha: isLight ? 0.55 : 0.35,
+    );
+
+    Widget buildTab(_PremiumTab tab, IconData icon, String label) {
+      final isSelected = selected == tab;
+      final fg = isSelected ? Colors.white : colors.onSurfaceVariant;
+      return Expanded(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => onChanged(tab),
+            borderRadius: BorderRadius.circular(22),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+              decoration: BoxDecoration(
+                color: isSelected ? colors.primary : Colors.transparent,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 17, color: fg),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: fg,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-          ],
+          ),
         ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: barBg,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        children: [
+          buildTab(
+            _PremiumTab.plans,
+            Icons.workspace_premium_outlined,
+            l.premium,
+          ),
+          buildTab(
+            _PremiumTab.orders,
+            Icons.receipt_long_outlined,
+            l.orderHistory,
+          ),
+        ],
       ),
     );
   }
@@ -882,6 +1097,7 @@ class _PlanCard extends StatelessWidget {
   final int? resetPriceCents;
   final ValueChanged<String> onPeriodChange;
   final VoidCallback onBuy;
+  final VoidCallback? onResetTraffic;
 
   const _PlanCard({
     required this.plan,
@@ -892,45 +1108,43 @@ class _PlanCard extends StatelessWidget {
     required this.resetPriceCents,
     required this.onPeriodChange,
     required this.onBuy,
+    this.onResetTraffic,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isLight = theme.brightness == Brightness.light;
     final isReset = selectedPeriod == xboardResetPeriod;
     final canRenew = !isCurrent || plan.renew;
     final price = isReset ? resetPriceCents : plan.periodPrices[selectedPeriod];
     final buyDisabled = busy || price == null || (!isReset && !canRenew);
-    // The plan the user owns is marked three ways: the "Current plan" chip, a
-    // faint diagonal wash, and this border. It used to be 2pt of full-strength
-    // primary, which on the light container read as a hard bright outline
-    // drawn around the card rather than as part of it — the loudest thing on a
-    // page whose job is to be read. Softened to a tint, since the chip and the
-    // wash were already saying it. primary comes from the app's seed colour, so
-    // this still tracks the theme instead of hardcoding a hex value.
+    final cardBg = isLight ? Colors.white : colors.surfaceContainerLow;
+    final borderColor = isCurrent
+        ? colors.primary.withValues(alpha: 0.60)
+        : colors.outlineVariant.withValues(alpha: isLight ? 0.55 : 0.35);
+
     return Card(
       elevation: 0,
+      color: cardBg,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: isCurrent
-            ? BorderSide(
-                color: theme.colorScheme.primary.withValues(alpha: 0.45),
-                width: 1.5,
-              )
-            : BorderSide(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: borderColor,
+          width: isCurrent ? 1.5 : 1.0,
+        ),
       ),
       child: Container(
-        // Same diagonal wash as the dashboard subscription card, so the plan
-        // you own is marked the same way in both places.
         decoration: isCurrent
             ? BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    theme.colorScheme.primary.withValues(alpha: 0.14),
-                    theme.colorScheme.primary.withValues(alpha: 0.0),
+                    colors.primary.withValues(alpha: isLight ? 0.08 : 0.14),
+                    colors.primary.withValues(alpha: 0.0),
                   ],
                 ),
               )
@@ -942,7 +1156,12 @@ class _PlanCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(plan.name, style: theme.textTheme.titleLarge),
+                  child: Text(
+                    plan.name,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
                 if (isCurrent)
                   Padding(
@@ -951,11 +1170,10 @@ class _PlanCard extends StatelessWidget {
                       label: Text(context.appLocalizations.currentPlan),
                       visualDensity: VisualDensity.compact,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      // Solid brand fill so the badge reads as a state, not a tag.
-                      backgroundColor: theme.colorScheme.primary,
+                      backgroundColor: colors.primary,
                       side: BorderSide.none,
                       labelStyle: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onPrimary,
+                        color: colors.onPrimary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -972,7 +1190,7 @@ class _PlanCard extends StatelessWidget {
               ],
             ),
             if (plan.transferEnable != null || plan.speedLimit != null) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
                 [
                   if (plan.transferEnable != null)
@@ -981,7 +1199,8 @@ class _PlanCard extends StatelessWidget {
                     '${plan.speedLimit!.toStringAsFixed(0)} Mbps',
                 ].join(' · '),
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: colors.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
@@ -994,11 +1213,13 @@ class _PlanCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Icon(
-                        f.support ? Icons.check_circle : Icons.cancel,
+                        f.support
+                            ? Icons.check_circle_rounded
+                            : Icons.cancel_rounded,
                         size: 18,
                         color: f.support
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.outline,
+                            ? const Color(0xFF16A34A)
+                            : colors.outline,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -1037,7 +1258,7 @@ class _PlanCard extends StatelessWidget {
                     avatar: Icon(
                       Icons.restart_alt,
                       size: 16,
-                      color: theme.colorScheme.tertiary,
+                      color: colors.tertiary,
                     ),
                     label: Text(
                       '${context.appLocalizations.resetTraffic} · '
@@ -1050,6 +1271,12 @@ class _PlanCard extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: FilledButton(
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
                 onPressed: buyDisabled ? null : onBuy,
                 child: Text(
                   price == null
@@ -1058,6 +1285,25 @@ class _PlanCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (onResetTraffic != null && !isReset && resetPriceCents != null) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: busy ? null : onResetTraffic,
+                  icon: const Icon(Icons.restart_alt, size: 18),
+                  label: Text(
+                    '${context.appLocalizations.resetTraffic} · ${formatPrice(resetPriceCents!)}',
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

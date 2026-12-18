@@ -4,6 +4,7 @@ import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/manager/window_manager.dart';
 import 'package:longyunvpn/providers/providers.dart';
+import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/views/captcha_modal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +28,7 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _agreedToPolicies = false;
   String? _submitError;
 
   XboardCommConfig? _config;
@@ -178,6 +180,12 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
   Future<void> _handleSignUp() async {
     setState(() => _submitError = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!_agreedToPolicies) {
+      setState(() {
+        _submitError = context.appLocalizations.pleaseAgreeToPolicies;
+      });
+      return;
+    }
 
     String? captchaToken;
     var captchaField = 'recaptcha_data';
@@ -409,6 +417,22 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
                               ),
                             ),
                           ],
+                          const SizedBox(height: 12),
+                          _PolicyAgreementRow(
+                            agreed: _agreedToPolicies,
+                            onChanged: (value) {
+                              setState(() {
+                                _agreedToPolicies = value;
+                                if (_agreedToPolicies &&
+                                    _submitError ==
+                                        context
+                                            .appLocalizations
+                                            .pleaseAgreeToPolicies) {
+                                  _submitError = null;
+                                }
+                              });
+                            },
+                          ),
                           if (_submitError != null ||
                               authState.error != null) ...[
                             const SizedBox(height: 12),
@@ -417,7 +441,7 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
                               style: TextStyle(color: colorScheme.error),
                             ),
                           ],
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 20),
                           FilledButton(
                             onPressed: authState.isLoading
                                 ? null
@@ -449,6 +473,64 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PolicyAgreementRow extends StatelessWidget {
+  final bool agreed;
+  final ValueChanged<bool> onChanged;
+
+  const _PolicyAgreementRow({
+    required this.agreed,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final theme = Theme.of(context);
+    final linkStyle = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.primary,
+      fontWeight: FontWeight.w600,
+    );
+    final plainStyle = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Checkbox(
+          value: agreed,
+          visualDensity: VisualDensity.compact,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          onChanged: (value) => onChanged(value ?? false),
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 4,
+            runSpacing: 2,
+            children: [
+              GestureDetector(
+                onTap: () => onChanged(!agreed),
+                child: Text(l.agreeToPoliciesLabel, style: plainStyle),
+              ),
+              InkWell(
+                onTap: () => globalState.openUrl(appTermsOfServiceUrl),
+                child: Text(l.termsOfService, style: linkStyle),
+              ),
+              Text(l.andWord, style: plainStyle),
+              InkWell(
+                onTap: () => globalState.openUrl(appPrivacyPolicyUrl),
+                child: Text(l.privacyPolicy, style: linkStyle),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

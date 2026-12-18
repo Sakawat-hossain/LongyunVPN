@@ -2726,4 +2726,69 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get expandSidebar => '사이드바 펼치기';
+
+  @override
+  String get privacyPolicy => '개인정보 처리방침';
+
+  @override
+  String get termsOfService => '서비스 이용약관';
+
+  @override
+  String get legalAndPrivacy => '법적 고지 및 개인정보';
+
+  @override
+  String get agreeToPoliciesLabel => '다음에 동의합니다:';
+
+  @override
+  String get andWord => '및';
+
+  @override
+  String get pleaseAgreeToPolicies => '계속하려면 서비스 이용약관과 개인정보 처리방침에 동의해 주세요.';
+
+  @override
+  String get vpnDisclosureTitle => 'VPN 서비스 및 개인정보 안내';
+
+  @override
+  String get vpnDisclosureBody =>
+      'LongyunVPN은 안전하고 암호화된 기기 수준 터널을 생성하기 위해 Android VpnService를 사용합니다. 검색 기록을 저장하거나 광고를 위해 트래픽을 리디렉션하지 않습니다. 계정 이메일과 구독 정보는 계정 인증 및 서비스 제공 목적으로만 처리됩니다.';
+
+  @override
+  String get deleteAccount => '계정 삭제';
+
+  @override
+  String get deleteAccountSubtitle => '계정 및 관련 데이터를 영구적으로 삭제합니다';
+
+  @override
+  String get deleteAccountConfirmTitle => '계정을 삭제할까요?';
+
+  @override
+  String deleteAccountConfirmBody(Object email) {
+    return '$email 계정의 영구 삭제 요청을 제출합니다. 계정 프로필, 활성 세션 및 구독 데이터는 7일 이내에 영구 삭제되며 되돌릴 수 없습니다.';
+  }
+
+  @override
+  String get deleteAccountSubmitted => '계정 삭제 요청이 제출되었습니다. 로그아웃되었습니다.';
+
+  @override
+  String get deleteAccountSubmitFailed =>
+      '요청을 자동으로 제출할 수 없습니다. 웹사이트에서 계정 삭제를 완료할 수 있습니다.';
+
+  @override
+  String get openWebDeletionPage => '웹 삭제 페이지 열기';
+
+  @override
+  String get playStorePlanManagementHint =>
+      '구독은 기존 LongyunVPN 계정을 통해 관리됩니다. 변경 후 액세스를 동기화하려면 새로고침을 누르세요.';
+
+  @override
+  String get subscriptionStatusTitle => '구독 상태';
+
+  @override
+  String get generalSection => '일반';
+
+  @override
+  String get connectionSection => '연결';
+
+  @override
+  String get diagnosticsAndMoreSection => '진단 및 기타';
 }

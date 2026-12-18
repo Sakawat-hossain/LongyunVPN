@@ -5233,6 +5233,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Expand sidebar'**
   String get expandSidebar;
+
+  /// No description provided for @privacyPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Policy'**
+  String get privacyPolicy;
+
+  /// No description provided for @termsOfService.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms of Service'**
+  String get termsOfService;
+
+  /// No description provided for @legalAndPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Legal & Privacy'**
+  String get legalAndPrivacy;
+
+  /// No description provided for @agreeToPoliciesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'I agree to the'**
+  String get agreeToPoliciesLabel;
+
+  /// No description provided for @andWord.
+  ///
+  /// In en, this message translates to:
+  /// **'and'**
+  String get andWord;
+
+  /// No description provided for @pleaseAgreeToPolicies.
+  ///
+  /// In en, this message translates to:
+  /// **'Please agree to the Terms of Service and Privacy Policy to continue.'**
+  String get pleaseAgreeToPolicies;
+
+  /// No description provided for @vpnDisclosureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN Service & Privacy Notice'**
+  String get vpnDisclosureTitle;
+
+  /// No description provided for @vpnDisclosureBody.
+  ///
+  /// In en, this message translates to:
+  /// **'LongyunVPN uses Android\'s system VpnService to establish an encrypted device-level tunnel for private and secure internet connectivity. We do not log your browsing activity or redirect traffic for advertising. Account email and subscription metadata are processed only to authenticate your account and deliver service.'**
+  String get vpnDisclosureBody;
+
+  /// No description provided for @deleteAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Account'**
+  String get deleteAccount;
+
+  /// No description provided for @deleteAccountSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete your account and associated data'**
+  String get deleteAccountSubtitle;
+
+  /// No description provided for @deleteAccountConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Account?'**
+  String get deleteAccountConfirmTitle;
+
+  /// No description provided for @deleteAccountConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This will submit a permanent account deletion request for {email}. Your account profile, active sessions, and subscription data will be permanently erased within 7 days. This action cannot be undone.'**
+  String deleteAccountConfirmBody(Object email);
+
+  /// No description provided for @deleteAccountSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Account deletion request submitted. You have been signed out.'**
+  String get deleteAccountSubmitted;
+
+  /// No description provided for @deleteAccountSubmitFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not submit the request automatically. You can complete account deletion on our website.'**
+  String get deleteAccountSubmitFailed;
+
+  /// No description provided for @openWebDeletionPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Web Deletion Page'**
+  String get openWebDeletionPage;
+
+  /// No description provided for @playStorePlanManagementHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscriptions are managed through your existing LongyunVPN account. Tap Refresh after making any changes to sync your access.'**
+  String get playStorePlanManagementHint;
+
+  /// No description provided for @subscriptionStatusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription Status'**
+  String get subscriptionStatusTitle;
+
+  /// No description provided for @generalSection.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get generalSection;
+
+  /// No description provided for @connectionSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get connectionSection;
+
+  /// No description provided for @diagnosticsAndMoreSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics & More'**
+  String get diagnosticsAndMoreSection;
 }
 
 class _AppLocalizationsDelegate

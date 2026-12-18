@@ -37,6 +37,22 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("direct") {
+            dimension = "distribution"
+            buildConfigField("boolean", "IS_PLAY_STORE", "false")
+        }
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("boolean", "IS_PLAY_STORE", "true")
+        }
+    }
+
     defaultConfig {
         // Published application id (what the store / device sees). After the
         // com.follow.clash → com.longyunvpn.app migration the Kotlin namespace
@@ -119,9 +135,6 @@ dependencies {
     implementation(project(":core"))
     implementation(libs.core.splashscreen)
     implementation(libs.gson)
-    implementation(libs.smali.dexlib2) {
-        exclude(group = "com.google.guava", module = "guava")
-    }
 }
 // Unit tests for the Android layer live under android/tests/<module> rather
 // than each module's src/test. A second android/dependencies block is additive
@@ -129,6 +142,12 @@ dependencies {
 android {
     sourceSets {
         getByName("test").java.setSrcDirs(listOf("../tests/app"))
+    }
+}
+
+androidComponents {
+    onVariants(selector().withFlavor("distribution" to "play")) { variant ->
+        variant.packaging.jniLibs.useLegacyPackaging.set(false)
     }
 }
 

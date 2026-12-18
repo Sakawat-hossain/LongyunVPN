@@ -2672,6 +2672,70 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get expandSidebar => '展开侧边栏';
+
+  @override
+  String get privacyPolicy => '隐私政策';
+
+  @override
+  String get termsOfService => '服务条款';
+
+  @override
+  String get legalAndPrivacy => '法律与隐私';
+
+  @override
+  String get agreeToPoliciesLabel => '我已阅读并同意';
+
+  @override
+  String get andWord => '和';
+
+  @override
+  String get pleaseAgreeToPolicies => '请先同意服务条款和隐私政策后再继续。';
+
+  @override
+  String get vpnDisclosureTitle => 'VPN 服务与隐私声明';
+
+  @override
+  String get vpnDisclosureBody =>
+      'LongyunVPN 使用 Android 系统 VpnService 建立设备级加密隧道，以提供安全私密的网络连接。我们不记录您的浏览活动，也不会为广告目的重定向流量。账号邮箱与订阅信息仅用于身份验证和服务交付。';
+
+  @override
+  String get deleteAccount => '删除账号';
+
+  @override
+  String get deleteAccountSubtitle => '永久删除您的账号及相关数据';
+
+  @override
+  String get deleteAccountConfirmTitle => '确认删除账号？';
+
+  @override
+  String deleteAccountConfirmBody(Object email) {
+    return '此操作将为 $email 提交永久删除账号请求。您的账号资料、活跃会话与订阅数据将在 7 天内被永久清除，且无法恢复。';
+  }
+
+  @override
+  String get deleteAccountSubmitted => '已提交账号删除请求，您已退出登录。';
+
+  @override
+  String get deleteAccountSubmitFailed => '无法自动提交请求，您可以前往官网删除页面完成操作。';
+
+  @override
+  String get openWebDeletionPage => '打开网页删除页面';
+
+  @override
+  String get playStorePlanManagementHint =>
+      '订阅通过您现有的 LongyunVPN 账号管理。变更后请点击“刷新”同步访问权限。';
+
+  @override
+  String get subscriptionStatusTitle => '订阅状态';
+
+  @override
+  String get generalSection => '常规设置';
+
+  @override
+  String get connectionSection => '连接设置';
+
+  @override
+  String get diagnosticsAndMoreSection => '诊断与更多';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -5342,6 +5406,70 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get expandSidebar => '展开侧边栏';
+
+  @override
+  String get privacyPolicy => '隐私政策';
+
+  @override
+  String get termsOfService => '服务条款';
+
+  @override
+  String get legalAndPrivacy => '法律与隐私';
+
+  @override
+  String get agreeToPoliciesLabel => '我已阅读并同意';
+
+  @override
+  String get andWord => '和';
+
+  @override
+  String get pleaseAgreeToPolicies => '请先同意服务条款和隐私政策后再继续。';
+
+  @override
+  String get vpnDisclosureTitle => 'VPN 服务与隐私声明';
+
+  @override
+  String get vpnDisclosureBody =>
+      'LongyunVPN 使用 Android 系统 VpnService 建立设备级加密隧道，以提供安全私密的网络连接。我们不记录您的浏览活动，也不会为广告目的重定向流量。账号邮箱与订阅信息仅用于身份验证和服务交付。';
+
+  @override
+  String get deleteAccount => '删除账号';
+
+  @override
+  String get deleteAccountSubtitle => '永久删除您的账号及相关数据';
+
+  @override
+  String get deleteAccountConfirmTitle => '确认删除账号？';
+
+  @override
+  String deleteAccountConfirmBody(Object email) {
+    return '此操作将为 $email 提交永久删除账号请求。您的账号资料、活跃会话与订阅数据将在 7 天内被永久清除，且无法恢复。';
+  }
+
+  @override
+  String get deleteAccountSubmitted => '已提交账号删除请求，您已退出登录。';
+
+  @override
+  String get deleteAccountSubmitFailed => '无法自动提交请求，您可以前往官网删除页面完成操作。';
+
+  @override
+  String get openWebDeletionPage => '打开网页删除页面';
+
+  @override
+  String get playStorePlanManagementHint =>
+      '订阅通过您现有的 LongyunVPN 账号管理。变更后请点击“刷新”同步访问权限。';
+
+  @override
+  String get subscriptionStatusTitle => '订阅状态';
+
+  @override
+  String get generalSection => '常规设置';
+
+  @override
+  String get connectionSection => '连接设置';
+
+  @override
+  String get diagnosticsAndMoreSection => '诊断与更多';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -8046,4 +8174,68 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get expandSidebar => '展開側邊欄';
+
+  @override
+  String get privacyPolicy => '隱私權政策';
+
+  @override
+  String get termsOfService => '服務條款';
+
+  @override
+  String get legalAndPrivacy => '法律與隱私';
+
+  @override
+  String get agreeToPoliciesLabel => '我已閱讀並同意';
+
+  @override
+  String get andWord => '與';
+
+  @override
+  String get pleaseAgreeToPolicies => '請先同意服務條款與隱私權政策後再繼續。';
+
+  @override
+  String get vpnDisclosureTitle => 'VPN 服務與隱私聲明';
+
+  @override
+  String get vpnDisclosureBody =>
+      'LongyunVPN 使用 Android 系統 VpnService 建立裝置層級的加密通道，以提供安全私密的網路連線。我們不會記錄您的瀏覽活動，也不會為廣告目的重新導向流量。帳號電子郵件與訂閱資訊僅用於身分驗證與服務提供。';
+
+  @override
+  String get deleteAccount => '刪除帳號';
+
+  @override
+  String get deleteAccountSubtitle => '永久刪除您的帳號與相關資料';
+
+  @override
+  String get deleteAccountConfirmTitle => '確定刪除帳號？';
+
+  @override
+  String deleteAccountConfirmBody(Object email) {
+    return '此操作將為 $email 提交永久刪除帳號申請。您的帳號資料、作用中工作階段與訂閱資料將在 7 天內永久清除，且無法復原。';
+  }
+
+  @override
+  String get deleteAccountSubmitted => '已提交帳號刪除申請，您已登出。';
+
+  @override
+  String get deleteAccountSubmitFailed => '無法自動提交申請，您可以前往官方網站的刪除頁面完成操作。';
+
+  @override
+  String get openWebDeletionPage => '開啟網頁刪除頁面';
+
+  @override
+  String get playStorePlanManagementHint =>
+      '訂閱透過您現有的 LongyunVPN 帳號管理。變更後請點擊「重新整理」以同步存取權限。';
+
+  @override
+  String get subscriptionStatusTitle => '訂閱狀態';
+
+  @override
+  String get generalSection => '一般設定';
+
+  @override
+  String get connectionSection => '連線設定';
+
+  @override
+  String get diagnosticsAndMoreSection => '診斷與更多';
 }

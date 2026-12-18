@@ -1,6 +1,7 @@
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/manager/window_manager.dart';
 import 'package:longyunvpn/providers/providers.dart';
+import 'package:longyunvpn/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -213,6 +214,56 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   TextButton(
                     onPressed: widget.onSignUp,
                     child: Text(context.appLocalizations.noAccountSignUp),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 4,
+                    children: [
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () =>
+                            globalState.openUrl(appPrivacyPolicyUrl),
+                        child: Text(
+                          context.appLocalizations.privacyPolicy,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: colorScheme.primary,
+                              ),
+                        ),
+                      ),
+                      Text(
+                        '·',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () =>
+                            globalState.openUrl(appTermsOfServiceUrl),
+                        child: Text(
+                          context.appLocalizations.termsOfService,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: colorScheme.primary,
+                              ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

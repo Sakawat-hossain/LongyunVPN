@@ -19,7 +19,11 @@ void main() {
 
       // Bare (no '--'): these are joined into
       // --flutter-build-args=a,b,c and flutter_distributor adds the dashes.
-      expect(args, ['dart-define-from-file=env.json', 'split-per-abi']);
+      expect(args, [
+        'dart-define-from-file=env.json',
+        'flavor=direct',
+        'split-per-abi',
+      ]);
     });
 
     test('adds verbose to flutter build args with -v', () {
@@ -31,8 +35,26 @@ void main() {
       expect(args, [
         'verbose',
         'dart-define-from-file=env.json',
+        'flavor=direct',
         'split-per-abi',
       ]);
+    });
+
+    test('omits split-per-abi when targeting Google Play aab', () {
+      final results = setup.createSetupArgParser().parse([
+        'android',
+        '--flavor',
+        'play',
+      ]);
+      expect(results['flavor'], 'play');
+
+      final args = setup.createFlutterBuildArgs(
+        platform: 'android',
+        verbose: false,
+        flavor: 'play',
+        targets: 'aab',
+      );
+      expect(args, ['dart-define-from-file=env.json', 'flavor=play']);
     });
   });
 }

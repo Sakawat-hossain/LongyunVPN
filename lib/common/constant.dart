@@ -54,6 +54,22 @@ List<String> buildXboardBaseUrls([List<String> extraMirrors = const []]) {
 
 /// The public marketing site, linked from Tools.
 const appWebsiteUrl = 'https://longyunvpn.com';
+const appPrivacyPolicyUrl = 'https://longyunvpn.com/privacy';
+const appTermsOfServiceUrl = 'https://longyunvpn.com/terms';
+const appAccountDeletionUrl = 'https://longyunvpn.com/delete-account';
+
+const isPlayStoreBuild = bool.fromEnvironment(
+  'PLAY_STORE',
+  defaultValue: false,
+);
+
+/// Test-only hook to exercise Google Play vs direct distribution behaviour
+/// without recompiling with `--dart-define=PLAY_STORE=true`.
+@visibleForTesting
+bool? debugPlayStoreDistributionOverride;
+
+bool get isPlayStoreDistribution =>
+    debugPlayStoreDistributionOverride ?? isPlayStoreBuild;
 const appHelperService = 'LongyunVPNHelperService';
 // The pre-rebrand Windows service name. Kept only so upgrades can stop and delete
 // the old service (see Windows.registerService) — do not register anything under

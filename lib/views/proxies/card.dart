@@ -4,6 +4,7 @@ import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/views/proxies/common.dart';
+import 'package:longyunvpn/views/dashboard/widgets/country_flag_badge.dart';
 import 'unlock_probe_sheet.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
@@ -62,6 +63,7 @@ class ProxyCard extends StatelessWidget {
                       delay > 0 ? '$delay ms' : 'Timeout',
                       style: context.textTheme.labelSmall?.copyWith(
                         overflow: TextOverflow.ellipsis,
+                        fontWeight: FontWeight.w700,
                         color: utils.getDelayColor(delay),
                       ),
                     ),
@@ -73,6 +75,9 @@ class ProxyCard extends StatelessWidget {
   }
 
   Widget _buildProxyNameText(BuildContext context) {
+    final nameStyle = context.textTheme.bodyMedium?.copyWith(
+      fontWeight: FontWeight.w600,
+    );
     if (type == ProxyCardType.min) {
       return SizedBox(
         height: measure.bodyMediumHeight * 1,
@@ -80,7 +85,7 @@ class ProxyCard extends StatelessWidget {
           proxy.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: context.textTheme.bodyMedium,
+          style: nameStyle,
         ),
       );
     } else {
@@ -90,7 +95,7 @@ class ProxyCard extends StatelessWidget {
           proxy.name,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: context.textTheme.bodyMedium,
+          style: nameStyle,
         ),
       );
     }
@@ -130,6 +135,7 @@ class ProxyCard extends StatelessWidget {
             );
             return CommonCard(
               key: key,
+              radius: 16,
               onPressed: () {
                 _changeProxy(ref);
               },
@@ -141,57 +147,30 @@ class ProxyCard extends StatelessWidget {
           child: Container(
             alignment: Alignment.centerLeft,
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                proxyNameText,
-                const SizedBox(height: 8),
-                if (type == ProxyCardType.expand) ...[
-                  SizedBox(
-                    height: measure.bodySmallHeight,
-                    child: Builder(
-                      builder: (context) {
-                        final multiplier = parseNodeMultiplier(proxy.name);
-                        return Row(
-                          children: [
-                            Expanded(child: _ProxyDesc(proxy: proxy)),
-                            if (multiplier != null) ...[
-                              const SizedBox(width: 4),
-                              _ProxyBadge(
-                                label: multiplier,
-                                highlight: true,
-                              ),
-                            ],
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  delayText,
-                ] else
-                  SizedBox(
-                    height: measure.bodySmallHeight,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Flexible(
-                          flex: 1,
+                CountryFlagBadge(
+                  nodeName: proxy.name,
+                  size: type == ProxyCardType.min ? 26 : 30,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      proxyNameText,
+                      const SizedBox(height: 8),
+                      if (type == ProxyCardType.expand) ...[
+                        SizedBox(
+                          height: measure.bodySmallHeight,
                           child: Builder(
                             builder: (context) {
-                              final proto = protocolBadgeLabel(proxy);
-                              final multiplier = parseNodeMultiplier(
-                                proxy.name,
-                              );
+                              final multiplier = parseNodeMultiplier(proxy.name);
                               return Row(
-                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  if (proto.isNotEmpty)
-                                    Flexible(
-                                      child: _ProxyBadge(label: proto),
-                                    ),
+                                  Expanded(child: _ProxyDesc(proxy: proxy)),
                                   if (multiplier != null) ...[
                                     const SizedBox(width: 4),
                                     _ProxyBadge(
@@ -204,10 +183,50 @@ class ProxyCard extends StatelessWidget {
                             },
                           ),
                         ),
+                        const SizedBox(height: 6),
                         delayText,
-                      ],
-                    ),
+                      ] else
+                        SizedBox(
+                          height: measure.bodySmallHeight,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                flex: 1,
+                                child: Builder(
+                                  builder: (context) {
+                                    final proto = protocolBadgeLabel(proxy);
+                                    final multiplier = parseNodeMultiplier(
+                                      proxy.name,
+                                    );
+                                    return Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (proto.isNotEmpty)
+                                          Flexible(
+                                            child: _ProxyBadge(label: proto),
+                                          ),
+                                        if (multiplier != null) ...[
+                                          const SizedBox(width: 4),
+                                          _ProxyBadge(
+                                            label: multiplier,
+                                            highlight: true,
+                                          ),
+                                        ],
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              delayText,
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
+                ),
               ],
             ),
           ),

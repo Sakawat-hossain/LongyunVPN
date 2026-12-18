@@ -2835,4 +2835,72 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get expandSidebar => 'Развернуть меню';
+
+  @override
+  String get privacyPolicy => 'Политика конфиденциальности';
+
+  @override
+  String get termsOfService => 'Условия использования';
+
+  @override
+  String get legalAndPrivacy => 'Правовая информация и конфиденциальность';
+
+  @override
+  String get agreeToPoliciesLabel => 'Я принимаю';
+
+  @override
+  String get andWord => 'и';
+
+  @override
+  String get pleaseAgreeToPolicies =>
+      'Чтобы продолжить, примите Условия использования и Политику конфиденциальности.';
+
+  @override
+  String get vpnDisclosureTitle => 'Уведомление о VPN и конфиденциальности';
+
+  @override
+  String get vpnDisclosureBody =>
+      'LongyunVPN использует системный Android VpnService для создания зашифрованного туннеля на уровне устройства. Мы не ведём журналы посещений и не перенаправляем трафик в рекламных целях. Email аккаунта и данные подписки используются только для авторизации и работы сервиса.';
+
+  @override
+  String get deleteAccount => 'Удалить аккаунт';
+
+  @override
+  String get deleteAccountSubtitle =>
+      'Навсегда удалить аккаунт и связанные с ним данные';
+
+  @override
+  String get deleteAccountConfirmTitle => 'Удалить аккаунт?';
+
+  @override
+  String deleteAccountConfirmBody(Object email) {
+    return 'Будет отправлен запрос на безвозвратное удаление аккаунта $email. Профиль, активные сеансы и данные подписки будут полностью удалены в течение 7 дней. Это действие необратимо.';
+  }
+
+  @override
+  String get deleteAccountSubmitted =>
+      'Запрос на удаление аккаунта отправлен. Вы вышли из системы.';
+
+  @override
+  String get deleteAccountSubmitFailed =>
+      'Не удалось отправить запрос автоматически. Вы можете удалить аккаунт на нашем сайте.';
+
+  @override
+  String get openWebDeletionPage => 'Открыть страницу удаления';
+
+  @override
+  String get playStorePlanManagementHint =>
+      'Подписка управляется через ваш аккаунт LongyunVPN. Нажмите «Обновить» после внесения изменений для синхронизации доступа.';
+
+  @override
+  String get subscriptionStatusTitle => 'Статус подписки';
+
+  @override
+  String get generalSection => 'Основные';
+
+  @override
+  String get connectionSection => 'Подключение';
+
+  @override
+  String get diagnosticsAndMoreSection => 'Диагностика и прочее';
 }

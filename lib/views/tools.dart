@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:longyunvpn/common/common.dart';
+import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/l10n/l10n.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
@@ -25,13 +26,19 @@ import 'theme.dart';
 
 Widget _buildMoreToolsNavList(
   BuildContext context,
-  List<NavigationItem> navigationItems,
-) {
+  List<NavigationItem> navigationItems, {
+  Color? badgeColor,
+}) {
   return Column(
     children: [
       for (final navigationItem in navigationItems) ...[
         ListItem.open(
-          leading: navigationItem.icon,
+          leading: badgeColor != null
+              ? _SettingsIconBadge(
+                  icon: navigationItem.icon.icon ?? Icons.apps_outlined,
+                  color: badgeColor,
+                )
+              : navigationItem.icon,
           title: Text(
             localizedMessageByKey(
               context.appLocalizations,
@@ -61,8 +68,14 @@ class _MoreToolsOtherSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final navigationItems =
-        ref.watch(moreToolsSelectorStateProvider).navigationItems;
+    final navigationItems = ref
+        .watch(moreToolsSelectorStateProvider)
+        .navigationItems
+        .where(
+          (item) =>
+              !(isPlayStoreDistribution && item.label == PageLabel.invite),
+        )
+        .toList();
     return Column(
       children: [
         ListHeader(title: context.appLocalizations.other),
@@ -70,6 +83,10 @@ class _MoreToolsOtherSection extends ConsumerWidget {
           _buildMoreToolsNavList(context, navigationItems),
           const Divider(height: 0),
         ],
+        const _PrivacyPolicyItem(),
+        const Divider(height: 0),
+        const _TermsOfServiceItem(),
+        const Divider(height: 0),
         const _DisclaimerItem(),
         if (enableDeveloperMode) ...[
           const Divider(height: 0),
@@ -133,48 +150,93 @@ class SettingsView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isMobile = ref.watch(isMobileViewProvider);
+    final l = context.appLocalizations;
     final developerMode = ref.watch(
       appSettingProvider.select((state) => state.developerMode),
     );
-    final settingsItems = <Widget>[
-      const _LocaleItem(),
-      const _ThemeItem(),
-      const _BackupItem(),
-      if (system.isDesktop) const _HotkeyItem(),
-      if (system.isWindows) const _LoopbackItem(),
-      if (system.isAndroid) const _AccessItem(),
-      const _ConfigItem(),
-      const _AdvancedConfigItem(),
-      const _SettingItem(),
-      if (system.isDesktop) const _SplitTunnelItem(),
-      const _DiagnosticsItem(),
-      const _LeakTestItem(),
+    final moreItems = ref
+        .watch(moreToolsSelectorStateProvider)
+        .navigationItems
+        .where(
+          (item) =>
+              !(isPlayStoreDistribution && item.label == PageLabel.invite),
+        )
+        .toList();
+
+    final generalItems = <Widget>[
+      const _LocaleItem(useBadge: true),
+      const _ThemeItem(useBadge: true),
+      const _BackupItem(useBadge: true),
+      const _SettingItem(useBadge: true),
+      if (system.isDesktop) const _HotkeyItem(useBadge: true),
+      if (system.isWindows) const _LoopbackItem(useBadge: true),
     ];
-    final bodyChildren = <Widget>[
-      for (var i = 0; i < settingsItems.length; i++) ...[
-        settingsItems[i],
-        if (i < settingsItems.length - 1) const Divider(height: 0),
-      ],
-      if (isMobile) ...[
-        _MoreToolsOtherSection(enableDeveloperMode: developerMode),
-        ListHeader(title: context.appLocalizations.about),
-        const _InfoItem(),
-        const AboutLinks(),
-      ],
+
+    final connectionItems = <Widget>[
+      if (system.isAndroid) const _AccessItem(useBadge: true),
+      const _ConfigItem(useBadge: true),
+      const _AdvancedConfigItem(useBadge: true),
+      if (system.isDesktop) const _SplitTunnelItem(useBadge: true),
     ];
+
+    final diagnosticsItems = <Widget>[
+      const _DiagnosticsItem(useBadge: true),
+      const _LeakTestItem(useBadge: true),
+    ];
+
+    final legalItems = <Widget>[
+      const _PrivacyPolicyItem(useBadge: true),
+      const _TermsOfServiceItem(useBadge: true),
+      const _DisclaimerItem(useBadge: true),
+      if (developerMode) const _DeveloperItem(useBadge: true),
+    ];
+
     return CommonScaffold(
-      title: context.appLocalizations.settings,
-      body: ListView.builder(
-        itemCount: bodyChildren.length,
-        itemBuilder: (_, index) => bodyChildren[index],
-        padding: const EdgeInsets.only(bottom: 20),
+      title: l.settings,
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+        children: [
+          _SettingsSectionHeader(title: l.generalSection),
+          _SettingsGroupCard(items: generalItems),
+          const SizedBox(height: 16),
+          _SettingsSectionHeader(title: l.connectionSection),
+          _SettingsGroupCard(items: connectionItems),
+          const SizedBox(height: 16),
+          _SettingsSectionHeader(title: l.diagnosticsAndMoreSection),
+          _SettingsGroupCard(
+            items: [
+              ...diagnosticsItems,
+              if (isMobile && moreItems.isNotEmpty)
+                _buildMoreToolsNavList(
+                  context,
+                  moreItems,
+                  badgeColor: const Color(0xFF0D9488),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _SettingsSectionHeader(title: l.legalAndPrivacy),
+          _SettingsGroupCard(items: legalItems),
+          if (isMobile) ...[
+            const SizedBox(height: 16),
+            _SettingsSectionHeader(title: l.about),
+            const _SettingsGroupCard(
+              radius: 20,
+              items: [
+                _InfoItem(),
+                AboutLinks(),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
 class _LocaleItem extends ConsumerWidget {
-  const _LocaleItem();
+  final bool useBadge;
+  const _LocaleItem({this.useBadge = false});
 
   String _getLocaleString(BuildContext context, Locale? locale) {
     if (locale == null) return context.appLocalizations.defaultText;
@@ -189,7 +251,12 @@ class _LocaleItem extends ConsumerWidget {
     final subTitle = locale ?? context.appLocalizations.defaultText;
     final currentLocale = utils.getLocaleForString(locale);
     return ListItem<Locale?>.options(
-      leading: const Icon(Icons.language_outlined),
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.language_outlined,
+              color: Color(0xFF2563EB),
+            )
+          : const Icon(Icons.language_outlined),
       title: Text(context.appLocalizations.language),
       subtitle: Text(
         localizedMessageByKey(context.appLocalizations, subTitle),
@@ -215,12 +282,18 @@ class _LocaleItem extends ConsumerWidget {
 }
 
 class _ThemeItem extends StatelessWidget {
-  const _ThemeItem();
+  final bool useBadge;
+  const _ThemeItem({this.useBadge = false});
 
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Icons.style),
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.style_outlined,
+              color: Color(0xFF7C3AED),
+            )
+          : const Icon(Icons.style),
       title: Text(context.appLocalizations.theme),
       subtitle: Text(context.appLocalizations.themeDesc),
       delegate: const OpenDelegate(widget: ThemeView()),
@@ -229,12 +302,18 @@ class _ThemeItem extends StatelessWidget {
 }
 
 class _BackupItem extends StatelessWidget {
-  const _BackupItem();
+  final bool useBadge;
+  const _BackupItem({this.useBadge = false});
 
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Icons.cloud_sync),
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.cloud_sync_outlined,
+              color: Color(0xFF0D9488),
+            )
+          : const Icon(Icons.cloud_sync),
       title: Text(context.appLocalizations.backupAndRestore),
       subtitle: Text(context.appLocalizations.backupAndRestoreDesc),
       delegate: const OpenDelegate(widget: BackupAndRestore()),
@@ -243,12 +322,18 @@ class _BackupItem extends StatelessWidget {
 }
 
 class _HotkeyItem extends StatelessWidget {
-  const _HotkeyItem();
+  final bool useBadge;
+  const _HotkeyItem({this.useBadge = false});
 
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Icons.keyboard),
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.keyboard_outlined,
+              color: Color(0xFF475569),
+            )
+          : const Icon(Icons.keyboard),
       title: Text(context.appLocalizations.hotkeyManagement),
       subtitle: Text(context.appLocalizations.hotkeyManagementDesc),
       delegate: const OpenDelegate(widget: HotKeyView()),
@@ -257,12 +342,18 @@ class _HotkeyItem extends StatelessWidget {
 }
 
 class _LoopbackItem extends StatelessWidget {
-  const _LoopbackItem();
+  final bool useBadge;
+  const _LoopbackItem({this.useBadge = false});
 
   @override
   Widget build(BuildContext context) {
     return ListItem(
-      leading: const Icon(Icons.lock),
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.lock_outline,
+              color: Color(0xFF475569),
+            )
+          : const Icon(Icons.lock),
       title: Text(context.appLocalizations.loopback),
       subtitle: Text(context.appLocalizations.loopbackDesc),
       onTap: () {
@@ -276,12 +367,18 @@ class _LoopbackItem extends StatelessWidget {
 }
 
 class _AccessItem extends StatelessWidget {
-  const _AccessItem();
+  final bool useBadge;
+  const _AccessItem({this.useBadge = false});
 
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Icons.view_list),
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.view_list_outlined,
+              color: Color(0xFF2563EB),
+            )
+          : const Icon(Icons.view_list),
       title: Text(context.appLocalizations.accessControl),
       subtitle: Text(context.appLocalizations.accessControlDesc),
       delegate: const OpenDelegate(widget: AccessView()),
@@ -290,12 +387,18 @@ class _AccessItem extends StatelessWidget {
 }
 
 class _ConfigItem extends StatelessWidget {
-  const _ConfigItem();
+  final bool useBadge;
+  const _ConfigItem({this.useBadge = false});
 
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Icons.edit),
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.edit_outlined,
+              color: Color(0xFFD97706),
+            )
+          : const Icon(Icons.edit),
       title: Text(context.appLocalizations.basicConfig),
       subtitle: Text(context.appLocalizations.basicConfigDesc),
       delegate: const OpenDelegate(widget: ConfigView()),
@@ -304,12 +407,18 @@ class _ConfigItem extends StatelessWidget {
 }
 
 class _AdvancedConfigItem extends StatelessWidget {
-  const _AdvancedConfigItem();
+  final bool useBadge;
+  const _AdvancedConfigItem({this.useBadge = false});
 
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Icons.build),
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.build_outlined,
+              color: appBrandColor,
+            )
+          : const Icon(Icons.build),
       title: Text(context.appLocalizations.advancedConfig),
       subtitle: Text(context.appLocalizations.advancedConfigDesc),
       delegate: const OpenDelegate(widget: AdvancedConfigView()),
@@ -318,12 +427,18 @@ class _AdvancedConfigItem extends StatelessWidget {
 }
 
 class _SettingItem extends StatelessWidget {
-  const _SettingItem();
+  final bool useBadge;
+  const _SettingItem({this.useBadge = false});
 
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Icons.settings),
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.settings_outlined,
+              color: Color(0xFF475569),
+            )
+          : const Icon(Icons.settings),
       title: Text(context.appLocalizations.application),
       subtitle: Text(context.appLocalizations.applicationDesc),
       delegate: const OpenDelegate(widget: ApplicationSettingView()),
@@ -332,12 +447,18 @@ class _SettingItem extends StatelessWidget {
 }
 
 class _DiagnosticsItem extends StatelessWidget {
-  const _DiagnosticsItem();
+  final bool useBadge;
+  const _DiagnosticsItem({this.useBadge = false});
 
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Icons.network_check),
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.network_check_outlined,
+              color: Color(0xFF16A34A),
+            )
+          : const Icon(Icons.network_check),
       title: Text(context.appLocalizations.diagnostics),
       subtitle: Text(context.appLocalizations.diagnosticsDesc),
       delegate: const OpenDelegate(widget: DiagnosticsView()),
@@ -346,13 +467,19 @@ class _DiagnosticsItem extends StatelessWidget {
 }
 
 class _SplitTunnelItem extends StatelessWidget {
-  const _SplitTunnelItem();
+  final bool useBadge;
+  const _SplitTunnelItem({this.useBadge = false});
 
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     return ListItem.open(
-      leading: const Icon(Icons.call_split),
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.call_split_outlined,
+              color: Color(0xFF2563EB),
+            )
+          : const Icon(Icons.call_split),
       title: Text(l.splitTunnelTitle),
       subtitle: Text(l.splitTunnelMenuDesc),
       delegate: const OpenDelegate(widget: SplitTunnelView()),
@@ -361,13 +488,19 @@ class _SplitTunnelItem extends StatelessWidget {
 }
 
 class _LeakTestItem extends StatelessWidget {
-  const _LeakTestItem();
+  final bool useBadge;
+  const _LeakTestItem({this.useBadge = false});
 
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     return ListItem.open(
-      leading: const Icon(Icons.security),
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.security_outlined,
+              color: Color(0xFFD97706),
+            )
+          : const Icon(Icons.security),
       title: Text(l.leakTestTitle),
       subtitle: Text(l.leakTestMenuDesc),
       delegate: const OpenDelegate(widget: LeakTestView()),
@@ -375,13 +508,59 @@ class _LeakTestItem extends StatelessWidget {
   }
 }
 
+class _PrivacyPolicyItem extends StatelessWidget {
+  final bool useBadge;
+  const _PrivacyPolicyItem({this.useBadge = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListItem(
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.privacy_tip_outlined,
+              color: Color(0xFF2563EB),
+            )
+          : const Icon(Icons.privacy_tip_outlined),
+      title: Text(context.appLocalizations.privacyPolicy),
+      trailing: const Icon(Icons.launch, size: 18),
+      onTap: () => globalState.openUrl(appPrivacyPolicyUrl),
+    );
+  }
+}
+
+class _TermsOfServiceItem extends StatelessWidget {
+  final bool useBadge;
+  const _TermsOfServiceItem({this.useBadge = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListItem(
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.description_outlined,
+              color: Color(0xFF0D9488),
+            )
+          : const Icon(Icons.description_outlined),
+      title: Text(context.appLocalizations.termsOfService),
+      trailing: const Icon(Icons.launch, size: 18),
+      onTap: () => globalState.openUrl(appTermsOfServiceUrl),
+    );
+  }
+}
+
 class _DisclaimerItem extends ConsumerWidget {
-  const _DisclaimerItem();
+  final bool useBadge;
+  const _DisclaimerItem({this.useBadge = false});
 
   @override
   Widget build(BuildContext context, ref) {
     return ListItem(
-      leading: const Icon(Icons.gavel),
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.gavel_outlined,
+              color: appBrandColor,
+            )
+          : const Icon(Icons.gavel),
       title: Text(context.appLocalizations.disclaimer),
       onTap: () async {
         final isDisclaimerAccepted = await globalState.showDisclaimer();
@@ -405,14 +584,96 @@ class _InfoItem extends StatelessWidget {
 }
 
 class _DeveloperItem extends StatelessWidget {
-  const _DeveloperItem();
+  final bool useBadge;
+  const _DeveloperItem({this.useBadge = false});
 
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Icons.developer_board),
+      leading: useBadge
+          ? const _SettingsIconBadge(
+              icon: Icons.developer_board_outlined,
+              color: Color(0xFF7C3AED),
+            )
+          : const Icon(Icons.developer_board),
       title: Text(context.appLocalizations.developerMode),
       delegate: const OpenDelegate(widget: DeveloperView()),
+    );
+  }
+}
+
+class _SettingsSectionHeader extends StatelessWidget {
+  final String title;
+  const _SettingsSectionHeader({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(
+        title,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsGroupCard extends StatelessWidget {
+  final List<Widget> items;
+  final double radius;
+
+  const _SettingsGroupCard({required this.items, this.radius = 18});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isLight = theme.brightness == Brightness.light;
+    final bg = isLight ? Colors.white : colors.surfaceContainerLow;
+    final borderColor = colors.outlineVariant.withValues(
+      alpha: isLight ? 0.55 : 0.35,
+    );
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(color: borderColor),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            items[i],
+            if (i < items.length - 1) Divider(height: 0, color: borderColor),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsIconBadge extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+
+  const _SettingsIconBadge({required this.icon, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = Theme.brightnessOf(context) == Brightness.light;
+    return Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isLight ? 0.12 : 0.22),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, size: 18, color: color),
     );
   }
 }

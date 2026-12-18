@@ -2796,4 +2796,72 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get expandSidebar => 'Expand sidebar';
+
+  @override
+  String get privacyPolicy => 'Privacy Policy';
+
+  @override
+  String get termsOfService => 'Terms of Service';
+
+  @override
+  String get legalAndPrivacy => 'Legal & Privacy';
+
+  @override
+  String get agreeToPoliciesLabel => 'I agree to the';
+
+  @override
+  String get andWord => 'and';
+
+  @override
+  String get pleaseAgreeToPolicies =>
+      'Please agree to the Terms of Service and Privacy Policy to continue.';
+
+  @override
+  String get vpnDisclosureTitle => 'VPN Service & Privacy Notice';
+
+  @override
+  String get vpnDisclosureBody =>
+      'LongyunVPN uses Android\'s system VpnService to establish an encrypted device-level tunnel for private and secure internet connectivity. We do not log your browsing activity or redirect traffic for advertising. Account email and subscription metadata are processed only to authenticate your account and deliver service.';
+
+  @override
+  String get deleteAccount => 'Delete Account';
+
+  @override
+  String get deleteAccountSubtitle =>
+      'Permanently delete your account and associated data';
+
+  @override
+  String get deleteAccountConfirmTitle => 'Delete Account?';
+
+  @override
+  String deleteAccountConfirmBody(Object email) {
+    return 'This will submit a permanent account deletion request for $email. Your account profile, active sessions, and subscription data will be permanently erased within 7 days. This action cannot be undone.';
+  }
+
+  @override
+  String get deleteAccountSubmitted =>
+      'Account deletion request submitted. You have been signed out.';
+
+  @override
+  String get deleteAccountSubmitFailed =>
+      'Could not submit the request automatically. You can complete account deletion on our website.';
+
+  @override
+  String get openWebDeletionPage => 'Open Web Deletion Page';
+
+  @override
+  String get playStorePlanManagementHint =>
+      'Subscriptions are managed through your existing LongyunVPN account. Tap Refresh after making any changes to sync your access.';
+
+  @override
+  String get subscriptionStatusTitle => 'Subscription Status';
+
+  @override
+  String get generalSection => 'General';
+
+  @override
+  String get connectionSection => 'Connection';
+
+  @override
+  String get diagnosticsAndMoreSection => 'Diagnostics & More';
 }

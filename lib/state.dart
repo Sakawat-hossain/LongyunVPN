@@ -370,25 +370,61 @@ class GlobalState {
   }
 
   Future<bool> showDisclaimer() async {
+    final l = currentAppLocalizations;
     return await showCommonDialog<bool>(
           dismissible: false,
           child: CommonDialog(
-            title: currentAppLocalizations.disclaimer,
+            title: l.vpnDisclosureTitle,
             actions: [
               TextButton(
                 onPressed: () {
                   Navigator.of(_context).pop<bool>(false);
                 },
-                child: Text(currentAppLocalizations.exit),
+                child: Text(l.exit),
               ),
               TextButton(
                 onPressed: () {
                   Navigator.of(_context).pop<bool>(true);
                 },
-                child: Text(currentAppLocalizations.agree),
+                child: Text(l.agree),
               ),
             ],
-            child: Text(currentAppLocalizations.disclaimerDesc),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.vpnDisclosureBody),
+                  const SizedBox(height: 12),
+                  Text(l.disclaimerDesc),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () => openUrl(appPrivacyPolicyUrl),
+                        child: Text(l.privacyPolicy),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () => openUrl(appTermsOfServiceUrl),
+                        child: Text(l.termsOfService),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
         ) ??
         false;

@@ -236,6 +236,15 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                       right: 16 + (value ? 16 : 0),
                     ),
                     dividerColor: Colors.transparent,
+                    indicatorColor: context.colorScheme.primary,
+                    indicatorWeight: 2.5,
+                    labelColor: context.colorScheme.primary,
+                    unselectedLabelColor: context.colorScheme.onSurfaceVariant,
+                    labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                    unselectedLabelStyle: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w500),
                     isScrollable: true,
                     tabAlignment: TabAlignment.start,
                     overlayColor: const WidgetStatePropertyAll(

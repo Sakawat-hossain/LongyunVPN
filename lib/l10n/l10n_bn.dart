@@ -2824,4 +2824,72 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get expandSidebar => 'সাইডবার প্রসারিত করুন';
+
+  @override
+  String get privacyPolicy => 'গোপনীয়তা নীতি';
+
+  @override
+  String get termsOfService => 'ব্যবহারের শর্তাবলী';
+
+  @override
+  String get legalAndPrivacy => 'আইনি ও গোপনীয়তা';
+
+  @override
+  String get agreeToPoliciesLabel => 'আমি সম্মত আছি';
+
+  @override
+  String get andWord => 'এবং';
+
+  @override
+  String get pleaseAgreeToPolicies =>
+      'চালিয়ে যেতে অনুগ্রহ করে ব্যবহারের শর্তাবলী এবং গোপনীয়তা নীতিতে সম্মত হন।';
+
+  @override
+  String get vpnDisclosureTitle => 'ভিপিএন সেবা ও গোপনীয়তা বিজ্ঞপ্তি';
+
+  @override
+  String get vpnDisclosureBody =>
+      'নিরাপদ ও এনক্রিপ্টেড ডিভাইস-স্তরের টানেল তৈরি করতে LongyunVPN অ্যান্ড্রয়েডের VpnService ব্যবহার করে। আমরা আপনার ব্রাউজিং ইতিহাস সংরক্ষণ করি না বা বিজ্ঞাপনের জন্য ট্র্যাফিক পুনঃনির্দেশ করি না। কেবল অ্যাকাউন্ট যাচাই ও সেবা প্রদানের জন্য ইমেইল ও সাবস্ক্রিপশন তথ্য ব্যবহৃত হয়।';
+
+  @override
+  String get deleteAccount => 'অ্যাকাউন্ট মুছুন';
+
+  @override
+  String get deleteAccountSubtitle =>
+      'আপনার অ্যাকাউন্ট এবং সংশ্লিষ্ট ডেটা স্থায়ীভাবে মুছে ফেলুন';
+
+  @override
+  String get deleteAccountConfirmTitle => 'অ্যাকাউন্ট মুছে ফেলবেন?';
+
+  @override
+  String deleteAccountConfirmBody(Object email) {
+    return 'এটি $email-এর জন্য একটি স্থায়ী অ্যাকাউন্ট মুছে ফেলার অনুরোধ জমা দেবে। আপনার প্রোফাইল, সক্রিয় সেশন এবং সাবস্ক্রিপশন ডেটা ৭ দিনের মধ্যে স্থায়ীভাবে মুছে ফেলা হবে। এই কাজটি পূর্বাবস্থায় ফেরানো যাবে না।';
+  }
+
+  @override
+  String get deleteAccountSubmitted =>
+      'অ্যাকাউন্ট মুছে ফেলার অনুরোধ জমা হয়েছে। আপনাকে লগ আউট করা হয়েছে।';
+
+  @override
+  String get deleteAccountSubmitFailed =>
+      'স্বয়ংক্রিয়ভাবে অনুরোধ জমা দেওয়া যায়নি। আমাদের ওয়েবসাইটে গিয়ে অ্যাকাউন্ট মুছে ফেলতে পারেন।';
+
+  @override
+  String get openWebDeletionPage => 'ওয়েব মুছে ফেলার পৃষ্ঠা খুলুন';
+
+  @override
+  String get playStorePlanManagementHint =>
+      'সাবস্ক্রিপশন আপনার বিদ্যমান LongyunVPN অ্যাকাউন্টের মাধ্যমে পরিচালিত হয়। কোনো পরিবর্তনের পরে অ্যাক্সেস সিঙ্ক করতে রিফ্রেশ চাপুন।';
+
+  @override
+  String get subscriptionStatusTitle => 'সাবস্ক্রিপশন অবস্থা';
+
+  @override
+  String get generalSection => 'সাধারণ';
+
+  @override
+  String get connectionSection => 'সংযোগ';
+
+  @override
+  String get diagnosticsAndMoreSection => 'ডায়াগনস্টিকস ও আরও';
 }

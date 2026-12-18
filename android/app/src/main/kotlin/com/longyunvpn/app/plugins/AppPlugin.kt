@@ -19,6 +19,7 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
+import com.longyunvpn.app.BuildConfig
 import com.longyunvpn.app.R
 import com.longyunvpn.app.common.Components
 import com.longyunvpn.app.common.GlobalState
@@ -221,8 +222,17 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     @SuppressLint("BatteryLife")
     private fun openBatteryOptimizationSettings(): Boolean {
-        // VPN continuity is the user-requested core function, so the direct exemption is intentional.
         val activity = activity ?: return false
+        if (BuildConfig.IS_PLAY_STORE) {
+            return try {
+                activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+        // On direct builds, VPN continuity uses the direct exemption prompt with
+        // fallback to standard system battery optimization settings.
         return try {
             val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                 data = "package:${GlobalState.application.packageName}".toUri()
@@ -230,7 +240,12 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             activity.startActivity(intent)
             true
         } catch (_: Exception) {
-            false
+            try {
+                activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                true
+            } catch (_: Exception) {
+                false
+            }
         }
     }
 
@@ -274,6 +289,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
      * and the user approves there.
      */
     private fun installApk(path: String?): Boolean {
+        if (BuildConfig.IS_PLAY_STORE) return false
         if (path.isNullOrEmpty()) return false
         val file = java.io.File(path)
         if (!file.exists()) {

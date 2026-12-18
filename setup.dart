@@ -55,7 +55,13 @@ Future<void> main(List<String> args) async {
   final env = results['env'] as String;
   final rootDir = Directory.current.path;
   final arch = _detectArch();
-  final targets = _getTargets(platform, arch, results['targets']);
+  final flavor = results['flavor'] as String;
+  final targets = _getTargets(
+    platform,
+    arch,
+    results['targets'],
+    flavor: flavor,
+  );
   final androidArch = results['arch'] as String?;
   final verbose = results['verbose'] as bool;
 
@@ -65,6 +71,7 @@ Future<void> main(List<String> args) async {
     targets,
     rootDir,
     arch,
+    flavor: flavor,
     androidArch: androidArch,
     verbose: verbose,
   );
@@ -80,8 +87,14 @@ ArgParser createSetupArgParser() {
       help: 'Application environment',
     )
     ..addOption(
+      'flavor',
+      defaultsTo: 'direct',
+      allowed: ['direct', 'play'],
+      help: 'Android distribution flavor (direct APK or Google Play AAB)',
+    )
+    ..addOption(
       'targets',
-      valueHelp: 'exe,zip,dmg,apk,...',
+      valueHelp: 'exe,zip,dmg,apk,aab,...',
       help: 'Package targets (default: all for platform)',
     )
     ..addOption(
@@ -101,19 +114,30 @@ ArgParser createSetupArgParser() {
 List<String> createFlutterBuildArgs({
   required String platform,
   required bool verbose,
+  String flavor = 'direct',
+  String? targets,
 }) {
   final flutterBuildArgs = <String>[
     if (verbose) 'verbose',
     'dart-define-from-file=env.json',
   ];
   if (platform == 'android') {
-    flutterBuildArgs.add('split-per-abi');
+    flutterBuildArgs.add('flavor=$flavor');
+    if (targets != 'aab') {
+      flutterBuildArgs.add('split-per-abi');
+    }
   }
   return flutterBuildArgs;
 }
 
-String _getTargets(String platform, String arch, String? customTargets) {
+String _getTargets(
+  String platform,
+  String arch,
+  String? customTargets, {
+  String flavor = 'direct',
+}) {
   if (customTargets != null) return customTargets;
+  if (platform == 'android' && flavor == 'play') return 'aab';
   if (platform == 'linux' && arch == 'amd64') return 'deb,appimage,rpm';
   return _allTargets[platform]!;
 }
@@ -134,6 +158,7 @@ Future<int> _package(
   String targets,
   String rootDir,
   String arch, {
+  String flavor = 'direct',
   String? androidArch,
   required bool verbose,
 }) async {
@@ -161,13 +186,20 @@ Future<int> _package(
 
   final file = File(p.join(rootDir, 'env.json'));
 
+  final isPlayStore = platform == 'android' && flavor == 'play';
   await file.writeAsString(
-    jsonEncode({'APP_ENV': env, 'CORE_SHA256': ?coreSha256}),
+    jsonEncode({
+      'APP_ENV': env,
+      'CORE_SHA256': ?coreSha256,
+      if (isPlayStore) 'PLAY_STORE': 'true',
+    }),
   );
 
   final flutterBuildArgs = createFlutterBuildArgs(
     platform: platform,
     verbose: verbose,
+    flavor: flavor,
+    targets: targets,
   );
   final depExit = await _ensureDependencies(platform, arch);
   if (depExit != 0) return depExit;

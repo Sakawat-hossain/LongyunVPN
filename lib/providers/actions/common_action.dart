@@ -86,12 +86,11 @@ class CommonAction extends _$CommonAction {
   void resetTrafficBaseline() => _rateMeter.reset();
 
   Future<void> autoCheckUpdate() async {
-    // Android ships its APKs from GitHub Releases, not Play, so it checks for
-    // updates like the desktop builds do. (If this app is ever listed on Play,
-    // this check and the REQUEST_INSTALL_PACKAGES permission in the manifest
-    // both have to go — Play forbids self-updating.) iOS has no sideload path
-    // at all, so there is nothing it could do with an update it found.
-    if (Platform.isIOS) return;
+    // Play Store builds and iOS rely on their respective stores for app
+    // updates and must never self-update APKs out-of-band.
+    if (Platform.isIOS || (Platform.isAndroid && isPlayStoreDistribution)) {
+      return;
+    }
     if (!ref.read(appSettingProvider).autoCheckUpdate) return;
     // checkForUpdate now throws when the check could not be made. An automatic
     // check is background work nobody asked for, so a failure is logged and
@@ -213,6 +212,7 @@ class CommonAction extends _$CommonAction {
     }
 
     if (Platform.isAndroid) {
+      if (isPlayStoreDistribution) return null;
       final apkAssets = candidates
           .where((a) => nameOf(a).endsWith('.apk'))
           .toList();
