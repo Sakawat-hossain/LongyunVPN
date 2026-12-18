@@ -23,6 +23,63 @@ import 'leak_test.dart';
 import 'split_tunnel.dart';
 import 'theme.dart';
 
+Widget _buildMoreToolsNavList(
+  BuildContext context,
+  List<NavigationItem> navigationItems,
+) {
+  return Column(
+    children: [
+      for (final navigationItem in navigationItems) ...[
+        ListItem.open(
+          leading: navigationItem.icon,
+          title: Text(
+            localizedMessageByKey(
+              context.appLocalizations,
+              navigationItem.label.name,
+            ),
+          ),
+          subtitle: navigationItem.description != null
+              ? Text(
+                  localizedMessageByKey(
+                    context.appLocalizations,
+                    navigationItem.description!,
+                  ),
+                )
+              : null,
+          delegate: OpenDelegate(widget: navigationItem.builder(context)),
+        ),
+        if (navigationItems.last != navigationItem) const Divider(height: 0),
+      ],
+    ],
+  );
+}
+
+class _MoreToolsOtherSection extends ConsumerWidget {
+  final bool enableDeveloperMode;
+
+  const _MoreToolsOtherSection({required this.enableDeveloperMode});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final navigationItems =
+        ref.watch(moreToolsSelectorStateProvider).navigationItems;
+    return Column(
+      children: [
+        ListHeader(title: context.appLocalizations.other),
+        if (navigationItems.isNotEmpty) ...[
+          _buildMoreToolsNavList(context, navigationItems),
+          const Divider(height: 0),
+        ],
+        const _DisclaimerItem(),
+        if (enableDeveloperMode) ...[
+          const Divider(height: 0),
+          const _DeveloperItem(),
+        ],
+      ],
+    );
+  }
+}
+
 class ToolsView extends ConsumerStatefulWidget {
   const ToolsView({super.key});
 
@@ -31,71 +88,12 @@ class ToolsView extends ConsumerStatefulWidget {
 }
 
 class _ToolViewState extends ConsumerState<ToolsView> {
-  Widget _buildNavigationMenuItem(NavigationItem navigationItem) {
-    return ListItem.open(
-      leading: navigationItem.icon,
-      title: Text(
-        localizedMessageByKey(
-          context.appLocalizations,
-          navigationItem.label.name,
-        ),
-      ),
-      subtitle: navigationItem.description != null
-          ? Text(
-              localizedMessageByKey(
-                context.appLocalizations,
-                navigationItem.description!,
-              ),
-            )
-          : null,
-      delegate: OpenDelegate(widget: navigationItem.builder(context)),
-    );
-  }
-
-  Widget _buildNavigationMenu(List<NavigationItem> navigationItems) {
-    return Column(
-      children: [
-        for (final navigationItem in navigationItems) ...[
-          _buildNavigationMenuItem(navigationItem),
-          navigationItems.last != navigationItem
-              ? const Divider(height: 0)
-              : Container(),
-        ],
-      ],
-    );
-  }
-
   // About (was "More"): the app info entry.
   List<Widget> _getAboutList() {
     return generateSection(
       title: context.appLocalizations.about,
       items: [const _InfoItem()],
       isFirst: true,
-    );
-  }
-
-  // Other: the "more tools" nav entries (Resources, Logs…) + Disclaimer +
-  // Developer.
-  Widget _buildOtherSection(bool enableDeveloperMode) {
-    return Consumer(
-      builder: (_, ref, _) {
-        final navigationItems =
-            ref.watch(moreToolsSelectorStateProvider).navigationItems;
-        return Column(
-          children: [
-            ListHeader(title: context.appLocalizations.other),
-            if (navigationItems.isNotEmpty) ...[
-              _buildNavigationMenu(navigationItems),
-              const Divider(height: 0),
-            ],
-            const _DisclaimerItem(),
-            if (enableDeveloperMode) ...[
-              const Divider(height: 0),
-              const _DeveloperItem(),
-            ],
-          ],
-        );
-      },
     );
   }
 
@@ -108,7 +106,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     );
     final items = [
       ..._getAboutList(),
-      _buildOtherSection(vm2.b),
+      _MoreToolsOtherSection(enableDeveloperMode: vm2.b),
       // Update check + community links sit at the very bottom of the page.
       const AboutLinks(),
     ];
@@ -126,15 +124,19 @@ class _ToolViewState extends ConsumerState<ToolsView> {
 
 /// Settings page.
 ///
-/// This used to be a collapsible section inside Tools; it is now its own
-/// top-level destination. It lives in this file so it can keep using the
-/// private setting item widgets below.
+/// Desktop reaches this from the Home toolbar; mobile uses it directly as the
+/// 5th bottom tab and appends the mobile-only tools, disclaimer, and about
+/// sections below the core settings list.
 class SettingsView extends ConsumerWidget {
   const SettingsView({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final items = <Widget>[
+    final isMobile = ref.watch(isMobileViewProvider);
+    final developerMode = ref.watch(
+      appSettingProvider.select((state) => state.developerMode),
+    );
+    final settingsItems = <Widget>[
       const _LocaleItem(),
       const _ThemeItem(),
       const _BackupItem(),
@@ -148,16 +150,23 @@ class SettingsView extends ConsumerWidget {
       const _DiagnosticsItem(),
       const _LeakTestItem(),
     ];
+    final bodyChildren = <Widget>[
+      for (var i = 0; i < settingsItems.length; i++) ...[
+        settingsItems[i],
+        if (i < settingsItems.length - 1) const Divider(height: 0),
+      ],
+      if (isMobile) ...[
+        _MoreToolsOtherSection(enableDeveloperMode: developerMode),
+        ListHeader(title: context.appLocalizations.about),
+        const _InfoItem(),
+        const AboutLinks(),
+      ],
+    ];
     return CommonScaffold(
       title: context.appLocalizations.settings,
       body: ListView.builder(
-        itemCount: items.length,
-        itemBuilder: (_, index) => Column(
-          children: [
-            items[index],
-            if (index < items.length - 1) const Divider(height: 0),
-          ],
-        ),
+        itemCount: bodyChildren.length,
+        itemBuilder: (_, index) => bodyChildren[index],
         padding: const EdgeInsets.only(bottom: 20),
       ),
     );

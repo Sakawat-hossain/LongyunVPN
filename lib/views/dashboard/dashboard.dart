@@ -170,11 +170,12 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
         showBadge: _noticeCount > 0,
         onTap: () => showNoticesSheet(context),
       ),
-      _ToolbarIconButton(
-        tooltip: l.settings,
-        icon: Icons.tune_rounded,
-        onTap: () => _pushPage(const SettingsView()),
-      ),
+      if (!isMobile)
+        _ToolbarIconButton(
+          tooltip: l.settings,
+          icon: Icons.tune_rounded,
+          onTap: () => _pushPage(const SettingsView()),
+        ),
     ];
 
     final topBar = hasInlineWindowControls

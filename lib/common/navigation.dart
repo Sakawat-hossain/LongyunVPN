@@ -64,7 +64,7 @@ class Navigation {
         icon: const Icon(Icons.build_outlined),
         label: PageLabel.tools,
         builder: (_) => const ToolsView(key: GlobalObjectKey(PageLabel.tools)),
-        modes: const [NavigationItemMode.desktop, NavigationItemMode.mobile],
+        modes: const [NavigationItemMode.desktop],
       ),
       NavigationItem(
         icon: const Icon(Icons.headset_mic_outlined),
@@ -102,6 +102,13 @@ class Navigation {
         builder: (_) => const LogsView(key: GlobalObjectKey(PageLabel.logs)),
         description: 'logsDesc',
         modes: openLogs ? const [NavigationItemMode.more] : const [],
+      ),
+      NavigationItem(
+        icon: const Icon(Icons.settings_outlined),
+        label: PageLabel.settings,
+        builder: (_) =>
+            const SettingsView(key: GlobalObjectKey(PageLabel.settings)),
+        modes: const [NavigationItemMode.mobile],
       ),
     ];
   }

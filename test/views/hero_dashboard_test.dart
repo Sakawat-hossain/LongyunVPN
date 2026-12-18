@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:longyunvpn/common/constant.dart';
+import 'package:longyunvpn/common/navigation.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/l10n/l10n.dart';
 import 'package:longyunvpn/manager/window_manager.dart';
@@ -323,12 +324,12 @@ void main() {
       final titleRect = tester.getRect(find.text(appName));
       expect(titleRect.bottom, lessThanOrEqualTo(kWindowCaptionHeight + 2));
 
+      expect(find.byIcon(Icons.tune_rounded), findsNothing);
       for (final icon in const [
         Icons.translate_rounded,
         Icons.card_giftcard_outlined,
         Icons.palette_outlined,
         Icons.notifications_none_rounded,
-        Icons.tune_rounded,
       ]) {
         final rect = tester.getRect(find.byIcon(icon));
         expect(rect.right, lessThanOrEqualTo(380));
@@ -378,6 +379,37 @@ void main() {
 
       final speedRect = tester.getRect(find.byType(HeroSpeedCards));
       expect(speedRect.bottom, greaterThan(680));
+    },
+  );
+
+  test(
+    'navigation uses Settings tab with gear icon on mobile while keeping Tools on desktop',
+    () {
+      final allItems = navigation.getItems(hasProxies: true);
+      final mobileItems = allItems
+          .where((item) => item.modes.contains(NavigationItemMode.mobile))
+          .toList();
+      expect(
+        mobileItems.map((e) => e.label).toList(),
+        [
+          PageLabel.dashboard,
+          PageLabel.premium,
+          PageLabel.proxies,
+          PageLabel.account,
+          PageLabel.settings,
+        ],
+      );
+      expect(mobileItems.last.icon.icon, Icons.settings_outlined);
+
+      final desktopItems = allItems
+          .where((item) => item.modes.contains(NavigationItemMode.desktop))
+          .toList();
+      expect(desktopItems.any((e) => e.label == PageLabel.tools), isTrue);
+      expect(desktopItems.any((e) => e.label == PageLabel.settings), isFalse);
+      final toolsItem = desktopItems.firstWhere(
+        (e) => e.label == PageLabel.tools,
+      );
+      expect(toolsItem.icon.icon, Icons.build_outlined);
     },
   );
 }
