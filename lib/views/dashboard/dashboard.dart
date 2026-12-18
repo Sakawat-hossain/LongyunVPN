@@ -116,12 +116,13 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     final attempt = ref.watch(reconnectAttemptProvider);
     final isMobile = ref.watch(isMobileViewProvider);
 
-    final leadingStatus = <Widget>[
-      if (isMobile) ...[
+    final brandTitle = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
         Image.asset(
           'assets/images/icon.png',
-          width: 24,
-          height: 24,
+          width: 22,
+          height: 22,
           filterQuality: FilterQuality.medium,
         ),
         const SizedBox(width: 8),
@@ -132,17 +133,15 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
           ),
         ),
       ],
-      if (coreStatus != CoreStatus.connected) ...[
-        if (isMobile) const SizedBox(width: 10),
-        Flexible(
-          child: _CoreWarningChip(
+    );
+
+    final Widget? warningChip = coreStatus != CoreStatus.connected
+        ? _CoreWarningChip(
             coreStatus: coreStatus,
             attempt: attempt,
             onTap: _handleRestartCore,
-          ),
-        ),
-      ],
-    ];
+          )
+        : null;
 
     final trailingTools = <Widget>[
       _ToolbarIconButton(
@@ -181,18 +180,34 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     final topBar = hasInlineWindowControls
         ? LayoutBuilder(
             builder: (_, barConstraints) {
-              if (barConstraints.maxWidth >= 580) {
+              final singleRowThreshold = warningChip == null ? 460.0 : 580.0;
+              if (!isMobile && barConstraints.maxWidth >= singleRowThreshold) {
+                final maxToolsWidth =
+                    (barConstraints.maxWidth -
+                            kWindowControlsWidth -
+                            (warningChip != null ? 160.0 : 36.0))
+                        .clamp(0.0, double.infinity);
                 return Padding(
-                  padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 2, 0, 4),
+                  padding: const EdgeInsets.fromLTRB(16, 2, 0, 2),
                   child: Row(
                     children: [
-                      ...leadingStatus,
+                      if (warningChip != null) Flexible(child: warningChip),
                       const Expanded(
                         child: WindowDragArea(
                           child: SizedBox(height: kWindowCaptionHeight),
                         ),
                       ),
-                      ...trailingTools,
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: maxToolsWidth),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: trailingTools,
+                          ),
+                        ),
+                      ),
                       Container(
                         width: 1,
                         height: 18,
@@ -209,28 +224,36 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     height: kWindowCaptionHeight,
                     child: Row(
                       children: [
-                        Expanded(
+                        if (isMobile)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 16),
+                            child: WindowDragArea(child: brandTitle),
+                          ),
+                        const Expanded(
                           child: WindowDragArea(child: SizedBox.expand()),
                         ),
-                        SizedBox(width: kWindowControlsWidth),
+                        const SizedBox(width: kWindowControlsWidth),
                       ],
                     ),
                   ),
                   Padding(
-                    padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 4, 16, 4),
+                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
                     child: Row(
                       children: [
-                        ...leadingStatus,
-                        const SizedBox(width: 8),
+                        if (warningChip != null) ...[
+                          Flexible(child: warningChip),
+                          const SizedBox(width: 8),
+                        ],
                         Expanded(
                           child: Align(
                             alignment: Alignment.centerRight,
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: trailingTools,
@@ -249,13 +272,18 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
             padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 12, 18, 4),
             child: Row(
               children: [
-                ...leadingStatus,
+                if (isMobile) ...[
+                  brandTitle,
+                  if (warningChip != null) const SizedBox(width: 10),
+                ],
+                if (warningChip != null) Flexible(child: warningChip),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerRight,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: trailingTools,
@@ -308,7 +336,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                       return Padding(
                         padding: EdgeInsets.fromLTRB(
                           horizontalPad,
-                          8,
+                          16,
                           horizontalPad,
                           16,
                         ),
@@ -317,7 +345,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                             constraints: const BoxConstraints(maxWidth: 740),
                             child: Column(
                               children: [
-                                const Spacer(flex: 3),
+                                const Spacer(flex: 4),
                                 heroUpper,
                                 const Spacer(flex: 2),
                                 bottomCards,
@@ -376,6 +404,8 @@ class _ToolbarIconButton extends StatelessWidget {
     final theme = Theme.of(context);
     return IconButton(
       tooltip: tooltip,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
       visualDensity: VisualDensity.compact,
       onPressed: onTap,
       icon: Badge(
@@ -408,7 +438,7 @@ class _ToolbarSystemProxyToggle extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.only(left: 4, right: 4),
+            padding: const EdgeInsets.only(left: 2, right: 4),
             child: Text(
               l.systemProxy,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -418,7 +448,7 @@ class _ToolbarSystemProxyToggle extends ConsumerWidget {
             ),
           ),
           SizedBox(
-            height: 26,
+            height: 24,
             child: FittedBox(
               fit: BoxFit.contain,
               child: Switch(

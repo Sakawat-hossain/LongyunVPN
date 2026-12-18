@@ -104,7 +104,7 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
                 isLight
                     ? const Color(0xFFEAECEF)
                     : theme.colorScheme.surfaceContainerHighest,
-                primary.withValues(alpha: isLight ? 0.28 : 0.42),
+                primary.withValues(alpha: isLight ? 0.28 : 0.50),
                 t,
               )!;
               final innerFill = Color.lerp(
@@ -115,8 +115,8 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
                         Colors.white,
                       )
                     : Color.alphaBlend(
-                        primary.withValues(alpha: 0.18),
-                        const Color(0xFF1F242D),
+                        primary.withValues(alpha: 0.26),
+                        const Color(0xFF1A1F29),
                       ),
                 t,
               )!;
@@ -124,7 +124,9 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
                 theme.colorScheme.outlineVariant.withValues(
                   alpha: isLight ? 0.55 : 0.35,
                 ),
-                Colors.white.withValues(alpha: isLight ? 0.92 : 0.25),
+                isLight
+                    ? Colors.white.withValues(alpha: 0.92)
+                    : primary.withValues(alpha: 0.72),
                 t,
               )!;
               final iconColor = Color.lerp(

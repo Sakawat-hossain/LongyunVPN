@@ -3,16 +3,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:longyunvpn/common/constant.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/l10n/l10n.dart';
 import 'package:longyunvpn/manager/window_manager.dart';
 import 'package:longyunvpn/models/profile.dart';
 import 'package:longyunvpn/providers/action.dart';
+import 'package:longyunvpn/providers/app.dart';
 import 'package:longyunvpn/providers/auth.dart';
 import 'package:longyunvpn/providers/config.dart';
 import 'package:longyunvpn/providers/database.dart';
 import 'package:longyunvpn/views/dashboard/dashboard.dart';
 import 'package:longyunvpn/views/dashboard/widgets/country_flag_badge.dart';
+import 'package:longyunvpn/views/dashboard/widgets/hero_connect_button.dart';
 import 'package:longyunvpn/views/dashboard/widgets/hero_mode_bar.dart';
 import 'package:longyunvpn/views/dashboard/widgets/hero_node_card.dart';
 import 'package:longyunvpn/views/dashboard/widgets/hero_speed_cards.dart';
@@ -221,6 +224,102 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'medium desktop pane keeps toolbar on one row with breathing room above hero',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(528, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith(_NoopAuthNotifier.new),
+            setupActionProvider.overrideWith(_FakeSetupAction.new),
+            coreStatusProvider.overrideWithBuild((_, _) => CoreStatus.connected),
+            isMobileViewProvider.overrideWith((_) => false),
+            profilesStreamProvider.overrideWith(
+              (_) => Stream.value(const <Profile>[]),
+            ),
+          ],
+          child: const MaterialApp(
+            locale: Locale('en'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: DashboardView(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.takeException(), isNull);
+
+      final settingsRect = tester.getRect(find.byIcon(Icons.tune_rounded));
+      expect(settingsRect.top, lessThan(kWindowCaptionHeight));
+
+      final connectRect = tester.getRect(find.byType(HeroConnectButton));
+      expect(connectRect.top - settingsRect.bottom, greaterThanOrEqualTo(24));
+
+      final speedRect = tester.getRect(find.byType(HeroSpeedCards));
+      expect(speedRect.bottom, greaterThan(560));
+    },
+  );
+
+  testWidgets(
+    'narrow mobile-width desktop places brand in top row and keeps all tools visible',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(380, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith(_NoopAuthNotifier.new),
+            setupActionProvider.overrideWith(_FakeSetupAction.new),
+            coreStatusProvider.overrideWithBuild((_, _) => CoreStatus.connected),
+            isMobileViewProvider.overrideWith((_) => true),
+            profilesStreamProvider.overrideWith(
+              (_) => Stream.value(const <Profile>[]),
+            ),
+          ],
+          child: const MaterialApp(
+            locale: Locale('en'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: DashboardView(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.takeException(), isNull);
+
+      final titleRect = tester.getRect(find.text(appName));
+      expect(titleRect.bottom, lessThanOrEqualTo(kWindowCaptionHeight + 2));
+
+      for (final icon in const [
+        Icons.translate_rounded,
+        Icons.card_giftcard_outlined,
+        Icons.palette_outlined,
+        Icons.notifications_none_rounded,
+        Icons.tune_rounded,
+      ]) {
+        final rect = tester.getRect(find.byIcon(icon));
+        expect(rect.right, lessThanOrEqualTo(380));
+        expect(rect.top, greaterThanOrEqualTo(kWindowCaptionHeight - 2));
+      }
     },
   );
 }

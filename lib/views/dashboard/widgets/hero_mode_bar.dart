@@ -44,72 +44,84 @@ class HeroModeBar extends ConsumerWidget {
           ),
         ],
       ),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          _ModeChipButton(
-            icon: Icons.alt_route_rounded,
-            label: l.ruleMode,
-            selected: mode == Mode.rule,
-            onTap: () => _setMode(ref, Mode.rule),
-          ),
-          _ModeChipButton(
-            icon: Icons.language_rounded,
-            label: l.globalMode,
-            selected: mode == Mode.global,
-            onTap: () => _setMode(ref, Mode.global),
-          ),
-          Container(
-            width: 1,
-            height: 20,
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
+      child: LayoutBuilder(
+        builder: (_, constraints) {
+          final showDivider = constraints.maxWidth >= 370;
+          return Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
             children: [
-              const SizedBox(width: 4),
-              Icon(
-                Icons.hub_outlined,
-                size: 16,
-                color: theme.colorScheme.onSurfaceVariant,
+              _ModeChipButton(
+                icon: Icons.alt_route_rounded,
+                label: l.ruleMode,
+                selected: mode == Mode.rule,
+                onTap: () => _setMode(ref, Mode.rule),
               ),
-              const SizedBox(width: 6),
-              Text(
-                l.tunMode,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSurface,
-                ),
+              _ModeChipButton(
+                icon: Icons.language_rounded,
+                label: l.globalMode,
+                selected: mode == Mode.global,
+                onTap: () => _setMode(ref, Mode.global),
               ),
-              const SizedBox(width: 6),
-              SizedBox(
-                height: 28,
-                child: FittedBox(
-                  fit: BoxFit.contain,
-                  child: Switch(
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    value: tunEnabled,
-                    onChanged: (value) {
-                      if (system.isAndroid) {
-                        ref
-                            .read(vpnSettingProvider.notifier)
-                            .update((state) => state.copyWith(enable: value));
-                      } else {
-                        ref
-                            .read(patchClashConfigProvider.notifier)
-                            .update((state) => state.copyWith.tun(enable: value));
-                      }
-                    },
+              if (showDivider)
+                Container(
+                  width: 1,
+                  height: 20,
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.45,
                   ),
                 ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.hub_outlined,
+                    size: 16,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    l.tunMode,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    height: 28,
+                    child: FittedBox(
+                      fit: BoxFit.contain,
+                      child: Switch(
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        value: tunEnabled,
+                        onChanged: (value) {
+                          if (system.isAndroid) {
+                            ref
+                                .read(vpnSettingProvider.notifier)
+                                .update(
+                                  (state) => state.copyWith(enable: value),
+                                );
+                          } else {
+                            ref
+                                .read(patchClashConfigProvider.notifier)
+                                .update(
+                                  (state) => state.copyWith.tun(enable: value),
+                                );
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -132,7 +144,9 @@ class _ModeChipButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
-    final fg = selected ? Colors.white : theme.colorScheme.onSurfaceVariant;
+    final fg = selected
+        ? theme.colorScheme.onPrimary
+        : theme.colorScheme.onSurfaceVariant;
     return Material(
       color: selected ? primary : Colors.transparent,
       borderRadius: BorderRadius.circular(10),
