@@ -4,8 +4,15 @@ import (
 	"net"
 	"sync/atomic"
 
+	"github.com/metacubex/mihomo/common/utils"
 	"github.com/metacubex/mihomo/constant"
+	cp "github.com/metacubex/mihomo/constant/provider"
 	"github.com/metacubex/mihomo/tunnel"
+)
+
+var (
+	_ constant.Tunnel = (*quicFilterTunnel)(nil)
+	_ cp.Tunnel       = (*quicFilterTunnel)(nil)
 )
 
 var blockQuicEnabled atomic.Bool
@@ -42,6 +49,34 @@ func (q *quicFilterTunnel) HandleUDPPacket(packet constant.UDPPacket, metadata *
 
 func (q *quicFilterTunnel) NatTable() constant.NatTable {
 	return q.inner.NatTable()
+}
+
+func (q *quicFilterTunnel) Proxies() map[string]constant.Proxy {
+	if p, ok := q.inner.(interface{ Proxies() map[string]constant.Proxy }); ok {
+		return p.Proxies()
+	}
+	return tunnel.Tunnel.Proxies()
+}
+
+func (q *quicFilterTunnel) Providers() map[string]cp.ProxyProvider {
+	if pt, ok := q.inner.(cp.Tunnel); ok {
+		return pt.Providers()
+	}
+	return tunnel.Tunnel.Providers()
+}
+
+func (q *quicFilterTunnel) RuleProviders() map[string]cp.RuleProvider {
+	if pt, ok := q.inner.(cp.Tunnel); ok {
+		return pt.RuleProviders()
+	}
+	return tunnel.Tunnel.RuleProviders()
+}
+
+func (q *quicFilterTunnel) RuleUpdateCallback() *utils.Callback[cp.RuleProvider] {
+	if pt, ok := q.inner.(cp.Tunnel); ok {
+		return pt.RuleUpdateCallback()
+	}
+	return tunnel.Tunnel.RuleUpdateCallback()
 }
 
 func (q *quicFilterTunnel) shouldBlockQuic(metadata *constant.Metadata) bool {

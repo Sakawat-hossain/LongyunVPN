@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/metacubex/mihomo/constant"
+	cp "github.com/metacubex/mihomo/constant/provider"
 	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 )
@@ -106,4 +107,15 @@ func TestHandleStopListenerClosesActiveConnections(t *testing.T) {
 	if !tracker.closed {
 		t.Fatal("active tracker was not closed by handleStopListener")
 	}
+}
+
+func TestActiveTunnelImplementsProviderTunnel(t *testing.T) {
+	pt, ok := activeTunnel.(cp.Tunnel)
+	if !ok {
+		t.Fatalf("activeTunnel (%T) does not implement provider.Tunnel", activeTunnel)
+	}
+	_ = pt.Providers()
+	_ = pt.RuleProviders()
+	_ = pt.RuleUpdateCallback()
+	_ = activeTunnel.(*quicFilterTunnel).Proxies()
 }
