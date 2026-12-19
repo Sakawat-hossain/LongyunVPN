@@ -28,3 +28,28 @@ include(":app")
 include(":core")
 include(":service")
 include(":common")
+
+gradle.projectsLoaded {
+    val repoRoot = rootProject.projectDir.parentFile.toPath().toAbsolutePath().normalize()
+    rootProject.allprojects {
+        val dirPath = projectDir.toPath().toAbsolutePath().normalize()
+        if (!dirPath.startsWith(repoRoot)) {
+            val buildFile = file("build.gradle")
+            if (buildFile.isFile) {
+                val text = buildFile.readText()
+                val updated = text
+                    .replace(
+                        "getDefaultProguardFile('proguard-android.txt')",
+                        "getDefaultProguardFile('proguard-android-optimize.txt')",
+                    )
+                    .replace(
+                        "getDefaultProguardFile(\"proguard-android.txt\")",
+                        "getDefaultProguardFile(\"proguard-android-optimize.txt\")",
+                    )
+                if (updated != text) {
+                    buildFile.writeText(updated)
+                }
+            }
+        }
+    }
+}

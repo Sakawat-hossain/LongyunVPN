@@ -103,7 +103,9 @@ jobs:
           java-version: '21'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '9.5.0'
 
       - name: Setup Flutter (stable)
         uses: subosito/flutter-action@v2
@@ -124,7 +126,7 @@ jobs:
               echo "sdk.dir=${ANDROID_HOME}"
             fi
           } > local.properties
-          ./gradlew :common:testDebugUnitTest :service:testDebugUnitTest :app:testDirectDebugUnitTest :app:testPlayDebugUnitTest --no-daemon
+          gradle :common:testDebugUnitTest :service:testDebugUnitTest :app:testDirectDebugUnitTest :app:testPlayDebugUnitTest --no-daemon
 
   helper:
     name: rust helper & ffi check
