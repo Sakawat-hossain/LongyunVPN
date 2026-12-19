@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
-import 'package:longyunvpn/widgets/list.dart';
+import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -94,9 +94,172 @@ class AboutContent extends StatelessWidget {
   }
 }
 
-/// Update check and community links, rendered at the bottom of Tools.
+/// Standalone About view shown from the desktop sidebar footer.
+class AboutView extends StatelessWidget {
+  const AboutView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isLight = theme.brightness == Brightness.light;
+    final l = context.appLocalizations;
+    final cardColor = isLight
+        ? Colors.white
+        : theme.colorScheme.surfaceContainer;
+    final cardBorder = Border.all(
+      color: theme.colorScheme.outlineVariant.withValues(
+        alpha: isLight ? 0.55 : 0.35,
+      ),
+    );
+    final radius = BorderRadius.circular(20);
+
+    return CommonScaffold(
+      title: l.about,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 36),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: radius,
+                    border: cardBorder,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Consumer(
+                        builder: (_, ref, _) {
+                          return _DeveloperModeDetector(
+                            onEnterDeveloperMode: () {
+                              ref
+                                  .read(appSettingProvider.notifier)
+                                  .update(
+                                    (state) =>
+                                        state.copyWith(developerMode: true),
+                                  );
+                              context.showNotifier(l.developerModeEnableTip);
+                            },
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Image.asset(
+                                  'assets/images/icon.png',
+                                  width: 64,
+                                  height: 64,
+                                  filterQuality: FilterQuality.medium,
+                                ),
+                                const SizedBox(width: 18),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          appName,
+                                          style: theme.textTheme.headlineSmall
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: -0.3,
+                                              ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: theme
+                                                .colorScheme
+                                                .surfaceContainerHighest,
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                            border: Border.all(
+                                              color: theme
+                                                  .colorScheme
+                                                  .outlineVariant
+                                                  .withValues(alpha: 0.4),
+                                            ),
+                                          ),
+                                          child: Text(
+                                            'v${globalState.packageInfo.version}',
+                                            style: theme.textTheme.labelMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        l.desc,
+                        textAlign: TextAlign.justify,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: 13.5,
+                          height: 1.55,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Material(
+                  color: cardColor,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: radius,
+                    side: BorderSide(
+                      color: theme.colorScheme.outlineVariant.withValues(
+                        alpha: isLight ? 0.55 : 0.35,
+                      ),
+                    ),
+                  ),
+                  child: const AboutLinks(showLeadingIcons: true),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  '© ${DateTime.now().year} $appName',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant.withValues(
+                      alpha: 0.75,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Update check and community links, rendered at the bottom of Tools or inside [AboutView].
 class AboutLinks extends StatelessWidget {
-  const AboutLinks({super.key});
+  final bool showLeadingIcons;
+
+  const AboutLinks({super.key, this.showLeadingIcons = false});
 
   Future<void> _checkUpdate(BuildContext context) async {
     final l = context.appLocalizations;
@@ -141,21 +304,36 @@ class AboutLinks extends StatelessWidget {
       children: [
         if (showUpdate) ...[
           ListItem(
+            leading: showLeadingIcons
+                ? const Icon(Icons.update_rounded, size: 21)
+                : null,
             title: Text(appLocalizations.checkUpdate),
-            trailing: const Icon(Icons.update),
+            trailing: Icon(
+              showLeadingIcons ? Icons.chevron_right : Icons.update,
+            ),
             onTap: () => _checkUpdate(context),
           ),
           const Divider(height: 0),
         ],
         ListItem(
+          leading: showLeadingIcons
+              ? const Icon(Icons.language_rounded, size: 21)
+              : null,
           title: Text(appLocalizations.visitWebsite),
-          trailing: const Icon(Icons.launch),
+          trailing: Icon(
+            showLeadingIcons ? Icons.open_in_new_rounded : Icons.launch,
+          ),
           onTap: () => globalState.openUrl(appWebsiteUrl),
         ),
         const Divider(height: 0),
         ListItem(
+          leading: showLeadingIcons
+              ? const Icon(Icons.send_rounded, size: 21)
+              : null,
           title: const Text('Telegram'),
-          trailing: const Icon(Icons.launch),
+          trailing: Icon(
+            showLeadingIcons ? Icons.open_in_new_rounded : Icons.launch,
+          ),
           onTap: () => globalState.openUrl('https://t.me/longyunvpn'),
         ),
       ],

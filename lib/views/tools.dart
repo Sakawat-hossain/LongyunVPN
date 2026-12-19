@@ -87,6 +87,7 @@ class SettingsView extends ConsumerWidget {
         .toList();
 
     final auth = ref.watch(authProvider);
+    final isMobileView = ref.watch(isMobileViewProvider);
     final isLoggedInAccount =
         auth.status == AuthStatus.loggedIn && auth.userInfo != null;
     final generalItems = <Widget>[
@@ -151,15 +152,17 @@ class SettingsView extends ConsumerWidget {
           const SizedBox(height: 16),
           _SettingsSectionHeader(title: l.legalAndPrivacy),
           _SettingsGroupCard(items: legalItems),
-          const SizedBox(height: 16),
-          _SettingsSectionHeader(title: l.about),
-          const _SettingsGroupCard(
-            radius: 20,
-            items: [
-              _InfoItem(),
-              AboutLinks(),
-            ],
-          ),
+          if (!system.isDesktop || isMobileView) ...[
+            const SizedBox(height: 16),
+            _SettingsSectionHeader(title: l.about),
+            const _SettingsGroupCard(
+              radius: 20,
+              items: [
+                _InfoItem(),
+                AboutLinks(),
+              ],
+            ),
+          ],
         ],
       ),
     );

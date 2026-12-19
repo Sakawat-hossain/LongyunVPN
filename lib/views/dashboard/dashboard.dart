@@ -7,6 +7,7 @@ import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/views/account_center.dart';
 import 'package:longyunvpn/views/dashboard/subscription_status.dart';
+import 'package:longyunvpn/views/theme.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 
 import 'widgets/hero_connect_button.dart';
@@ -69,6 +70,13 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     final coreStatus = ref.watch(coreStatusProvider);
     final attempt = ref.watch(reconnectAttemptProvider);
     final isMobile = ref.watch(isMobileViewProvider);
+    final themeMode = ref.watch(
+      themeSettingProvider.select((state) => state.themeMode),
+    );
+    final isDark =
+        themeMode == ThemeMode.dark ||
+        (themeMode == ThemeMode.system &&
+            Theme.brightnessOf(context) == Brightness.dark);
 
     final brandTitle = Row(
       mainAxisSize: MainAxisSize.min,
@@ -99,6 +107,12 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
 
     final trailingTools = <Widget>[
       if (system.isDesktop) ...[
+        _ToolbarIconButton(
+          tooltip: l.language,
+          icon: Icons.translate_rounded,
+          onTap: () => showLanguagePickerSheet(context, ref),
+        ),
+        const SizedBox(width: 4),
         const _ToolbarSystemProxyToggle(),
         const SizedBox(width: 4),
       ],
@@ -108,18 +122,46 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
           icon: Icons.redeem_rounded,
           onTap: () => _pushPage(const GiftCardView()),
         ),
+      if (system.isDesktop) ...[
+        _ToolbarIconButton(
+          tooltip: l.theme,
+          icon: Icons.palette_outlined,
+          onTap: () => _pushPage(const ThemeView()),
+        ),
+        _ToolbarIconButton(
+          tooltip: isDark ? l.light : l.dark,
+          icon: isDark ? Icons.dark_mode_outlined : Icons.wb_sunny_outlined,
+          onTap: () {
+            ref
+                .read(themeSettingProvider.notifier)
+                .update(
+                  (state) => state.copyWith(
+                    themeMode: isDark ? ThemeMode.light : ThemeMode.dark,
+                  ),
+                );
+          },
+        ),
+      ],
       _ToolbarIconButton(
         tooltip: l.announcements,
         icon: Icons.notifications_none_rounded,
         showBadge: _noticeCount > 0,
         onTap: () => showNoticesSheet(context),
       ),
+      if (system.isDesktop)
+        _ToolbarIconButton(
+          tooltip: l.settings,
+          icon: Icons.tune_rounded,
+          onTap: () => ref
+              .read(currentPageLabelProvider.notifier)
+              .toPage(PageLabel.settings),
+        ),
     ];
 
     final topBar = hasInlineWindowControls
         ? LayoutBuilder(
             builder: (_, barConstraints) {
-              final singleRowThreshold = warningChip == null ? 360.0 : 480.0;
+              final singleRowThreshold = warningChip == null ? 480.0 : 600.0;
               if (!isMobile && barConstraints.maxWidth >= singleRowThreshold) {
                 final maxToolsWidth =
                     (barConstraints.maxWidth -

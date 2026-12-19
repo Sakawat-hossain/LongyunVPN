@@ -203,6 +203,21 @@ class AppSidebarContainer extends ConsumerWidget {
         .toPage(pageLabel);
   }
 
+  Future<void> _handleLogout(BuildContext context, WidgetRef ref) async {
+    final l = context.appLocalizations;
+    final confirmed = await globalState.showMessage(
+      title: l.logOut,
+      message: TextSpan(text: l.logOutConfirm),
+    );
+    if (confirmed != true) return;
+    final url = ref.read(authProvider).subscribeInfo?.subscribeUrl;
+    if (url != null && url.isNotEmpty) {
+      await ref.read(profilesActionProvider.notifier).removeProfilesForUrl(url);
+    }
+    ref.invalidate(premiumProvider);
+    await ref.read(authProvider.notifier).logout();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final navigationState = ref.watch(navigationStateProvider);
@@ -211,7 +226,13 @@ class AppSidebarContainer extends ConsumerWidget {
     if (isMobileView) {
       return child;
     }
-    final currentIndex = navigationState.currentIndex;
+    final currentPageLabel = navigationState.pageLabel;
+    final mainItems = navigationItems
+        .where((item) => item.label != PageLabel.about)
+        .toList();
+    final aboutItem = navigationItems
+        .where((item) => item.label == PageLabel.about)
+        .firstOrNull;
     final showLabel = ref.watch(appSettingProvider).showLabel;
     final l = context.appLocalizations;
     final sidebarWidth = showLabel ? 212.0 : 72.0;
@@ -308,11 +329,11 @@ class AppSidebarContainer extends ConsumerWidget {
                           horizontal: 10,
                           vertical: 4,
                         ),
-                        itemCount: navigationItems.length,
+                        itemCount: mainItems.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 3),
                         itemBuilder: (_, index) {
-                          final item = navigationItems[index];
-                          final selected = index == currentIndex;
+                          final item = mainItems[index];
+                          final selected = item.label == currentPageLabel;
                           final labelText = localizedMessageByKey(
                             l,
                             item.label.name,
@@ -326,6 +347,40 @@ class AppSidebarContainer extends ConsumerWidget {
                           );
                         },
                       ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Divider(
+                      height: 1,
+                      color: context.colorScheme.outlineVariant.withValues(
+                        alpha: 0.35,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 14),
+                    child: Column(
+                      children: [
+                        if (aboutItem != null) ...[
+                          _SidebarNavItem(
+                            icon: aboutItem.icon,
+                            label: l.about,
+                            selected: currentPageLabel == PageLabel.about,
+                            showLabel: showLabel,
+                            onTap: () => _handleToPage(PageLabel.about),
+                          ),
+                          const SizedBox(height: 3),
+                        ],
+                        _SidebarNavItem(
+                          icon: const Icon(Icons.logout_rounded),
+                          label: l.logOut,
+                          selected: false,
+                          showLabel: showLabel,
+                          isDestructive: true,
+                          onTap: () => _handleLogout(context, ref),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -354,6 +409,7 @@ class _SidebarNavItem extends StatelessWidget {
   final String label;
   final bool selected;
   final bool showLabel;
+  final bool isDestructive;
   final VoidCallback onTap;
 
   const _SidebarNavItem({
@@ -361,6 +417,7 @@ class _SidebarNavItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.showLabel,
+    this.isDestructive = false,
     required this.onTap,
   });
 
@@ -371,6 +428,8 @@ class _SidebarNavItem extends StatelessWidget {
     final primary = scheme.primary;
     final fgColor = selected
         ? primary
+        : isDestructive
+        ? scheme.error.withValues(alpha: isLight ? 0.90 : 0.85)
         : (isLight ? const Color(0xFF475569) : scheme.onSurfaceVariant);
     final selectedBg = primary.withValues(alpha: isLight ? 0.10 : 0.18);
 
@@ -382,6 +441,8 @@ class _SidebarNavItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         hoverColor: selected
             ? selectedBg
+            : isDestructive
+            ? scheme.error.withValues(alpha: 0.08)
             : scheme.onSurface.withValues(alpha: 0.05),
         child: Container(
           height: 40,

@@ -356,6 +356,7 @@ enum PageLabel {
   requests,
   resources,
   connections,
+  about,
 }
 
 enum RuleAction {

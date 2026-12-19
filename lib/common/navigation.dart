@@ -97,6 +97,13 @@ class Navigation {
             const SettingsView(key: GlobalObjectKey(PageLabel.settings)),
         modes: const [NavigationItemMode.mobile, NavigationItemMode.desktop],
       ),
+      NavigationItem(
+        icon: const Icon(Icons.info_outline_rounded),
+        label: PageLabel.about,
+        builder: (_) =>
+            const AboutView(key: GlobalObjectKey(PageLabel.about)),
+        modes: const [NavigationItemMode.desktop],
+      ),
     ];
   }
 

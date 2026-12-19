@@ -48,6 +48,7 @@ String localizedMessageByKey(AppLocalizations l, String key) {
     'tools' => l.tools,
     'support' => l.support,
     'settings' => l.settings,
+    'about' => l.about,
     'logs' => l.logs,
     'requests' => l.requests,
     'resources' => l.resources,

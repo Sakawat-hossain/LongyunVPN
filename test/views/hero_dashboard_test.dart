@@ -7,6 +7,7 @@ import 'package:longyunvpn/common/constant.dart';
 import 'package:longyunvpn/common/navigation.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/l10n/l10n.dart';
+import 'package:longyunvpn/manager/app_manager.dart';
 import 'package:longyunvpn/manager/window_manager.dart';
 import 'package:longyunvpn/models/clash_config.dart';
 import 'package:longyunvpn/models/common.dart';
@@ -19,14 +20,18 @@ import 'package:longyunvpn/providers/auth.dart';
 import 'package:longyunvpn/providers/config.dart';
 import 'package:longyunvpn/providers/database.dart';
 import 'package:longyunvpn/providers/state.dart';
+import 'package:longyunvpn/state.dart';
+import 'package:longyunvpn/views/about.dart';
 import 'package:longyunvpn/views/dashboard/dashboard.dart';
 import 'package:longyunvpn/views/dashboard/widgets/country_flag_badge.dart';
 import 'package:longyunvpn/views/dashboard/widgets/hero_connect_button.dart';
 import 'package:longyunvpn/views/dashboard/widgets/hero_mode_bar.dart';
 import 'package:longyunvpn/views/dashboard/widgets/hero_node_card.dart';
 import 'package:longyunvpn/views/dashboard/widgets/hero_speed_cards.dart';
+import 'package:longyunvpn/views/tools.dart';
 import 'package:longyunvpn/widgets/line_chart.dart';
 import 'package:longyunvpn/widgets/scaffold.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 class _FakeSetupAction extends SetupAction {
   @override
@@ -314,9 +319,15 @@ void main() {
         find.byIcon(Icons.notifications_none_rounded),
       );
       expect(bellRect.top, lessThan(kWindowCaptionHeight));
-      expect(find.byIcon(Icons.translate_rounded), findsNothing);
-      expect(find.byIcon(Icons.palette_outlined), findsNothing);
-      expect(find.byIcon(Icons.tune_rounded), findsNothing);
+      expect(find.byIcon(Icons.translate_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.redeem_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.palette_outlined), findsOneWidget);
+      expect(
+        find.byIcon(Icons.dark_mode_outlined).evaluate().isNotEmpty ||
+            find.byIcon(Icons.wb_sunny_outlined).evaluate().isNotEmpty,
+        isTrue,
+      );
+      expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
 
       final connectRect = tester.getRect(find.byType(HeroConnectButton));
       expect(connectRect.top - bellRect.bottom, greaterThanOrEqualTo(24));
@@ -363,12 +374,20 @@ void main() {
       final titleRect = tester.getRect(find.text(appName));
       expect(titleRect.bottom, lessThanOrEqualTo(kWindowCaptionHeight + 2));
 
-      expect(find.byIcon(Icons.translate_rounded), findsNothing);
-      expect(find.byIcon(Icons.palette_outlined), findsNothing);
-      expect(find.byIcon(Icons.tune_rounded), findsNothing);
+      expect(find.byIcon(Icons.translate_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.palette_outlined), findsOneWidget);
+      expect(
+        find.byIcon(Icons.dark_mode_outlined).evaluate().isNotEmpty ||
+            find.byIcon(Icons.wb_sunny_outlined).evaluate().isNotEmpty,
+        isTrue,
+      );
+      expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
       for (final icon in const [
+        Icons.translate_rounded,
         Icons.redeem_rounded,
+        Icons.palette_outlined,
         Icons.notifications_none_rounded,
+        Icons.tune_rounded,
       ]) {
         final rect = tester.getRect(find.byIcon(icon));
         expect(rect.right, lessThanOrEqualTo(380));
@@ -445,6 +464,8 @@ void main() {
           .toList();
       expect(desktopItems.any((e) => e.label == PageLabel.tools), isFalse);
       expect(desktopItems.any((e) => e.label == PageLabel.settings), isTrue);
+      expect(desktopItems.any((e) => e.label == PageLabel.about), isTrue);
+      expect(mobileItems.any((e) => e.label == PageLabel.about), isFalse);
       expect(allItems.any((e) => e.label == PageLabel.profiles), isFalse);
       final inviteItem = desktopItems.firstWhere(
         (e) => e.label == PageLabel.invite,
@@ -874,6 +895,136 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.byTooltip('Connect'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'AppSidebarContainer desktop footer shows About and Log out without Dark/Light toggle',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final container = ProviderContainer(
+        overrides: [
+          viewSizeProvider.overrideWithBuild((_, _) => const Size(1200, 800)),
+          authProvider.overrideWith(_NoopAuthNotifier.new),
+          profilesStreamProvider.overrideWith(
+            (_) => Stream.value(const <Profile>[]),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      globalState.container = container;
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('en'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: AppSidebarContainer(child: SizedBox.expand()),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      expect(find.text('About'), findsOneWidget);
+      expect(find.text('Log out'), findsOneWidget);
+      expect(find.text('Dark'), findsNothing);
+      expect(find.text('Light'), findsNothing);
+
+      await tester.tap(find.text('About'));
+      await tester.pump();
+      expect(container.read(currentPageLabelProvider), PageLabel.about);
+    },
+  );
+
+  void ensurePackageInfo() {
+    try {
+      globalState.packageInfo.version;
+    } catch (_) {
+      globalState.packageInfo = PackageInfo(
+        appName: 'LongyunVPN',
+        packageName: 'com.longyunvpn.app',
+        version: '1.6.4',
+        buildNumber: '10604',
+      );
+    }
+  }
+
+  testWidgets('AboutView renders identity card, version badge, and links', (
+    tester,
+  ) async {
+    ensurePackageInfo();
+    await tester.binding.setSurfaceSize(const Size(1024, 768));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      _wrapWithApp(const AboutView()),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+
+    expect(find.text('About'), findsOneWidget);
+    expect(find.text(appName), findsOneWidget);
+    expect(find.text('v${globalState.packageInfo.version}'), findsOneWidget);
+    expect(find.text('Check for updates'), findsOneWidget);
+    expect(find.text('Visit our website'), findsOneWidget);
+    expect(find.text('Telegram'), findsOneWidget);
+  });
+
+  testWidgets(
+    'SettingsView hides duplicate About block on desktop and keeps it on mobile view',
+    (tester) async {
+      ensurePackageInfo();
+      await tester.binding.setSurfaceSize(const Size(1024, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          const SettingsView(),
+          overrides: [
+            authProvider.overrideWith(_NoopAuthNotifier.new),
+            isMobileViewProvider.overrideWith((_) => false),
+            viewWidthProvider.overrideWith((_) => 1024),
+            moreToolsSelectorStateProvider.overrideWith(
+              (_) => const MoreToolsSelectorState(navigationItems: []),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Telegram'), findsNothing);
+
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      await tester.pumpWidget(
+        KeyedSubtree(
+          key: const ValueKey('mobile-settings'),
+          child: _wrapWithApp(
+            const SettingsView(),
+            overrides: [
+              authProvider.overrideWith(_NoopAuthNotifier.new),
+              isMobileViewProvider.overrideWith((_) => true),
+              viewWidthProvider.overrideWith((_) => 390),
+              moreToolsSelectorStateProvider.overrideWith(
+                (_) => const MoreToolsSelectorState(navigationItems: []),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Telegram'), 300);
+      expect(find.text('Telegram'), findsOneWidget);
     },
   );
 }
