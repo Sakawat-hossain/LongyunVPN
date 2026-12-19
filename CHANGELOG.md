@@ -1,3 +1,10 @@
+## v1.6.5
+
+- Fixed a Go core TUN startup panic (`provider.Tunnel` on `quicFilterTunnel`) so TUN Mode connects reliably across desktop and Android
+- Fixed slow double-connects and WinTUN restarts, added live `Connecting...` status with immediate button feedback, and ensured Disconnect closes active connections right away
+- Restored the full desktop (**Windows/macOS/Linux**) top bar with the Dark/Light mode toggle moved to the top bar, added a standalone `About` screen and pinned `About` + `Log out` desktop sidebar footer, and removed the duplicate `About` block from desktop Settings
+- Fixed Android release APK packaging on Linux CI runners (Gradle build directory resolution and canonical direct APK asset filenames)
+
 ## v1.6.4
 
 - Optimized Rule Mode, Global Mode, TUN Mode, and System Proxy routing across desktop and Android (MTU 1500, QUIC blocking in Global mode, automatic GLOBAL selector sync, safer macOS/Linux/Windows proxy & DNS restoration, and reliable live profile/config syncing)
