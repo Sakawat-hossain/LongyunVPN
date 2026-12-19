@@ -178,6 +178,19 @@ class CoreService extends CoreHandlerInterface {
   @override
   Future<bool> shutdown(bool isUser) async {
     _shutdownCompleter = Completer();
+    if (_transport.connectionCompleter.isCompleted) {
+      try {
+        await invoke<bool>(
+          method: ActionMethod.shutdown,
+          timeout: const Duration(milliseconds: 1500),
+        );
+      } catch (e) {
+        commonPrint.log(
+          'Graceful core shutdown failed: $e',
+          logLevel: LogLevel.warning,
+        );
+      }
+    }
     if (system.isWindows) {
       await request.stopCoreByHelper();
     }

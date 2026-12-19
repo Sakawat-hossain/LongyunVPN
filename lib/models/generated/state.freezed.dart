@@ -8153,7 +8153,7 @@ as String?,
 /// @nodoc
 mixin _$VpnState {
 
- TunStack get stack; VpnProps get vpnProps;
+ TunStack get stack; VpnProps get vpnProps; int get mixedPort; RouteMode get routeMode; List<String> get routeAddress; List<String> get bypassDomain;
 /// Create a copy of VpnState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -8164,16 +8164,16 @@ $VpnStateCopyWith<VpnState> get copyWith => _$VpnStateCopyWithImpl<VpnState>(thi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is VpnState&&(identical(other.stack, stack) || other.stack == stack)&&(identical(other.vpnProps, vpnProps) || other.vpnProps == vpnProps));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is VpnState&&(identical(other.stack, stack) || other.stack == stack)&&(identical(other.vpnProps, vpnProps) || other.vpnProps == vpnProps)&&(identical(other.mixedPort, mixedPort) || other.mixedPort == mixedPort)&&(identical(other.routeMode, routeMode) || other.routeMode == routeMode)&&const DeepCollectionEquality().equals(other.routeAddress, routeAddress)&&const DeepCollectionEquality().equals(other.bypassDomain, bypassDomain));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,stack,vpnProps);
+int get hashCode => Object.hash(runtimeType,stack,vpnProps,mixedPort,routeMode,const DeepCollectionEquality().hash(routeAddress),const DeepCollectionEquality().hash(bypassDomain));
 
 @override
 String toString() {
-  return 'VpnState(stack: $stack, vpnProps: $vpnProps)';
+  return 'VpnState(stack: $stack, vpnProps: $vpnProps, mixedPort: $mixedPort, routeMode: $routeMode, routeAddress: $routeAddress, bypassDomain: $bypassDomain)';
 }
 
 
@@ -8184,7 +8184,7 @@ abstract mixin class $VpnStateCopyWith<$Res>  {
   factory $VpnStateCopyWith(VpnState value, $Res Function(VpnState) _then) = _$VpnStateCopyWithImpl;
 @useResult
 $Res call({
- TunStack stack, VpnProps vpnProps
+ TunStack stack, VpnProps vpnProps, int mixedPort, RouteMode routeMode, List<String> routeAddress, List<String> bypassDomain
 });
 
 
@@ -8201,11 +8201,15 @@ class _$VpnStateCopyWithImpl<$Res>
 
 /// Create a copy of VpnState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? stack = null,Object? vpnProps = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? stack = null,Object? vpnProps = null,Object? mixedPort = null,Object? routeMode = null,Object? routeAddress = null,Object? bypassDomain = null,}) {
   return _then(_self.copyWith(
 stack: null == stack ? _self.stack : stack // ignore: cast_nullable_to_non_nullable
 as TunStack,vpnProps: null == vpnProps ? _self.vpnProps : vpnProps // ignore: cast_nullable_to_non_nullable
-as VpnProps,
+as VpnProps,mixedPort: null == mixedPort ? _self.mixedPort : mixedPort // ignore: cast_nullable_to_non_nullable
+as int,routeMode: null == routeMode ? _self.routeMode : routeMode // ignore: cast_nullable_to_non_nullable
+as RouteMode,routeAddress: null == routeAddress ? _self.routeAddress : routeAddress // ignore: cast_nullable_to_non_nullable
+as List<String>,bypassDomain: null == bypassDomain ? _self.bypassDomain : bypassDomain // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 /// Create a copy of VpnState
@@ -8299,10 +8303,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( TunStack stack,  VpnProps vpnProps)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( TunStack stack,  VpnProps vpnProps,  int mixedPort,  RouteMode routeMode,  List<String> routeAddress,  List<String> bypassDomain)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _VpnState() when $default != null:
-return $default(_that.stack,_that.vpnProps);case _:
+return $default(_that.stack,_that.vpnProps,_that.mixedPort,_that.routeMode,_that.routeAddress,_that.bypassDomain);case _:
   return orElse();
 
 }
@@ -8320,10 +8324,10 @@ return $default(_that.stack,_that.vpnProps);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( TunStack stack,  VpnProps vpnProps)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( TunStack stack,  VpnProps vpnProps,  int mixedPort,  RouteMode routeMode,  List<String> routeAddress,  List<String> bypassDomain)  $default,) {final _that = this;
 switch (_that) {
 case _VpnState():
-return $default(_that.stack,_that.vpnProps);case _:
+return $default(_that.stack,_that.vpnProps,_that.mixedPort,_that.routeMode,_that.routeAddress,_that.bypassDomain);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -8340,10 +8344,10 @@ return $default(_that.stack,_that.vpnProps);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( TunStack stack,  VpnProps vpnProps)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( TunStack stack,  VpnProps vpnProps,  int mixedPort,  RouteMode routeMode,  List<String> routeAddress,  List<String> bypassDomain)?  $default,) {final _that = this;
 switch (_that) {
 case _VpnState() when $default != null:
-return $default(_that.stack,_that.vpnProps);case _:
+return $default(_that.stack,_that.vpnProps,_that.mixedPort,_that.routeMode,_that.routeAddress,_that.bypassDomain);case _:
   return null;
 
 }
@@ -8355,11 +8359,27 @@ return $default(_that.stack,_that.vpnProps);case _:
 
 
 class _VpnState implements VpnState {
-  const _VpnState({required this.stack, required this.vpnProps});
+  const _VpnState({required this.stack, required this.vpnProps, required this.mixedPort, required this.routeMode, required final  List<String> routeAddress, required final  List<String> bypassDomain}): _routeAddress = routeAddress,_bypassDomain = bypassDomain;
   
 
 @override final  TunStack stack;
 @override final  VpnProps vpnProps;
+@override final  int mixedPort;
+@override final  RouteMode routeMode;
+ final  List<String> _routeAddress;
+@override List<String> get routeAddress {
+  if (_routeAddress is EqualUnmodifiableListView) return _routeAddress;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_routeAddress);
+}
+
+ final  List<String> _bypassDomain;
+@override List<String> get bypassDomain {
+  if (_bypassDomain is EqualUnmodifiableListView) return _bypassDomain;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_bypassDomain);
+}
+
 
 /// Create a copy of VpnState
 /// with the given fields replaced by the non-null parameter values.
@@ -8371,16 +8391,16 @@ _$VpnStateCopyWith<_VpnState> get copyWith => __$VpnStateCopyWithImpl<_VpnState>
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _VpnState&&(identical(other.stack, stack) || other.stack == stack)&&(identical(other.vpnProps, vpnProps) || other.vpnProps == vpnProps));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _VpnState&&(identical(other.stack, stack) || other.stack == stack)&&(identical(other.vpnProps, vpnProps) || other.vpnProps == vpnProps)&&(identical(other.mixedPort, mixedPort) || other.mixedPort == mixedPort)&&(identical(other.routeMode, routeMode) || other.routeMode == routeMode)&&const DeepCollectionEquality().equals(other._routeAddress, _routeAddress)&&const DeepCollectionEquality().equals(other._bypassDomain, _bypassDomain));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,stack,vpnProps);
+int get hashCode => Object.hash(runtimeType,stack,vpnProps,mixedPort,routeMode,const DeepCollectionEquality().hash(_routeAddress),const DeepCollectionEquality().hash(_bypassDomain));
 
 @override
 String toString() {
-  return 'VpnState(stack: $stack, vpnProps: $vpnProps)';
+  return 'VpnState(stack: $stack, vpnProps: $vpnProps, mixedPort: $mixedPort, routeMode: $routeMode, routeAddress: $routeAddress, bypassDomain: $bypassDomain)';
 }
 
 
@@ -8391,7 +8411,7 @@ abstract mixin class _$VpnStateCopyWith<$Res> implements $VpnStateCopyWith<$Res>
   factory _$VpnStateCopyWith(_VpnState value, $Res Function(_VpnState) _then) = __$VpnStateCopyWithImpl;
 @override @useResult
 $Res call({
- TunStack stack, VpnProps vpnProps
+ TunStack stack, VpnProps vpnProps, int mixedPort, RouteMode routeMode, List<String> routeAddress, List<String> bypassDomain
 });
 
 
@@ -8408,11 +8428,15 @@ class __$VpnStateCopyWithImpl<$Res>
 
 /// Create a copy of VpnState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? stack = null,Object? vpnProps = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? stack = null,Object? vpnProps = null,Object? mixedPort = null,Object? routeMode = null,Object? routeAddress = null,Object? bypassDomain = null,}) {
   return _then(_VpnState(
 stack: null == stack ? _self.stack : stack // ignore: cast_nullable_to_non_nullable
 as TunStack,vpnProps: null == vpnProps ? _self.vpnProps : vpnProps // ignore: cast_nullable_to_non_nullable
-as VpnProps,
+as VpnProps,mixedPort: null == mixedPort ? _self.mixedPort : mixedPort // ignore: cast_nullable_to_non_nullable
+as int,routeMode: null == routeMode ? _self.routeMode : routeMode // ignore: cast_nullable_to_non_nullable
+as RouteMode,routeAddress: null == routeAddress ? _self._routeAddress : routeAddress // ignore: cast_nullable_to_non_nullable
+as List<String>,bypassDomain: null == bypassDomain ? _self._bypassDomain : bypassDomain // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:longyunvpn/common/proxy.dart';
 import 'package:longyunvpn/common/print.dart';
 import 'package:longyunvpn/enum/enum.dart';
@@ -52,6 +54,9 @@ class _ProxyManagerState extends ConsumerState<ProxyManager> {
     super.initState();
     ref.listenManual(proxyStateProvider, (prev, next) {
       if (prev != next) {
+        if (prev == null && !next.isStart && !Platform.isWindows) {
+          return;
+        }
         _scheduleUpdateProxy(next);
       }
     }, fireImmediately: true);

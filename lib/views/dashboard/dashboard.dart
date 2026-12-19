@@ -7,8 +7,6 @@ import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/views/account_center.dart';
 import 'package:longyunvpn/views/dashboard/subscription_status.dart';
-import 'package:longyunvpn/views/theme.dart';
-import 'package:longyunvpn/views/tools.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 
 import 'widgets/hero_connect_button.dart';
@@ -59,8 +57,6 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     ref.read(coreActionProvider.notifier).restartCore();
   }
 
-  Future<void> _showLanguageSheet() => showLanguagePickerSheet(context, ref);
-
   void _pushPage(Widget page) {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
@@ -102,45 +98,28 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
         : null;
 
     final trailingTools = <Widget>[
-      _ToolbarIconButton(
-        tooltip: l.language,
-        icon: Icons.translate_rounded,
-        onTap: _showLanguageSheet,
-      ),
       if (system.isDesktop) ...[
-        const SizedBox(width: 4),
         const _ToolbarSystemProxyToggle(),
+        const SizedBox(width: 4),
       ],
-      const SizedBox(width: 2),
       if (!isPlayStoreDistribution)
         _ToolbarIconButton(
           tooltip: l.giftCardTitle,
-          icon: Icons.card_giftcard_outlined,
+          icon: Icons.redeem_rounded,
           onTap: () => _pushPage(const GiftCardView()),
         ),
-      _ToolbarIconButton(
-        tooltip: l.theme,
-        icon: Icons.palette_outlined,
-        onTap: () => _pushPage(const ThemeView()),
-      ),
       _ToolbarIconButton(
         tooltip: l.announcements,
         icon: Icons.notifications_none_rounded,
         showBadge: _noticeCount > 0,
         onTap: () => showNoticesSheet(context),
       ),
-      if (!isMobile)
-        _ToolbarIconButton(
-          tooltip: l.settings,
-          icon: Icons.tune_rounded,
-          onTap: () => _pushPage(const SettingsView()),
-        ),
     ];
 
     final topBar = hasInlineWindowControls
         ? LayoutBuilder(
             builder: (_, barConstraints) {
-              final singleRowThreshold = warningChip == null ? 460.0 : 580.0;
+              final singleRowThreshold = warningChip == null ? 360.0 : 480.0;
               if (!isMobile && barConstraints.maxWidth >= singleRowThreshold) {
                 final maxToolsWidth =
                     (barConstraints.maxWidth -

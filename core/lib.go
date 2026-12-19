@@ -46,7 +46,7 @@ func (th *TunHandler) start(fd int, stack, address, dns string) bool {
 	_ = th.limit.Acquire(context.TODO(), 4)
 	defer th.limit.Release(4)
 	th.initHook()
-	tunListener := t.Start(fd, stack, address, dns)
+	tunListener := t.Start(fd, stack, address, dns, activeTunnel)
 	if tunListener != nil {
 		log.Infoln("TUN address: %v", tunListener.Address())
 		th.listener = tunListener
@@ -178,6 +178,7 @@ func handleUpdateDns(value string) {
 		}
 		dns.UpdateSystemDNS(servers)
 		dns.FlushCacheWithDefaultResolver()
+		resolver.ResetConnection()
 	})
 }
 

@@ -431,10 +431,12 @@ class _AccessViewState extends ConsumerState<AccessView> {
           ],
         ),
       ),
-      floatingActionButton: _buildSelectedAllButton(
-        isSelectedAll: valueList.length == viewPackageNameList.length,
-        allValueList: viewPackageNameList,
-      ),
+      floatingActionButton: accessControl.enable
+          ? _buildSelectedAllButton(
+              isSelectedAll: valueList.length == viewPackageNameList.length,
+              allValueList: viewPackageNameList,
+            )
+          : null,
     );
   }
 }

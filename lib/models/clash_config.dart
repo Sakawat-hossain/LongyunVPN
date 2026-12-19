@@ -14,6 +14,19 @@ const defaultGeoXUrl = GeoXUrl();
 const defaultMixedPort = 7890;
 const defaultKeepAliveInterval = 30;
 
+const defaultDesktopRouteExcludeAddress = [
+  '10.0.0.0/8',
+  '100.64.0.0/10',
+  '127.0.0.0/8',
+  '169.254.0.0/16',
+  '172.16.0.0/12',
+  '192.168.0.0/16',
+  '224.0.0.0/4',
+  'fc00::/7',
+  'fe80::/10',
+  'ff00::/8',
+];
+
 const defaultBypassPrivateRouteAddress = [
   '1.0.0.0/8',
   '2.0.0.0/7',
@@ -209,9 +222,13 @@ abstract class Tun with _$Tun {
     @Default(false) bool enable,
     @Default(appName) String device,
     @JsonKey(name: 'auto-route') @Default(false) bool autoRoute,
+    @JsonKey(name: 'auto-detect-interface') @Default(true) bool autoDetectInterface,
     @Default(TunStack.mixed) TunStack stack,
     @JsonKey(name: 'dns-hijack') @Default(['any:53']) List<String> dnsHijack,
     @JsonKey(name: 'route-address') @Default([]) List<String> routeAddress,
+    @JsonKey(name: 'route-exclude-address')
+    @Default([])
+    List<String> routeExcludeAddress,
     // Kill switch: when true the core installs strict routing/firewall rules so
     // no traffic can escape outside the tunnel while connected. Managed by the
     // core, so it's torn down automatically when TUN stops — no external
@@ -239,7 +256,15 @@ extension TunExt on Tun {
         ? defaultBypassPrivateRouteAddress
         : routeAddress;
     return switch (system.isDesktop) {
-      true => copyWith(autoRoute: true, routeAddress: []),
+      true => copyWith(
+        autoRoute: true,
+        autoDetectInterface: true,
+        device: system.isMacOS ? '' : device,
+        routeAddress: [],
+        routeExcludeAddress: routeExcludeAddress.isEmpty
+            ? defaultDesktopRouteExcludeAddress
+            : routeExcludeAddress,
+      ),
       false => copyWith(
         autoRoute: mRouteAddress.isEmpty ? true : false,
         routeAddress: mRouteAddress,
@@ -282,7 +307,28 @@ abstract class Dns with _$Dns {
     @Default('198.18.0.1/16')
     @JsonKey(name: 'fake-ip-range')
     String fakeIpRange,
-    @Default(['*.lan', 'localhost.ptlogin2.qq.com'])
+    @Default([
+      '*.lan',
+      '+.local',
+      '+.arpa',
+      'localhost.ptlogin2.qq.com',
+      'localhost.sec.qq.com',
+      'dns.msftncsi.com',
+      '+.msftncsi.com',
+      '+.msftconnecttest.com',
+      'captive.apple.com',
+      'connectivitycheck.gstatic.com',
+      'time.*.com',
+      'time.*.gov',
+      'ntp.*.com',
+      '+.pool.ntp.org',
+      '+.stun.*.*',
+      '+.stun.*.*.*',
+      'lens.l.google.com',
+      'Mijia Cloud',
+      'geosite:connectivity-check',
+      'geosite:private',
+    ])
     @JsonKey(name: 'fake-ip-filter')
     List<String> fakeIpFilter,
     @Default({
@@ -292,7 +338,7 @@ abstract class Dns with _$Dns {
     Map<String, String> nameserverPolicy,
     @Default(['https://1.1.1.1/dns-query', 'https://9.9.9.9/dns-query'])
     List<String> nameserver,
-    @Default(['tls://1.1.1.1:853', 'tls://9.9.9.9:853']) List<String> fallback,
+    @Default([]) List<String> fallback,
     @Default(['https://1.1.1.1/dns-query', 'https://9.9.9.9/dns-query'])
     @JsonKey(name: 'proxy-server-nameserver')
     List<String> proxyServerNameserver,

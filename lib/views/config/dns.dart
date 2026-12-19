@@ -628,7 +628,6 @@ class DnsOptions extends StatelessWidget {
           const ListenItem(),
           const UseHostsItem(),
           const UseSystemHostsItem(),
-          const IPv6Item(),
           const RespectRulesItem(),
           const PreferH3Item(),
           const DnsModeItem(),
@@ -677,6 +676,11 @@ class DnsListView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, ref) {
-    return generateListView(dnsItems);
+    final overrideDns = ref.watch(overrideDnsProvider);
+    return generateListView([
+      const OverrideItem(),
+      DisabledMask(status: !overrideDns, child: const DnsOptions()),
+      DisabledMask(status: !overrideDns, child: const FallbackFilterOptions()),
+    ]);
   }
 }

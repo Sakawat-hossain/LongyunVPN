@@ -48,6 +48,9 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     @Volatile
     private var pendingVpnPreparation: (() -> Unit)? = null
 
+    @Volatile
+    private var activeVpnOptions: VpnOptions? = null
+
     val runState = mutableRunState.asStateFlow()
 
     private val runTimeMillis: Long
@@ -80,6 +83,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         if (!arbiter.resetToStopped(token)) {
             return@withLock
         }
+        activeVpnOptions = null
         mutableRunState.value = RunState.STOPPED
     }
 
@@ -243,17 +247,22 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             if (!isCurrent(request)) {
                 return@transition false
             }
-            if (runTimeMillis != 0L && host.isVpnServiceActive() == options.enable) {
+            if (runTimeMillis != 0L &&
+                host.isVpnServiceActive() == options.enable &&
+                activeVpnOptions == options
+            ) {
                 mutableRunState.value = RunState.STARTED
                 return@transition true
             }
             mutableRunState.value = RunState.STARTING
             val startedAtMillis = host.startService(options)
             if (startedAtMillis == 0L) {
+                activeVpnOptions = null
                 mutableRunState.value = RunState.STOPPED
                 fail(request)
                 return@transition false
             }
+            activeVpnOptions = options
             if (!isCurrent(request)) {
                 return@transition false
             }
@@ -267,6 +276,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             return@withLock
         }
         mutableRunState.value = RunState.STOPPING
+        activeVpnOptions = null
         host.stopService()
         mutableRunState.value = RunState.STOPPED
     }
@@ -277,9 +287,11 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         }
         abandonVpnPreparation()
         if (runState.value == RunState.STOPPED && runTimeMillis == 0L) {
+            activeVpnOptions = null
             return@withLock true
         }
         mutableRunState.value = RunState.STOPPING
+        activeVpnOptions = null
         host.stopService()
         mutableRunState.value = RunState.STOPPED
         isCurrent(request)

@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-func Start(fd int, stack string, address, dns string) *sing_tun.Listener {
+func Start(fd int, stack string, address, dns string, t constant.Tunnel) *sing_tun.Listener {
 	var prefix4 []netip.Prefix
 	var prefix6 []netip.Prefix
 	tunStack, ok := constant.StackTypeMapping[strings.ToLower(stack)]
@@ -56,11 +56,14 @@ func Start(fd int, stack string, address, dns string) *sing_tun.Listener {
 		AutoDetectInterface: false,
 		Inet4Address:        prefix4,
 		Inet6Address:        prefix6,
-		MTU:                 9000,
+		MTU:                 1500,
 		FileDescriptor:      fd,
 	}
 
-	listener, err := sing_tun.New(options, tunnel.Tunnel)
+	if t == nil {
+		t = tunnel.Tunnel
+	}
+	listener, err := sing_tun.New(options, t)
 
 	if err != nil {
 		log.Errorln("TUN:", err)

@@ -47,7 +47,7 @@ class Navigation {
         modes: const [NavigationItemMode.desktop, NavigationItemMode.more],
       ),
       NavigationItem(
-        icon: const Icon(Icons.card_giftcard_outlined),
+        icon: const Icon(Icons.group_add_outlined),
         label: PageLabel.invite,
         builder: (_) =>
             const InviteHubView(key: GlobalObjectKey(PageLabel.invite)),
@@ -59,12 +59,6 @@ class Navigation {
         builder: (_) =>
             const AccountView(key: GlobalObjectKey(PageLabel.account)),
         modes: const [NavigationItemMode.mobile, NavigationItemMode.desktop],
-      ),
-      NavigationItem(
-        icon: const Icon(Icons.build_outlined),
-        label: PageLabel.tools,
-        builder: (_) => const ToolsView(key: GlobalObjectKey(PageLabel.tools)),
-        modes: const [NavigationItemMode.desktop],
       ),
       NavigationItem(
         icon: const Icon(Icons.headset_mic_outlined),
@@ -101,7 +95,7 @@ class Navigation {
         label: PageLabel.settings,
         builder: (_) =>
             const SettingsView(key: GlobalObjectKey(PageLabel.settings)),
-        modes: const [NavigationItemMode.mobile],
+        modes: const [NavigationItemMode.mobile, NavigationItemMode.desktop],
       ),
     ];
   }

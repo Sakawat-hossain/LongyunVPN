@@ -40,29 +40,24 @@ class _CoreContainerState extends ConsumerState<CoreManager>
     });
     ref.listenManual(updateParamsProvider, (prev, next) {
       if (prev != next) {
-        ref.read(setupActionProvider.notifier).updateConfigDebounce();
+        final modeChanged = prev != null && prev.mode != next.mode;
+        final portChanged = prev != null && prev.mixedPort != next.mixedPort;
+        if (modeChanged || portChanged) {
+          ref
+              .read(setupActionProvider.notifier)
+              .updateConfigNow(closeActiveConnections: modeChanged);
+        } else {
+          ref.read(setupActionProvider.notifier).updateConfigDebounce();
+        }
       }
     });
-    ref.listenManual(
-      patchClashConfigProvider.select((state) => state.splitTunnel),
-      (prev, next) {
-        if (prev != next) {
-          ref
-              .read(setupActionProvider.notifier)
-              .applyProfileDebounce(silence: true);
-        }
-      },
-    );
-    ref.listenManual(
-      patchClashConfigProvider.select((state) => state.blockQuic),
-      (prev, next) {
-        if (prev != next) {
-          ref
-              .read(setupActionProvider.notifier)
-              .applyProfileDebounce(silence: true);
-        }
-      },
-    );
+    ref.listenManual(coreProfileReloadKeyProvider, (prev, next) {
+      if (prev != next) {
+        ref
+            .read(setupActionProvider.notifier)
+            .applyProfileDebounce(silence: true);
+      }
+    });
     ref.listenManual(appSettingProvider.select((state) => state.openLogs), (
       prev,
       next,
@@ -93,7 +88,7 @@ class _CoreContainerState extends ConsumerState<CoreManager>
 
   @override
   void onLog(Log log) {
-    // ref.read(logsProvider.notifier).add(log);
+    ref.read(logsProvider.notifier).add(log);
     if (log.logLevel == LogLevel.error) {
       globalState.showNotifier(log.payload);
     }

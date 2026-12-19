@@ -350,7 +350,10 @@ class _HealthRunner {
   /// Runs a TCP connect (host → node, bypassing the proxy, skipped for UDP/QUIC
   /// protocols) and an HTTP delay test (through the proxy) for a single node,
   /// mutating it in place.
-  static Future<void> check(_NodeInfo node) async {
+  static Future<void> check(
+    _NodeInfo node, {
+    String testUrl = defaultTestUrl,
+  }) async {
     final isUdpOnly = _udpOnlyTypes.contains(node.type.toLowerCase());
     // 1. TCP connectivity to the node's server:port (not applicable to QUIC/UDP).
     if (!isUdpOnly &&
@@ -379,7 +382,7 @@ class _HealthRunner {
 
     // 2. HTTP delay through the proxy (reuses the core's URLTest).
     try {
-      final delay = await coreController.getDelay(defaultTestUrl, node.name);
+      final delay = await coreController.getDelay(testUrl, node.name);
       final value = delay.value;
       if (value != null && value > 0) {
         node.httpOk = true;
@@ -499,9 +502,10 @@ class _NodeStatusViewState extends ConsumerState<NodeStatusView> {
       _checked = 0;
     });
     const batch = 8;
+    final testUrl = ref.read(appSettingProvider).testUrl;
     for (var i = 0; i < _nodes.length; i += batch) {
       await Future.wait(_nodes.skip(i).take(batch).map((node) async {
-        await _HealthRunner.check(node);
+        await _HealthRunner.check(node, testUrl: testUrl);
         if (mounted) setState(() => _checked++);
       }));
       if (!mounted) return;
@@ -519,7 +523,8 @@ class _NodeStatusViewState extends ConsumerState<NodeStatusView> {
   Future<void> _recheckOne(_NodeInfo node) async {
     if (node.checking) return;
     setState(() => node.checking = true);
-    await _HealthRunner.check(node);
+    final testUrl = ref.read(appSettingProvider).testUrl;
+    await _HealthRunner.check(node, testUrl: testUrl);
     if (mounted) setState(() => node.checking = false);
   }
 

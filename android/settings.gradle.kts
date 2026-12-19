@@ -31,13 +31,16 @@ include(":common")
 
 gradle.projectsLoaded {
     val repoRoot = rootProject.projectDir.parentFile.toPath().toAbsolutePath().normalize()
+    val gradleProps = file("gradle.properties")
+    val builtInKotlinDisabled = gradleProps.isFile &&
+        gradleProps.readLines().any { it.trim() == "android.builtInKotlin=false" }
     rootProject.allprojects {
         val dirPath = projectDir.toPath().toAbsolutePath().normalize()
         if (!dirPath.startsWith(repoRoot)) {
             val buildFile = file("build.gradle")
             if (buildFile.isFile) {
                 val text = buildFile.readText()
-                val updated = text
+                var updated = text
                     .replace(
                         "getDefaultProguardFile('proguard-android.txt')",
                         "getDefaultProguardFile('proguard-android-optimize.txt')",
@@ -46,6 +49,12 @@ gradle.projectsLoaded {
                         "getDefaultProguardFile(\"proguard-android.txt\")",
                         "getDefaultProguardFile(\"proguard-android-optimize.txt\")",
                     )
+                if (builtInKotlinDisabled) {
+                    updated = updated.replace(
+                        "def isAgp9OrAbove = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.tokenize('.')[0].toInteger() >= 9",
+                        "def isAgp9OrAbove = false",
+                    )
+                }
                 if (updated != text) {
                     buildFile.writeText(updated)
                 }

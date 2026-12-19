@@ -12,6 +12,7 @@ import 'package:longyunvpn/plugins/app.dart';
 import 'package:longyunvpn/plugins/service.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
+import 'package:longyunvpn/views/proxies/common.dart';
 import 'package:longyunvpn/views/update_progress.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

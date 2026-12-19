@@ -40,13 +40,18 @@ class StoreAction extends _$StoreAction {
   }
 
   Future handleClear() async {
+    await preferences.clearXboardToken();
+    await preferences.clearXboardSessionSnapshots();
+    xboardApi.setToken(null);
     await preferences.clearPreferences();
     commonPrint.log('clear preferences');
     await database.close();
     await File(await appPath.databasePath).safeDelete(recursive: true);
     final homeDir = Directory(await appPath.profilesPath);
-    await for (final file in homeDir.list(recursive: true)) {
-      await coreController.deleteFile(file.path);
+    if (await homeDir.exists()) {
+      await for (final file in homeDir.list(recursive: true)) {
+        await coreController.deleteFile(file.path);
+      }
     }
     await preferences.clearPreferences();
     ref.read(systemActionProvider.notifier).handleExit(false);

@@ -164,6 +164,7 @@ _Tun _$TunFromJson(Map<String, dynamic> json) => _Tun(
   enable: json['enable'] as bool? ?? false,
   device: json['device'] as String? ?? appName,
   autoRoute: json['auto-route'] as bool? ?? false,
+  autoDetectInterface: json['auto-detect-interface'] as bool? ?? true,
   stack:
       $enumDecodeNullable(_$TunStackEnumMap, json['stack']) ?? TunStack.mixed,
   dnsHijack:
@@ -176,6 +177,11 @@ _Tun _$TunFromJson(Map<String, dynamic> json) => _Tun(
           ?.map((e) => e as String)
           .toList() ??
       const [],
+  routeExcludeAddress:
+      (json['route-exclude-address'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const [],
   strictRoute: json['strict-route'] as bool? ?? false,
 );
 
@@ -183,9 +189,11 @@ Map<String, dynamic> _$TunToJson(_Tun instance) => <String, dynamic>{
   'enable': instance.enable,
   'device': instance.device,
   'auto-route': instance.autoRoute,
+  'auto-detect-interface': instance.autoDetectInterface,
   'stack': _$TunStackEnumMap[instance.stack]!,
   'dns-hijack': instance.dnsHijack,
   'route-address': instance.routeAddress,
+  'route-exclude-address': instance.routeExcludeAddress,
   'strict-route': instance.strictRoute,
 };
 
@@ -241,7 +249,28 @@ _Dns _$DnsFromJson(Map<String, dynamic> json) => _Dns(
       (json['fake-ip-filter'] as List<dynamic>?)
           ?.map((e) => e as String)
           .toList() ??
-      const ['*.lan', 'localhost.ptlogin2.qq.com'],
+      const [
+        '*.lan',
+        '+.local',
+        '+.arpa',
+        'localhost.ptlogin2.qq.com',
+        'localhost.sec.qq.com',
+        'dns.msftncsi.com',
+        '+.msftncsi.com',
+        '+.msftconnecttest.com',
+        'captive.apple.com',
+        'connectivitycheck.gstatic.com',
+        'time.*.com',
+        'time.*.gov',
+        'ntp.*.com',
+        '+.pool.ntp.org',
+        '+.stun.*.*',
+        '+.stun.*.*.*',
+        'lens.l.google.com',
+        'Mijia Cloud',
+        'geosite:connectivity-check',
+        'geosite:private',
+      ],
   nameserverPolicy:
       (json['nameserver-policy'] as Map<String, dynamic>?)?.map(
         (k, e) => MapEntry(k, e as String),
@@ -254,7 +283,7 @@ _Dns _$DnsFromJson(Map<String, dynamic> json) => _Dns(
       const ['https://1.1.1.1/dns-query', 'https://9.9.9.9/dns-query'],
   fallback:
       (json['fallback'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-      const ['tls://1.1.1.1:853', 'tls://9.9.9.9:853'],
+      const [],
   proxyServerNameserver:
       (json['proxy-server-nameserver'] as List<dynamic>?)
           ?.map((e) => e as String)

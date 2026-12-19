@@ -101,7 +101,7 @@ class Tray {
       menuItems.add(speedStatistics);
     }
     menuItems.add(MenuItem.separator());
-    for (final mode in Mode.values) {
+    for (final mode in const [Mode.rule, Mode.global]) {
       menuItems.add(
         MenuItem.checkbox(
           label: localizedMessageByKey(appLocalizations, mode.name),

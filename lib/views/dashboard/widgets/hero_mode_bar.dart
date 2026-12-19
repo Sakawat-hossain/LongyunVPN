@@ -20,11 +20,12 @@ class HeroModeBar extends ConsumerWidget {
     final mode = ref.watch(
       patchClashConfigProvider.select((state) => state.mode),
     );
-    final tunEnabled = system.isAndroid
-        ? ref.watch(vpnSettingProvider.select((state) => state.enable))
-        : ref.watch(
+    final showTunToggle = !system.isAndroid;
+    final tunEnabled = showTunToggle
+        ? ref.watch(
             patchClashConfigProvider.select((state) => state.tun.enable),
-          );
+          )
+        : false;
 
     final primary = theme.colorScheme.primary;
     return LayoutBuilder(
@@ -133,13 +134,7 @@ class HeroModeBar extends ConsumerWidget {
                     activeTrackColor: primary,
                     value: tunEnabled,
                     onChanged: (value) {
-                      if (system.isAndroid) {
-                        ref
-                            .read(vpnSettingProvider.notifier)
-                            .update((state) => state.copyWith(enable: value));
-                      } else {
-                        ref.read(systemActionProvider.notifier).setTun(value);
-                      }
+                      ref.read(systemActionProvider.notifier).setTun(value);
                     },
                   ),
                 ),
@@ -154,8 +149,10 @@ class HeroModeBar extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               modeCapsule,
-              SizedBox(width: compact ? 8 : 10),
-              tunCapsule,
+              if (showTunToggle) ...[
+                SizedBox(width: compact ? 8 : 10),
+                tunCapsule,
+              ],
             ],
           ),
         );

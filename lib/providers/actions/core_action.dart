@@ -152,6 +152,18 @@ class CoreAction extends _$CoreAction {
           break;
         case AuthorizeCode.error:
           enableTun = false;
+          if (ref.read(patchClashConfigProvider).tun.enable) {
+            ref
+                .read(patchClashConfigProvider.notifier)
+                .update((state) => state.copyWith.tun(enable: false));
+          }
+          if (system.isDesktop &&
+              ref.read(isStartProvider) &&
+              !ref.read(networkSettingProvider).systemProxy) {
+            ref
+                .read(networkSettingProvider.notifier)
+                .update((state) => state.copyWith(systemProxy: true));
+          }
           break;
       }
     }

@@ -310,36 +310,41 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
           Widget buildRefreshButton({bool desktop = false}) {
             return FilledButton.tonalIcon(
               style: FilledButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                minimumSize: Size.zero,
+                minimumSize: desktop ? const Size(0, 42) : const Size(124, 36),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 backgroundColor: theme.colorScheme.primary.withValues(
-                  alpha: isLight ? 0.11 : 0.22,
+                  alpha: isLight ? 0.12 : 0.24,
                 ),
                 foregroundColor: theme.colorScheme.primary,
+                side: BorderSide(
+                  color: theme.colorScheme.primary.withValues(
+                    alpha: isLight ? 0.28 : 0.48,
+                  ),
+                  width: 1.1,
+                ),
                 padding: desktop
-                    ? const EdgeInsets.symmetric(horizontal: 13, vertical: 9)
-                    : const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                    ? const EdgeInsets.symmetric(horizontal: 18, vertical: 11)
+                    : const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(desktop ? 12 : 11),
                 ),
               ),
               onPressed: _refreshing ? null : _refreshSubscription,
               icon: _refreshing
                   ? SizedBox.square(
-                      dimension: 13,
+                      dimension: desktop ? 16 : 14,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
                         color: theme.colorScheme.primary,
                       ),
                     )
-                  : const Icon(Icons.refresh_rounded, size: 15),
+                  : Icon(Icons.refresh_rounded, size: desktop ? 18 : 16),
               label: Text(
                 l.refresh,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: desktop ? 13.0 : 12.5,
+                  fontSize: desktop ? 14.0 : 13.0,
                   color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             );
@@ -348,18 +353,23 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
           Widget buildSwitchNodeButton({bool desktop = false}) {
             return FilledButton.tonal(
               style: FilledButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                minimumSize: Size.zero,
+                minimumSize: desktop ? const Size(0, 42) : const Size(124, 36),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 backgroundColor: isLight
-                    ? const Color(0xFFEDF0F4)
-                    : theme.colorScheme.surfaceContainerHigh,
+                    ? const Color(0xFFEEF2F6)
+                    : theme.colorScheme.surfaceContainerHighest,
                 foregroundColor: theme.colorScheme.onSurface,
+                side: BorderSide(
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: isLight ? 0.65 : 0.55,
+                  ),
+                  width: 1.1,
+                ),
                 padding: desktop
-                    ? const EdgeInsets.symmetric(horizontal: 13, vertical: 9)
-                    : const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                    ? const EdgeInsets.symmetric(horizontal: 18, vertical: 11)
+                    : const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(desktop ? 12 : 11),
                 ),
               ),
               onPressed: () => _openNodePicker(context, groups, activeGroup),
@@ -369,30 +379,30 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
                   Text(
                     l.switchNode,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: desktop ? 13.0 : 12.5,
+                      fontSize: desktop ? 14.0 : 13.0,
                       color: theme.colorScheme.onSurface,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(width: 2),
-                  const Icon(
+                  SizedBox(width: desktop ? 4 : 3),
+                  Icon(
                     Icons.keyboard_arrow_down_rounded,
-                    size: 17,
+                    size: desktop ? 20 : 18,
                   ),
                 ],
               ),
             );
           }
 
-          final isWideDesktop = !isMobile && constraints.maxWidth >= 440;
+          final isWideDesktop = !isMobile && constraints.maxWidth >= 460;
           if (isWideDesktop) {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(child: nodeInfo),
-                const SizedBox(width: 12),
+                const SizedBox(width: 14),
                 buildRefreshButton(desktop: true),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 buildSwitchNodeButton(desktop: true),
               ],
             );
@@ -403,7 +413,7 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               buildRefreshButton(),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               buildSwitchNodeButton(),
             ],
           );
@@ -461,7 +471,7 @@ class _QuickNodePickerSheetState extends ConsumerState<_QuickNodePickerSheet> {
     final group =
         allGroups.getGroup(_groupName) ??
         (allGroups.isNotEmpty ? allGroups.first : widget.initialGroup);
-    final nodes = realServerNodes(group.all);
+    final nodes = selectableServerNodes(group.all);
     final currentSelected = ref.watch(proxyNameProvider(group.name));
 
     return DraggableScrollableSheet(

@@ -116,6 +116,7 @@ class _HotKeyRecorderState extends ConsumerState<HotKeyRecorder> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
+    hotKeyActionNotifier.dispose();
     super.dispose();
   }
 
@@ -141,6 +142,7 @@ class _HotKeyRecorderState extends ConsumerState<HotKeyRecorder> {
     }
     final index = hotKeyActions.indexWhere(
       (item) =>
+          item.action != currentHotkeyAction.action &&
           item.key == currentHotkeyAction.key &&
           keyboardModifierListEquality.equals(
             item.modifiers,
@@ -169,10 +171,6 @@ class _HotKeyRecorderState extends ConsumerState<HotKeyRecorder> {
       ref.read(hotKeyActionsProvider.notifier).value = List.from(hotKeyActions)
         ..[index] = hotKeyAction;
     }
-
-    ref.read(hotKeyActionsProvider.notifier).value = index == -1
-        ? (List.from(hotKeyActions)..add(hotKeyAction))
-        : (List.from(hotKeyActions)..[index] = hotKeyAction);
   }
 
   @override

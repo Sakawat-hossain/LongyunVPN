@@ -28,6 +28,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sync"
 	"sync/atomic"
 )
@@ -114,7 +115,7 @@ func updateListeners() {
 	}
 	listeners := currentConfig.Listeners
 	general := currentConfig.General
-	listener.PatchInboundListeners(listeners, tunnel.Tunnel, true)
+	listener.PatchInboundListeners(listeners, activeTunnel, true)
 
 	allowLan := general.AllowLan
 	listener.SetAllowLan(allowLan)
@@ -124,16 +125,16 @@ func updateListeners() {
 
 	bindAddress := general.BindAddress
 	listener.SetBindAddress(bindAddress)
-	listener.ReCreateHTTP(general.Port, tunnel.Tunnel)
-	listener.ReCreateSocks(general.SocksPort, tunnel.Tunnel)
-	listener.ReCreateRedir(general.RedirPort, tunnel.Tunnel)
-	listener.ReCreateTProxy(general.TProxyPort, tunnel.Tunnel)
-	listener.ReCreateMixed(general.MixedPort, tunnel.Tunnel)
-	listener.ReCreateShadowSocks(general.ShadowSocksConfig, tunnel.Tunnel)
-	listener.ReCreateVmess(general.VmessConfig, tunnel.Tunnel)
-	listener.ReCreateTuic(general.TuicServer, tunnel.Tunnel)
+	listener.ReCreateHTTP(general.Port, activeTunnel)
+	listener.ReCreateSocks(general.SocksPort, activeTunnel)
+	listener.ReCreateRedir(general.RedirPort, activeTunnel)
+	listener.ReCreateTProxy(general.TProxyPort, activeTunnel)
+	listener.ReCreateMixed(general.MixedPort, activeTunnel)
+	listener.ReCreateShadowSocks(general.ShadowSocksConfig, activeTunnel)
+	listener.ReCreateVmess(general.VmessConfig, activeTunnel)
+	listener.ReCreateTuic(general.TuicServer, activeTunnel)
 	if !features.Android {
-		listener.ReCreateTun(general.Tun, tunnel.Tunnel)
+		listener.ReCreateTun(general.Tun, activeTunnel)
 	}
 }
 
@@ -192,15 +193,26 @@ func updateConfig(params *UpdateParams) {
 		return
 	}
 	general := currentConfig.General
+	listenersChanged := false
+	geoUpdaterChanged := false
 	if params.AllowLan != nil {
+		if general.AllowLan != *params.AllowLan {
+			listenersChanged = true
+		}
 		general.AllowLan = *params.AllowLan
 	}
 	if params.MixedPort != nil {
+		if general.MixedPort != *params.MixedPort {
+			listenersChanged = true
+		}
 		general.MixedPort = *params.MixedPort
 	}
 	if params.Sniffing != nil {
 		general.Sniffing = *params.Sniffing
 		tunnel.SetSniffing(general.Sniffing)
+	}
+	if params.BlockQuic != nil {
+		setBlockQuic(*params.BlockQuic)
 	}
 	if params.FindProcessMode != nil {
 		general.FindProcessMode = *params.FindProcessMode
@@ -232,45 +244,103 @@ func updateConfig(params *UpdateParams) {
 	}
 	if params.ExternalController != nil {
 		currentConfig.Controller.ExternalController = *params.ExternalController
+		if currentConfig.Controller.ExternalUI != "" {
+			route.SetUIPath(currentConfig.Controller.ExternalUI)
+		}
 		route.ReCreateServer(&route.Config{
-			Addr: currentConfig.Controller.ExternalController,
+			Addr:           currentConfig.Controller.ExternalController,
+			TLSAddr:        currentConfig.Controller.ExternalControllerTLS,
+			UnixAddr:       currentConfig.Controller.ExternalControllerUnix,
+			PipeAddr:       currentConfig.Controller.ExternalControllerPipe,
+			RoutingMark:    currentConfig.Controller.ExternalControllerRoutingMark,
+			Secret:         currentConfig.Controller.Secret,
+			Certificate:    currentConfig.TLS.Certificate,
+			PrivateKey:     currentConfig.TLS.PrivateKey,
+			ClientAuthType: currentConfig.TLS.ClientAuthType,
+			ClientAuthCert: currentConfig.TLS.ClientAuthCert,
+			EchKey:         currentConfig.TLS.EchKey,
+			DohServer:      currentConfig.Controller.ExternalDohServer,
+			IsDebug:        general.LogLevel == log.DEBUG,
+			Cors: route.Cors{
+				AllowOrigins:        currentConfig.Controller.Cors.AllowOrigins,
+				AllowPrivateNetwork: currentConfig.Controller.Cors.AllowPrivateNetwork,
+			},
 		})
 	}
 
 	if params.Tun != nil {
+		if general.Tun.Enable != params.Tun.Enable {
+			listenersChanged = true
+		}
 		general.Tun.Enable = params.Tun.Enable
 		// Every field below is a pointer, and the caller only sends the ones it
 		// wants changed. Dereferencing unconditionally panicked the core (and
 		// took the VPN down with it) on any partial tun update.
 		if params.Tun.AutoRoute != nil {
+			if general.Tun.AutoRoute != *params.Tun.AutoRoute {
+				listenersChanged = true
+			}
 			general.Tun.AutoRoute = *params.Tun.AutoRoute
 		}
+		if params.Tun.AutoDetectInterface != nil {
+			if general.Tun.AutoDetectInterface != *params.Tun.AutoDetectInterface {
+				listenersChanged = true
+			}
+			general.Tun.AutoDetectInterface = *params.Tun.AutoDetectInterface
+		}
 		if params.Tun.StrictRoute != nil {
+			if general.Tun.StrictRoute != *params.Tun.StrictRoute {
+				listenersChanged = true
+			}
 			general.Tun.StrictRoute = *params.Tun.StrictRoute
 		}
 		if params.Tun.Device != nil {
+			if general.Tun.Device != *params.Tun.Device {
+				listenersChanged = true
+			}
 			general.Tun.Device = *params.Tun.Device
 		}
 		if params.Tun.RouteAddress != nil {
+			if !slices.Equal(general.Tun.RouteAddress, *params.Tun.RouteAddress) {
+				listenersChanged = true
+			}
 			general.Tun.RouteAddress = *params.Tun.RouteAddress
 		}
+		if params.Tun.RouteExcludeAddress != nil {
+			if !slices.Equal(general.Tun.RouteExcludeAddress, *params.Tun.RouteExcludeAddress) {
+				listenersChanged = true
+			}
+			general.Tun.RouteExcludeAddress = *params.Tun.RouteExcludeAddress
+		}
 		if params.Tun.DNSHijack != nil {
+			if !slices.Equal(general.Tun.DNSHijack, *params.Tun.DNSHijack) {
+				listenersChanged = true
+			}
 			general.Tun.DNSHijack = *params.Tun.DNSHijack
 		}
 		if params.Tun.Stack != nil {
+			if general.Tun.Stack != *params.Tun.Stack {
+				listenersChanged = true
+			}
 			general.Tun.Stack = *params.Tun.Stack
 		}
 	}
 
 	if params.GeoAutoUpdate != nil {
 		updater.SetGeoAutoUpdate(*params.GeoAutoUpdate)
+		geoUpdaterChanged = true
 	}
 	if params.GeoUpdateInterval != nil {
 		updater.SetGeoUpdateInterval(*params.GeoUpdateInterval)
+		geoUpdaterChanged = true
 	}
 
-	updateListeners()
-	registerGeoUpdater()
+	if listenersChanged {
+		updateListeners()
+	}
+	if geoUpdaterChanged {
+		registerGeoUpdater()
+	}
 }
 
 // Starts (or restarts) the periodic GEO database refresh.
@@ -323,6 +393,7 @@ func applyConfig(params *SetupParams) error {
 	}
 
 	currentConfig = cfg
+	setBlockQuic(params.BlockQuic)
 	hub.ApplyConfig(currentConfig)
 	patchSelectGroup(params.SelectedMap)
 	updateListeners()

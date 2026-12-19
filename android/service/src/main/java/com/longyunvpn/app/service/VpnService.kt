@@ -81,13 +81,7 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     private val VpnOptions.tunAddress
-        get(): String = buildString {
-            append(IPV4_ADDRESS)
-            if (ipv6) {
-                append(",")
-                append(IPV6_ADDRESS)
-            }
-        }
+        get(): String = "$IPV4_ADDRESS,$IPV6_ADDRESS"
 
     private val VpnOptions.tunDns
         get(): String {
@@ -346,7 +340,7 @@ class VpnService : SystemVpnService(), ManagedService {
         private const val NET_ANY = "0.0.0.0"
         private const val NET_ANY6 = "::"
         private const val LOCAL_HOST = "127.0.0.1"
-        private const val MTU = 9000
+        private const val MTU = 1500
         private const val ALWAYS_ON_WATCHDOG_MILLIS = 15_000L
     }
 }

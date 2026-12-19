@@ -9,12 +9,14 @@ part of '../core.dart';
 _SetupParams _$SetupParamsFromJson(Map<String, dynamic> json) => _SetupParams(
   selectedMap: Map<String, String>.from(json['selected-map'] as Map),
   testUrl: json['test-url'] as String,
+  blockQuic: json['block-quic'] as bool? ?? true,
 );
 
 Map<String, dynamic> _$SetupParamsToJson(_SetupParams instance) =>
     <String, dynamic>{
       'selected-map': instance.selectedMap,
       'test-url': instance.testUrl,
+      'block-quic': instance.blockQuic,
     };
 
 _UpdateParams _$UpdateParamsFromJson(Map<String, dynamic> json) =>
@@ -29,6 +31,7 @@ _UpdateParams _$UpdateParamsFromJson(Map<String, dynamic> json) =>
       mode: $enumDecode(_$ModeEnumMap, json['mode']),
       logLevel: $enumDecode(_$LogLevelEnumMap, json['log-level']),
       ipv6: json['ipv6'] as bool,
+      blockQuic: json['block-quic'] as bool? ?? true,
       tcpConcurrent: json['tcp-concurrent'] as bool,
       externalController: $enumDecode(
         _$ExternalControllerStatusEnumMap,
@@ -46,6 +49,7 @@ Map<String, dynamic> _$UpdateParamsToJson(_UpdateParams instance) =>
       'mode': _$ModeEnumMap[instance.mode]!,
       'log-level': _$LogLevelEnumMap[instance.logLevel]!,
       'ipv6': instance.ipv6,
+      'block-quic': instance.blockQuic,
       'tcp-concurrent': instance.tcpConcurrent,
       'external-controller':
           _$ExternalControllerStatusEnumMap[instance.externalController]!,

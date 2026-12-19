@@ -274,14 +274,22 @@ class _UpdateGeoUrlFormDialogState extends State<UpdateGeoUrlFormDialog> {
     return CommonDialog(
       title: widget.title,
       actions: [
-        if (widget.defaultValue != null &&
-            _urlController.value.text != widget.defaultValue) ...[
-          TextButton(
-            onPressed: _handleReset,
-            child: Text(appLocalizations.reset),
-          ),
-          const SizedBox(width: 4),
-        ],
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _urlController,
+          builder: (_, textValue, _) {
+            if (widget.defaultValue == null ||
+                textValue.text == widget.defaultValue) {
+              return const SizedBox.shrink();
+            }
+            return Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: TextButton(
+                onPressed: _handleReset,
+                child: Text(appLocalizations.reset),
+              ),
+            );
+          },
+        ),
         TextButton(
           onPressed: _handleUpdate,
           child: Text(appLocalizations.submit),

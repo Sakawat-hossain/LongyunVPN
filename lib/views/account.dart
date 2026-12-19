@@ -118,7 +118,15 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
     }
   }
 
-  Future<void> _handleLogout() => signOutAndClearAccountProfiles(ref);
+  Future<void> _handleLogout() async {
+    final l = context.appLocalizations;
+    final confirmed = await globalState.showMessage(
+      title: l.logOut,
+      message: TextSpan(text: l.logOutConfirm),
+    );
+    if (confirmed != true || !mounted) return;
+    await signOutAndClearAccountProfiles(ref);
+  }
 
   static String _fmtBytes(num bytes) {
     final gb = bytes / (1024 * 1024 * 1024);

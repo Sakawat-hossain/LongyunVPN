@@ -163,19 +163,24 @@ class _InputDialogState extends State<InputDialog> {
     return CommonDialog(
       title: title,
       actions: [
-        if (widget.resetValue != null &&
-            _textController.value.text != widget.resetValue) ...[
-          TextButton(
-            onPressed: _handleReset,
-            child: Text(appLocalizations.reset),
-          ),
-        ] else
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-            },
-            child: Text(appLocalizations.cancel),
-          ),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _textController,
+          builder: (_, textValue, _) {
+            if (widget.resetValue != null &&
+                textValue.text != widget.resetValue) {
+              return TextButton(
+                onPressed: _handleReset,
+                child: Text(appLocalizations.reset),
+              );
+            }
+            return TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+              child: Text(appLocalizations.cancel),
+            );
+          },
+        ),
         TextButton(
           onPressed: _handleUpdate,
           child: Text(appLocalizations.submit),

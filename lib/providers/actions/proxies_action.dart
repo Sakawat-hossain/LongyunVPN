@@ -44,6 +44,7 @@ class ProxiesAction extends _$ProxiesAction {
         retryIf: (res) => res.isEmpty,
       );
       ref.read(groupsProvider.notifier).value = groups;
+      await _syncGlobalGroupIfUnset(groups);
     } catch (e) {
       // Keep showing what is already on screen. A refresh that failed is not
       // evidence that the account has no servers, and this runs every few
@@ -78,6 +79,32 @@ class ProxiesAction extends _$ProxiesAction {
     ref.read(delayDataSourceProvider.notifier).setDelay(delay);
   }
 
+  Future<void> _syncGlobalGroupIfUnset(List<Group> groups) async {
+    final globalGroup = groups.getGroup(GroupName.GLOBAL.name);
+    if (globalGroup == null) return;
+    final selectedMap = ref.read(selectedMapProvider);
+    final currentGlobal = selectedMap[GroupName.GLOBAL.name]?.trim() ?? '';
+    final isValidSelection =
+        currentGlobal.isNotEmpty &&
+        !isBuiltInProxyName(currentGlobal) &&
+        isRealServerNode(currentGlobal) &&
+        globalGroup.all.any((p) => p.name == currentGlobal);
+    if (isValidSelection) return;
+    final preferredGroup = ref.read(currentProfileProvider)?.currentGroupName;
+    final target = resolveGlobalTargetProxy(
+      groups: groups,
+      selectedMap: selectedMap,
+      preferredGroupName: preferredGroup,
+    );
+    if (target == null || target.isEmpty) return;
+    ref
+        .read(profilesActionProvider.notifier)
+        .updateCurrentSelectedMap(GroupName.GLOBAL.name, target);
+    await coreController.changeProxy(
+      ChangeProxyParams(groupName: GroupName.GLOBAL.name, proxyName: target),
+    );
+  }
+
   Future<void> changeProxy({
     required String groupName,
     required String proxyName,
@@ -85,6 +112,37 @@ class ProxiesAction extends _$ProxiesAction {
     await coreController.changeProxy(
       ChangeProxyParams(groupName: groupName, proxyName: proxyName),
     );
+    if (groupName != GroupName.GLOBAL.name &&
+        proxyName.isNotEmpty &&
+        !isBuiltInProxyName(proxyName) &&
+        isRealServerNode(proxyName)) {
+      final groups = ref.read(groupsProvider);
+      final globalGroup = groups.getGroup(GroupName.GLOBAL.name);
+      if (globalGroup != null &&
+          globalGroup.all.any((p) => p.name == proxyName)) {
+        final selectedMap = ref.read(selectedMapProvider);
+        final currentGlobal = selectedMap[GroupName.GLOBAL.name]?.trim() ?? '';
+        final globalUnset =
+            currentGlobal.isEmpty ||
+            isBuiltInProxyName(currentGlobal) ||
+            !isRealServerNode(currentGlobal);
+        final splitIncludeActive =
+            system.isDesktop &&
+            ref.read(patchClashConfigProvider).splitTunnel.mode ==
+                SplitTunnelMode.include;
+        if (globalUnset || splitIncludeActive) {
+          ref
+              .read(profilesActionProvider.notifier)
+              .updateCurrentSelectedMap(GroupName.GLOBAL.name, proxyName);
+          await coreController.changeProxy(
+            ChangeProxyParams(
+              groupName: GroupName.GLOBAL.name,
+              proxyName: proxyName,
+            ),
+          );
+        }
+      }
+    }
     if (ref.read(appSettingProvider).closeConnections) {
       await coreController.closeConnections();
     } else {

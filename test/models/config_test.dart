@@ -126,7 +126,7 @@ void main() {
       expect(props.systemProxy, true);
       expect(props.ipv6, false);
       expect(props.allowBypass, false);
-      expect(props.dnsHijacking, false);
+      expect(props.dnsHijacking, true);
       expect(props.accessControlProps.enable, false);
     });
 
@@ -401,7 +401,14 @@ void _systemProxyDefaults() {
         'https://1.1.1.1/dns-query',
         'https://9.9.9.9/dns-query',
       ]);
-      expect(dns.fallback, ['tls://1.1.1.1:853', 'tls://9.9.9.9:853']);
+      expect(dns.fallback, isEmpty);
+      expect(dns.fakeIpFilter, containsAll([
+        '*.lan',
+        '+.local',
+        'dns.msftncsi.com',
+        'captive.apple.com',
+        'connectivitycheck.gstatic.com',
+      ]));
       expect(dns.nameserverPolicy, {'geosite:cn': 'https://doh.pub/dns-query'});
       expect(dns.respectRules, isTrue);
 

@@ -297,6 +297,10 @@ abstract class VpnState with _$VpnState {
   const factory VpnState({
     required TunStack stack,
     required VpnProps vpnProps,
+    required int mixedPort,
+    required RouteMode routeMode,
+    required List<String> routeAddress,
+    required List<String> bypassDomain,
   }) = _VpnState;
 }
 

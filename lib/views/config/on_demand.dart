@@ -4,7 +4,6 @@ import 'package:longyunvpn/plugins/app.dart';
 import 'package:longyunvpn/providers/app.dart';
 import 'package:longyunvpn/providers/config.dart';
 import 'package:longyunvpn/state.dart';
-import 'package:longyunvpn/views/profiles/overwrite/custom/widgets.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,7 +47,7 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     final res = await wifiSsidManager.requestPermission();
     ref.read(locationPermissionsProvider.notifier).value =
         res;
-    if (!mounted && res != WifiSsidPermission.permanentlyDenied) {
+    if (!mounted || res != WifiSsidPermission.permanentlyDenied) {
       return;
     }
     final needGo = await globalState.showMessage(
@@ -59,16 +58,7 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     if (needGo != true) {
       return;
     }
-    app?.openAppSettings();
-  }
-
-  void _handleOpenBatteryOptimizationSettings() {
-    final isDisabled = ref.read(batteryOptimizationDisableProvider);
-    if (isDisabled) {
-      return;
-    }
-    permissions.needWaitingBatteryOptimizationSettings = true;
-    app?.openBatteryOptimizationSettings();
+    _handlePermanentlyDeniedLocationPermission();
   }
 
   Future<void> _handleAddOrUpdate([String? ssid]) async {
@@ -172,12 +162,6 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    final isLoading = ref.watch(
-      loadingProvider(LoadingTag.batteryOptimization),
-    );
-    final batteryOptimizationDisable = ref.watch(
-      batteryOptimizationDisableProvider,
-    );
     final excludeSSIDs = ref.watch(excludeSSIDsProvider);
     final locationPermissionsGranted = ref.watch(
       locationPermissionsProvider.select(
@@ -188,64 +172,13 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     return CommonScaffold(
       body: CustomScrollView(
         slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverToBoxAdapter(
-              child: generateSectionV3(
-                title: appLocalizations.prerequisites,
-                items: [
-                  if (system.isAndroid)
-                    DecorationListItem(
-                      minVerticalPadding: 8,
-                      title: Text(appLocalizations.ignoreBatteryOptimization),
-                      subtitle: Text(appLocalizations.batteryOptimizationDesc),
-                      trailing: isLoading
-                          ? const SizedBox(
-                              width: 100,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  SizedBox.square(
-                                    dimension: 32,
-                                    child: CommonCircleLoading(),
-                                  ),
-                                ],
-                              ),
-                            )
-                          : Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 8,
-                              children: [
-                                InfoMessageButton(
-                                  message: appLocalizations
-                                      .batteryOptimizationStatusTip,
-                                ),
-                                CommonMinFilledButtonTheme(
-                                  child: FilledButton(
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor:
-                                          batteryOptimizationDisable
-                                          ? null
-                                          : context.colorScheme.error,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                      ),
-                                      minimumSize: const Size(80, 40),
-                                    ),
-                                    onPressed:
-                                        _handleOpenBatteryOptimizationSettings,
-                                    child: Text(
-                                      batteryOptimizationDisable
-                                          ? appLocalizations.authorized
-                                          : appLocalizations.tapToAuthorize,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                    ),
-                  if (system.isAndroid || system.isMacOS)
+          if (system.isAndroid || system.isMacOS)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverToBoxAdapter(
+                child: generateSectionV3(
+                  title: appLocalizations.prerequisites,
+                  items: [
                     DecorationListItem(
                       minVerticalPadding: 8,
                       title: Text(appLocalizations.locationPermission),
@@ -268,10 +201,10 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
                         ),
                       ),
                     ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverToBoxAdapter(

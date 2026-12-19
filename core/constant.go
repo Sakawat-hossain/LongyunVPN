@@ -19,6 +19,7 @@ type InitParams struct {
 type SetupParams struct {
 	SelectedMap map[string]string `json:"selected-map"`
 	TestURL     string            `json:"test-url"`
+	BlockQuic   bool              `json:"block-quic"`
 }
 
 type UpdateParams struct {
@@ -30,6 +31,7 @@ type UpdateParams struct {
 	LogLevel           *log.LogLevel      `json:"log-level"`
 	IPv6               *bool              `json:"ipv6"`
 	Sniffing           *bool              `json:"sniffing"`
+	BlockQuic          *bool              `json:"block-quic"`
 	TCPConcurrent      *bool              `json:"tcp-concurrent"`
 	ExternalController *string            `json:"external-controller"`
 	Interface          *string            `json:"interface-name"`
@@ -39,13 +41,15 @@ type UpdateParams struct {
 }
 
 type tunSchema struct {
-	Enable       bool               `yaml:"enable" json:"enable"`
-	Device       *string            `yaml:"device" json:"device"`
-	Stack        *constant.TUNStack `yaml:"stack" json:"stack"`
-	DNSHijack    *[]string          `yaml:"dns-hijack" json:"dns-hijack"`
-	AutoRoute    *bool              `yaml:"auto-route" json:"auto-route"`
-	StrictRoute  *bool              `yaml:"strict-route" json:"strict-route"`
-	RouteAddress *[]netip.Prefix    `yaml:"route-address" json:"route-address,omitempty"`
+	Enable              bool               `yaml:"enable" json:"enable"`
+	Device              *string            `yaml:"device" json:"device"`
+	Stack               *constant.TUNStack `yaml:"stack" json:"stack"`
+	DNSHijack           *[]string          `yaml:"dns-hijack" json:"dns-hijack"`
+	AutoRoute           *bool              `yaml:"auto-route" json:"auto-route"`
+	AutoDetectInterface *bool              `yaml:"auto-detect-interface" json:"auto-detect-interface,omitempty"`
+	StrictRoute         *bool              `yaml:"strict-route" json:"strict-route"`
+	RouteAddress        *[]netip.Prefix    `yaml:"route-address" json:"route-address,omitempty"`
+	RouteExcludeAddress *[]netip.Prefix    `yaml:"route-exclude-address" json:"route-exclude-address,omitempty"`
 }
 
 type ChangeProxyParams struct {

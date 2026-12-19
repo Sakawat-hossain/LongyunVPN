@@ -167,7 +167,7 @@ bool isRealServerNode(String name) {
 List<Proxy> realServerNodes(List<Proxy> proxies) =>
     proxies.where((proxy) => isRealServerNode(proxy.name)).toList();
 
-/// Built-in pseudo proxies that Quick Connect must never select as "fastest".
+/// Built-in pseudo proxies that must not be treated as real server nodes.
 const _quickConnectExclude = {
   'DIRECT',
   'REJECT',
@@ -176,6 +176,72 @@ const _quickConnectExclude = {
   'COMPATIBLE',
   'GLOBAL',
 };
+
+/// Returns whether [name] is a Clash built-in pseudo proxy (`DIRECT`, `REJECT`,
+/// etc.) rather than a selectable VPN server node.
+bool isBuiltInProxyName(String name) =>
+    _quickConnectExclude.contains(name.trim().toUpperCase());
+
+/// The selectable server nodes in [proxies], excluding both panel info rows
+/// and Clash built-in pseudo proxies (`DIRECT`, `REJECT`, `GLOBAL`, ...).
+List<Proxy> selectableServerNodes(List<Proxy> proxies) => proxies
+    .where(
+      (proxy) =>
+          isRealServerNode(proxy.name) && !isBuiltInProxyName(proxy.name),
+    )
+    .toList();
+
+/// Resolves the target proxy name to keep Mihomo's `GLOBAL` selector pointed at
+/// so switching to Global Mode (or desktop Split Tunnel `include`) never
+/// silently falls back to `DIRECT`.
+String? resolveGlobalTargetProxy({
+  required List<Group> groups,
+  required Map<String, String> selectedMap,
+  String? preferredGroupName,
+}) {
+  final globalGroup = groups.getGroup(GroupName.GLOBAL.name);
+  if (globalGroup == null) return null;
+  final globalNames = globalGroup.all.map((p) => p.name).toSet();
+
+  final currentGlobal = selectedMap[GroupName.GLOBAL.name]?.trim() ?? '';
+  if (currentGlobal.isNotEmpty &&
+      !isBuiltInProxyName(currentGlobal) &&
+      isRealServerNode(currentGlobal) &&
+      globalNames.contains(currentGlobal)) {
+    return currentGlobal;
+  }
+
+  Group? candidateGroup;
+  if (preferredGroupName != null &&
+      preferredGroupName.isNotEmpty &&
+      preferredGroupName != GroupName.GLOBAL.name) {
+    candidateGroup = groups.getGroup(preferredGroupName);
+  }
+  candidateGroup ??= groups
+      .where((g) => g.name != GroupName.GLOBAL.name && g.hidden == false)
+      .firstOrNull;
+
+  if (candidateGroup != null) {
+    final resolved = computeRealSelectedProxyState(
+      candidateGroup.name,
+      groups: groups,
+      selectedMap: selectedMap,
+    ).proxyName.trim();
+    if (resolved.isNotEmpty &&
+        !isBuiltInProxyName(resolved) &&
+        isRealServerNode(resolved) &&
+        globalNames.contains(resolved)) {
+      return resolved;
+    }
+    if (!isBuiltInProxyName(candidateGroup.name) &&
+        globalNames.contains(candidateGroup.name)) {
+      return candidateGroup.name;
+    }
+  }
+
+  final fallbackNodes = selectableServerNodes(globalGroup.all);
+  return fallbackNodes.firstOrNull?.name;
+}
 
 /// The name of the fastest proxy in [proxies] — the lowest *positive* delay per
 /// [delayOf] — skipping [exclude]d names. Null when none has a usable latency.

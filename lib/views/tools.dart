@@ -59,95 +59,20 @@ Widget _buildMoreToolsNavList(
   );
 }
 
-class _MoreToolsOtherSection extends ConsumerWidget {
-  final bool enableDeveloperMode;
-
-  const _MoreToolsOtherSection({required this.enableDeveloperMode});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final navigationItems = ref
-        .watch(moreToolsSelectorStateProvider)
-        .navigationItems
-        .where(
-          (item) =>
-              !(isPlayStoreDistribution && item.label == PageLabel.invite),
-        )
-        .toList();
-    return Column(
-      children: [
-        ListHeader(title: context.appLocalizations.other),
-        if (navigationItems.isNotEmpty) ...[
-          _buildMoreToolsNavList(context, navigationItems),
-          const Divider(height: 0),
-        ],
-        const _PrivacyPolicyItem(),
-        const Divider(height: 0),
-        const _TermsOfServiceItem(),
-        const Divider(height: 0),
-        const _DisclaimerItem(),
-        if (enableDeveloperMode) ...[
-          const Divider(height: 0),
-          const _DeveloperItem(),
-        ],
-      ],
-    );
-  }
-}
-
-class ToolsView extends ConsumerStatefulWidget {
+/// Legacy alias kept so any deep reference opens the unified [SettingsView].
+class ToolsView extends StatelessWidget {
   const ToolsView({super.key});
 
   @override
-  ConsumerState<ToolsView> createState() => _ToolViewState();
+  Widget build(BuildContext context) => const SettingsView();
 }
 
-class _ToolViewState extends ConsumerState<ToolsView> {
-  // About (was "More"): the app info entry.
-  List<Widget> _getAboutList() {
-    return generateSection(
-      title: context.appLocalizations.about,
-      items: [const _InfoItem()],
-      isFirst: true,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final vm2 = ref.watch(
-      appSettingProvider.select(
-        (state) => VM2(state.locale, state.developerMode),
-      ),
-    );
-    final items = [
-      ..._getAboutList(),
-      _MoreToolsOtherSection(enableDeveloperMode: vm2.b),
-      // Update check + community links sit at the very bottom of the page.
-      const AboutLinks(),
-    ];
-    return CommonScaffold(
-      title: context.appLocalizations.tools,
-      body: ListView.builder(
-        key: toolsStoreKey,
-        itemCount: items.length,
-        itemBuilder: (_, index) => items[index],
-        padding: const EdgeInsets.only(bottom: 20),
-      ),
-    );
-  }
-}
-
-/// Settings page.
-///
-/// Desktop reaches this from the Home toolbar; mobile uses it directly as the
-/// 5th bottom tab and appends the mobile-only tools, disclaimer, and about
-/// sections below the core settings list.
+/// Unified Settings page used on both Desktop (sidebar) and Mobile (5th tab).
 class SettingsView extends ConsumerWidget {
   const SettingsView({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isMobile = ref.watch(isMobileViewProvider);
     final l = context.appLocalizations;
     final developerMode = ref.watch(
       appSettingProvider.select((state) => state.developerMode),
@@ -215,7 +140,7 @@ class SettingsView extends ConsumerWidget {
           _SettingsGroupCard(
             items: [
               ...diagnosticsItems,
-              if (isMobile && moreItems.isNotEmpty)
+              if (moreItems.isNotEmpty)
                 _buildMoreToolsNavList(
                   context,
                   moreItems,
@@ -226,17 +151,15 @@ class SettingsView extends ConsumerWidget {
           const SizedBox(height: 16),
           _SettingsSectionHeader(title: l.legalAndPrivacy),
           _SettingsGroupCard(items: legalItems),
-          if (isMobile) ...[
-            const SizedBox(height: 16),
-            _SettingsSectionHeader(title: l.about),
-            const _SettingsGroupCard(
-              radius: 20,
-              items: [
-                _InfoItem(),
-                AboutLinks(),
-              ],
-            ),
-          ],
+          const SizedBox(height: 16),
+          _SettingsSectionHeader(title: l.about),
+          const _SettingsGroupCard(
+            radius: 20,
+            items: [
+              _InfoItem(),
+              AboutLinks(),
+            ],
+          ),
         ],
       ),
     );

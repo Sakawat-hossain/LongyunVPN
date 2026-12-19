@@ -61,6 +61,31 @@ NavigationItemsState navigationItemsState(Ref ref) {
   );
 }
 
+/// Resolves the effective `find-process-mode` sent to Mihomo core.
+///
+/// Desktop caps `always` at `strict` to avoid per-connection TCP-table scans,
+/// and promotes `off` to `strict` whenever desktop Split Tunnel rules are
+/// active so `PROCESS-NAME` rules continue to match.
+FindProcessMode resolveEffectiveFindProcessMode({
+  required FindProcessMode configured,
+  required SplitTunnelProps splitTunnel,
+  required bool isDesktop,
+}) {
+  if (!isDesktop) return configured;
+  var effective = configured == FindProcessMode.always
+      ? FindProcessMode.strict
+      : configured;
+  final hasProcesses = splitTunnel.processList.any(
+    (item) => item.trim().isNotEmpty,
+  );
+  if (splitTunnel.mode != SplitTunnelMode.off &&
+      hasProcesses &&
+      effective == FindProcessMode.off) {
+    effective = FindProcessMode.strict;
+  }
+  return effective;
+}
+
 @riverpod
 NavigationItemsState currentNavigationItemsState(Ref ref) {
   final viewWidth = ref.watch(viewWidthProvider);
@@ -72,6 +97,10 @@ NavigationItemsState currentNavigationItemsState(Ref ref) {
   return NavigationItemsState(
     value: navigationItemsState.value
         .where((element) => element.modes.contains(navigationItemMode))
+        .where(
+          (element) =>
+              !(isPlayStoreDistribution && element.label == PageLabel.invite),
+        )
         .toList(),
   );
 }
@@ -86,16 +115,57 @@ UpdateParams updateParams(Ref ref) {
       (state) => UpdateParams(
         tun: state.tun.getRealTun(routeMode),
         allowLan: state.allowLan,
-        findProcessMode: state.findProcessMode,
+        findProcessMode: resolveEffectiveFindProcessMode(
+          configured: state.findProcessMode,
+          splitTunnel: state.splitTunnel,
+          isDesktop: system.isDesktop,
+        ),
         mode: state.mode,
         logLevel: state.logLevel,
         ipv6: state.ipv6,
+        blockQuic: state.blockQuic,
         tcpConcurrent: state.tcpConcurrent,
         externalController: state.externalController,
         unifiedDelay: state.unifiedDelay,
         mixedPort: state.mixedPort,
       ),
     ),
+  );
+}
+
+@riverpod
+int coreProfileReloadKey(Ref ref) {
+  final overrideDns = ref.watch(overrideDnsProvider);
+  final appendSystemDns = ref.watch(
+    networkSettingProvider.select((state) => state.appendSystemDns),
+  );
+  final globalRules = ref.watch(globalRulesProvider).value ?? const <Rule>[];
+  final clashKey = ref.watch(
+    patchClashConfigProvider.select(
+      (state) => Object.hash(
+        state.dns,
+        state.keepAliveInterval,
+        Object.hashAllUnordered(
+          state.hosts.entries.map((e) => Object.hash(e.key, e.value)),
+        ),
+        state.globalUa,
+        state.geodataLoader,
+        state.geoXUrl,
+        state.port,
+        state.socksPort,
+        state.redirPort,
+        state.tproxyPort,
+        state.ipv6,
+        state.splitTunnel,
+        state.blockQuic,
+      ),
+    ),
+  );
+  return Object.hash(
+    overrideDns,
+    appendSystemDns,
+    Object.hashAll(globalRules.map((r) => Object.hash(r.id, r.rawValue))),
+    clashKey,
   );
 }
 
@@ -168,10 +238,24 @@ TrayTitleState trayTitleState(Ref ref) {
 @riverpod
 VpnState vpnState(Ref ref) {
   final vpnProps = ref.watch(vpnSettingProvider);
-  final stack = ref.watch(
-    patchClashConfigProvider.select((state) => state.tun.stack),
+  final clashVm = ref.watch(
+    patchClashConfigProvider.select(
+      (state) => VM3(state.tun.stack, state.mixedPort, state.tun.routeAddress),
+    ),
   );
-  return VpnState(stack: stack, vpnProps: vpnProps);
+  final netVm = ref.watch(
+    networkSettingProvider.select(
+      (state) => VM2(state.routeMode, state.bypassDomain),
+    ),
+  );
+  return VpnState(
+    stack: clashVm.a,
+    vpnProps: vpnProps,
+    mixedPort: clashVm.b,
+    routeMode: netVm.a,
+    routeAddress: clashVm.c,
+    bypassDomain: netVm.b,
+  );
 }
 
 @riverpod

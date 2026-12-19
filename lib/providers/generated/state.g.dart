@@ -146,7 +146,7 @@ final class CurrentNavigationItemsStateProvider
 }
 
 String _$currentNavigationItemsStateHash() =>
-    r'06fbdc194f4527b945695fe3b72b16e0585fa440';
+    r'08bbb58149339da443f2ef09e3bd19fb4b74ec29';
 
 @ProviderFor(updateParams)
 final updateParamsProvider = UpdateParamsProvider._();
@@ -187,7 +187,49 @@ final class UpdateParamsProvider
   }
 }
 
-String _$updateParamsHash() => r'012df72ab0e769a51c573f4692031506d7b1f1b4';
+String _$updateParamsHash() => r'abc5271898fc86a27a8acff15f0739cc4facf408';
+
+@ProviderFor(coreProfileReloadKey)
+final coreProfileReloadKeyProvider = CoreProfileReloadKeyProvider._();
+
+final class CoreProfileReloadKeyProvider
+    extends $FunctionalProvider<int, int, int>
+    with $Provider<int> {
+  CoreProfileReloadKeyProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'coreProfileReloadKeyProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$coreProfileReloadKeyHash();
+
+  @$internal
+  @override
+  $ProviderElement<int> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  int create(Ref ref) {
+    return coreProfileReloadKey(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(int value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<int>(value),
+    );
+  }
+}
+
+String _$coreProfileReloadKeyHash() =>
+    r'9722dc3d6b4b756bb5aa52a23d0b7e1022e1e2d7';
 
 @ProviderFor(proxyState)
 final proxyStateProvider = ProxyStateProvider._();
@@ -351,7 +393,7 @@ final class VpnStateProvider
   }
 }
 
-String _$vpnStateHash() => r'128ddad03ce045ad1f8204e47aec3cb6cfa29f6e';
+String _$vpnStateHash() => r'48f5950e2322ce5086d1335b328f78b181cb5cdf';
 
 @ProviderFor(navigationState)
 final navigationStateProvider = NavigationStateProvider._();

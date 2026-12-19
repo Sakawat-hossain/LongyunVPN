@@ -105,6 +105,14 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
     private fun networkPriority(entry: Map.Entry<Network, NetworkInfo>): Int {
         val capabilities = entry.value.capabilities
             ?: connectivity?.getNetworkCapabilities(entry.key)
+        val validationPenalty =
+            if (capabilities != null &&
+                !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            ) {
+                50
+            } else {
+                0
+            }
         return when {
             capabilities == null -> 100
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> 90
@@ -119,7 +127,7 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
                 capabilities.hasTransport(TRANSPORT_SATELLITE) -> 5
 
             else -> 20
-        } + entry.value.priorityPenalty
+        } + validationPenalty + entry.value.priorityPenalty
     }
 
     /**

@@ -4,6 +4,7 @@ part of '../action.dart';
 class SetupAction extends _$SetupAction {
   Timer? _updateTimer;
   DateTime? startTime;
+  String? _lastRuleGroupName;
 
   bool get isStart => startTime != null && startTime!.isBeforeNow;
 
@@ -15,7 +16,14 @@ class SetupAction extends _$SetupAction {
     final testUrl = ref.read(
       appSettingProvider.select((state) => state.testUrl),
     );
-    return SetupParams(selectedMap: selectedMap, testUrl: testUrl);
+    final blockQuic = ref.read(
+      patchClashConfigProvider.select((state) => state.blockQuic),
+    );
+    return SetupParams(
+      selectedMap: selectedMap,
+      testUrl: testUrl,
+      blockQuic: blockQuic,
+    );
   }
 
   void fullSetup() {
@@ -211,17 +219,27 @@ class SetupAction extends _$SetupAction {
   }
 
   Future<void> updateConfigDebounce() async {
-    debouncer.call(FunctionTag.updateConfig, () async {
-      await globalState.safeRun(() async {
-        final updateParams = ref.read(updateParamsProvider);
-        final res = await _requestAdmin(updateParams.tun.enable);
-        if (res.isError) return;
-        final realTunEnable = ref.read(realTunEnableProvider);
-        final message = await coreController.updateConfig(
-          updateParams.copyWith.tun(enable: realTunEnable),
-        );
-        if (message.isNotEmpty) throw message;
-      });
+    debouncer.call(FunctionTag.updateConfig, updateConfigNow);
+  }
+
+  Future<void> updateConfigNow({bool closeActiveConnections = false}) async {
+    await globalState.safeRun(() async {
+      final updateParams = ref.read(updateParamsProvider);
+      final res = await _requestAdmin(updateParams.tun.enable);
+      if (res.isError) return;
+      final realTunEnable = res.data ?? false;
+      final message = await coreController.updateConfig(
+        updateParams.copyWith.tun(enable: realTunEnable),
+      );
+      if (message.isNotEmpty) throw message;
+      if (closeActiveConnections) {
+        if (ref.read(appSettingProvider).closeConnections) {
+          await coreController.closeConnections();
+        } else {
+          await coreController.resetConnections();
+        }
+        ref.read(checkIpNumProvider.notifier).add();
+      }
     });
   }
 
@@ -242,15 +260,68 @@ class SetupAction extends _$SetupAction {
   }
 
   void changeMode(Mode mode) {
+    final currentMode = ref.read(patchClashConfigProvider).mode;
+    final currentGroup = ref.read(currentProfileProvider)?.currentGroupName;
+    if (currentMode == Mode.rule &&
+        currentGroup != null &&
+        currentGroup.isNotEmpty &&
+        currentGroup != GroupName.GLOBAL.name) {
+      _lastRuleGroupName = currentGroup;
+    }
+
+    final proxiesAction = ref.read(proxiesActionProvider.notifier);
+    if (mode == Mode.global) {
+      final groups = ref.read(groupsProvider);
+      final selectedMap = ref.read(selectedMapProvider);
+      final target = resolveGlobalTargetProxy(
+        groups: groups,
+        selectedMap: selectedMap,
+        preferredGroupName: _lastRuleGroupName ?? currentGroup,
+      );
+      if (target != null && target.isNotEmpty) {
+        final currentGlobal = selectedMap[GroupName.GLOBAL.name] ?? '';
+        if (currentGlobal != target) {
+          ref
+              .read(profilesActionProvider.notifier)
+              .updateCurrentSelectedMap(GroupName.GLOBAL.name, target);
+          unawaited(
+            Future.sync(
+              () => coreController.changeProxy(
+                ChangeProxyParams(
+                  groupName: GroupName.GLOBAL.name,
+                  proxyName: target,
+                ),
+              ),
+            ),
+          );
+        }
+      }
+      proxiesAction.updateCurrentGroupName(GroupName.GLOBAL.name);
+    } else if (mode == Mode.rule) {
+      final groups = ref.read(groupsProvider);
+      final restoreCandidate = _lastRuleGroupName;
+      final restored =
+          (restoreCandidate != null &&
+              groups.getGroup(restoreCandidate) != null &&
+              restoreCandidate != GroupName.GLOBAL.name)
+          ? restoreCandidate
+          : groups
+                .where(
+                  (g) => g.name != GroupName.GLOBAL.name && g.hidden == false,
+                )
+                .firstOrNull
+                ?.name;
+      if (restored != null && restored.isNotEmpty) {
+        proxiesAction.updateCurrentGroupName(restored);
+      }
+    }
+
     ref
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: mode));
-    if (mode == Mode.global) {
-      ref
-          .read(proxiesActionProvider.notifier)
-          .updateCurrentGroupName(GroupName.GLOBAL.name);
+    if (currentMode == mode) {
+      ref.read(checkIpNumProvider.notifier).add();
     }
-    ref.read(checkIpNumProvider.notifier).add();
   }
 
   void autoApplyProfile() {
@@ -349,6 +420,18 @@ class SetupAction extends _$SetupAction {
           break;
         case AuthorizeCode.error:
           enableTun = false;
+          if (ref.read(patchClashConfigProvider).tun.enable) {
+            ref
+                .read(patchClashConfigProvider.notifier)
+                .update((state) => state.copyWith.tun(enable: false));
+          }
+          if (system.isDesktop &&
+              ref.read(isStartProvider) &&
+              !ref.read(networkSettingProvider).systemProxy) {
+            ref
+                .read(networkSettingProvider.notifier)
+                .update((state) => state.copyWith(systemProxy: true));
+          }
           break;
       }
     }
@@ -372,7 +455,7 @@ class SetupAction extends _$SetupAction {
     final patchConfig = ref.read(patchClashConfigProvider);
     final res = await _requestAdmin(patchConfig.tun.enable);
     if (res.isError) return;
-    final realTunEnable = ref.read(realTunEnableProvider);
+    final realTunEnable = res.data ?? false;
     final realPatchConfig = patchConfig.copyWith.tun(enable: realTunEnable);
     final setupState = await ref.read(setupStateProvider(profile?.id).future);
     if (system.isAndroid) {

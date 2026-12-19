@@ -10,6 +10,7 @@ abstract class SetupParams with _$SetupParams {
   const factory SetupParams({
     @JsonKey(name: 'selected-map') required Map<String, String> selectedMap,
     @JsonKey(name: 'test-url') required String testUrl,
+    @JsonKey(name: 'block-quic') @Default(true) bool blockQuic,
   }) = _SetupParams;
 
   factory SetupParams.fromJson(Map<String, dynamic> json) =>
@@ -27,6 +28,7 @@ abstract class UpdateParams with _$UpdateParams {
     required Mode mode,
     @JsonKey(name: 'log-level') required LogLevel logLevel,
     required bool ipv6,
+    @JsonKey(name: 'block-quic') @Default(true) bool blockQuic,
     @JsonKey(name: 'tcp-concurrent') required bool tcpConcurrent,
     @JsonKey(name: 'external-controller')
     required ExternalControllerStatus externalController,

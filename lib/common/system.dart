@@ -379,6 +379,7 @@ class MacOS {
   static MacOS? _instance;
 
   List<String>? originDns;
+  String? _activeDnsServiceName;
 
   MacOS._internal();
 
@@ -448,31 +449,38 @@ class MacOS {
   }
 
   Future<void> updateDns(bool restore) async {
-    final serviceName = await defaultServiceName;
+    final serviceName = restore
+        ? (_activeDnsServiceName ?? await defaultServiceName)
+        : await defaultServiceName;
     if (serviceName == null) {
       return;
     }
-    const needAddDns = '223.5.5.5';
+    const tunDnsServer = '198.18.0.2';
     List<String>? nextDns;
     if (restore) {
       nextDns = originDns ?? await preferences.getMacosOriginDns();
       if (nextDns == null) {
         final current = await systemDns;
-        if (current != null && current.contains(needAddDns)) {
-          nextDns = current.where((d) => d != needAddDns).toList();
+        if (current != null && current.contains(tunDnsServer)) {
+          nextDns = current.where((d) => d != tunDnsServer).toList();
         }
       }
       await preferences.setMacosOriginDns(null);
+      _activeDnsServiceName = null;
     } else {
       final original = await systemDns;
       if (original == null) {
         return;
       }
-      if (original.contains(needAddDns)) {
+      if (original.length == 1 && original.first == tunDnsServer) {
+        _activeDnsServiceName = serviceName;
         return;
       }
+      _activeDnsServiceName = serviceName;
       await preferences.setMacosOriginDns(original);
-      nextDns = List<String>.from(original)..add(needAddDns);
+      // Replace router DNS with the TUN virtual DNS address so queries cannot
+      // leak directly to the LAN router ahead of the tunnel.
+      nextDns = [tunDnsServer];
     }
     if (nextDns == null) {
       return;

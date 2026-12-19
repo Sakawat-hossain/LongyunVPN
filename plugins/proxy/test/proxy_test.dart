@@ -23,6 +23,11 @@ void main() {
 
       expect(portCommands, hasLength(3));
       expect(hostCommands, hasLength(3));
+      // Manual mode must be enabled last so apps never see partial config.
+      expect(
+        commands.last.args,
+        ['set', 'org.gnome.system.proxy', 'mode', 'manual'],
+      );
       expect(
         commands
             .singleWhere(
@@ -113,6 +118,11 @@ void main() {
       expect(commands.map((command) => command.executable).toSet(), {
         'kwriteconfig6',
       });
+      // ProxyType=1 must be written last.
+      expect(commands.last.args.sublist(commands.last.args.length - 2), [
+        'ProxyType',
+        '1',
+      ]);
     });
 
     test('falls back to kwriteconfig5 for KDE when kwriteconfig6 is missing',
@@ -247,9 +257,36 @@ Authenticated Proxy Enabled: 0
       expect(fake.writes, [
         '/usr/sbin/networksetup -setwebproxystate Wi-Fi off',
         '/usr/sbin/networksetup -setsecurewebproxystate Wi-Fi off',
-        '/usr/sbin/networksetup -setproxybypassdomains Wi-Fi Empty',
+        '/usr/sbin/networksetup -setproxybypassdomains Wi-Fi *.local 169.254/16',
       ]);
       expect(fake.writes.any((w) => w.contains('autoproxy')), isFalse);
+    });
+
+    test('normalizes Windows IPv4 globs to CIDR and strips <local> for POSIX',
+        () {
+      final normalized = Proxy.normalizeBypassDomainsForPosix([
+        'localhost',
+        '*.local',
+        '127.*',
+        '10.*',
+        '169.254.*',
+        '172.16.*',
+        '172.20.*',
+        '172.31.*',
+        '192.168.*',
+        '<local>',
+        '::1',
+      ]);
+      expect(normalized, [
+        'localhost',
+        '*.local',
+        '127.0.0.0/8',
+        '10.0.0.0/8',
+        '169.254.0.0/16',
+        '172.16.0.0/12',
+        '192.168.0.0/16',
+        '::1',
+      ]);
     });
 
     test('macOS: a failed query counts as not ours', () async {

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/plugins/app.dart';
+import 'package:longyunvpn/providers/action.dart';
 import 'package:longyunvpn/providers/app.dart';
 import 'package:longyunvpn/providers/config.dart';
 import 'package:longyunvpn/state.dart';
@@ -339,6 +340,9 @@ class DesktopKillSwitchItem extends ConsumerWidget {
           ref
               .read(patchClashConfigProvider.notifier)
               .update((state) => state.copyWith.tun(strictRoute: value));
+          if (value && !ref.read(patchClashConfigProvider).tun.enable) {
+            ref.read(systemActionProvider.notifier).setTun(true);
+          }
         },
       ),
     );
@@ -358,7 +362,7 @@ class ApplicationSettingView extends StatelessWidget {
       ],
       const AutoRunItem(),
       if (system.isAndroid) ...[const HiddenItem()],
-      const AnimateTabItem(),
+      if (!system.isDesktop) const AnimateTabItem(),
       const OpenLogsItem(),
       const CloseConnectionsItem(),
       const UsageItem(),

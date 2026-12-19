@@ -20,7 +20,7 @@ final class RealTunEnableProvider
         argument: null,
         retry: null,
         name: r'realTunEnableProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -41,7 +41,7 @@ final class RealTunEnableProvider
   }
 }
 
-String _$realTunEnableHash() => r'f2c88f5031d1f97665c10f70121082c4f6d6c99d';
+String _$realTunEnableHash() => r'26ba5bc8e202658b14c382419f5b9b8ea946479b';
 
 abstract class _$RealTunEnable extends $Notifier<bool> {
   bool build();
@@ -92,7 +92,7 @@ final class LogsProvider extends $NotifierProvider<Logs, FixedList<Log>> {
   }
 }
 
-String _$logsHash() => r'0a5a2292e4e20d64f3c0d7fb72c44eba329726fe';
+String _$logsHash() => r'bcb2aa26b78c7e026067c04f5b6dddb652ebea76';
 
 abstract class _$Logs extends $Notifier<FixedList<Log>> {
   FixedList<Log> build();

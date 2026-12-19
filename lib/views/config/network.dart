@@ -370,19 +370,17 @@ class NetworkListView extends StatelessWidget {
             const VpnSystemProxyItem(),
             const BypassDomainItem(),
             const AllowBypassItem(),
-            const Ipv6Item(),
             const DNSHijackingItem(),
           ],
         ),
       if (system.isDesktop)
         ...generateSection(
           title: appLocalizations.system,
-          items: [const SystemProxyItem(), const BypassDomainItem()],
+          items: [const BypassDomainItem()],
         ),
       ...generateSection(
         title: appLocalizations.options,
         items: [
-          if (system.isDesktop) const TUNItem(),
           if (system.isMacOS) const AutoSetSystemDnsItem(),
           const TunStackItem(),
           const BlockQuicItem(),

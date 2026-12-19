@@ -25,11 +25,6 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    ref.listenManual(checkIpProvider, (prev, next) {
-      if (prev != next && next.a && next.c) {
-        ref.read(networkDetectionProvider.notifier).startCheck();
-      }
-    });
     ref.listenManual(configProvider, (prev, next) {
       if (prev != next) {
         globalState.rootRef
@@ -208,21 +203,6 @@ class AppSidebarContainer extends ConsumerWidget {
         .toPage(pageLabel);
   }
 
-  Future<void> _handleLogout(BuildContext context, WidgetRef ref) async {
-    final l = context.appLocalizations;
-    final confirmed = await globalState.showMessage(
-      title: l.logOut,
-      message: TextSpan(text: l.logOutConfirm),
-    );
-    if (confirmed != true) return;
-    final url = ref.read(authProvider).subscribeInfo?.subscribeUrl;
-    if (url != null && url.isNotEmpty) {
-      await ref.read(profilesActionProvider.notifier).removeProfilesForUrl(url);
-    }
-    ref.invalidate(premiumProvider);
-    await ref.read(authProvider.notifier).logout();
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final navigationState = ref.watch(navigationStateProvider);
@@ -233,13 +213,6 @@ class AppSidebarContainer extends ConsumerWidget {
     }
     final currentIndex = navigationState.currentIndex;
     final showLabel = ref.watch(appSettingProvider).showLabel;
-    final themeMode = ref.watch(
-      themeSettingProvider.select((state) => state.themeMode),
-    );
-    final isDark =
-        themeMode == ThemeMode.dark ||
-        (themeMode == ThemeMode.system &&
-            Theme.brightnessOf(context) == Brightness.dark);
     final l = context.appLocalizations;
     final sidebarWidth = showLabel ? 212.0 : 72.0;
 
@@ -353,51 +326,6 @@ class AppSidebarContainer extends ConsumerWidget {
                           );
                         },
                       ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Divider(
-                      height: 1,
-                      color: context.colorScheme.outlineVariant.withValues(
-                        alpha: 0.35,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 14),
-                    child: Column(
-                      children: [
-                        _SidebarNavItem(
-                          icon: Icon(
-                            isDark
-                                ? Icons.dark_mode_outlined
-                                : Icons.wb_sunny_outlined,
-                          ),
-                          label: isDark ? l.dark : l.light,
-                          selected: false,
-                          showLabel: showLabel,
-                          onTap: () {
-                            ref
-                                .read(themeSettingProvider.notifier)
-                                .update(
-                                  (state) => state.copyWith(
-                                    themeMode: isDark
-                                        ? ThemeMode.light
-                                        : ThemeMode.dark,
-                                  ),
-                                );
-                          },
-                        ),
-                        const SizedBox(height: 3),
-                        _SidebarNavItem(
-                          icon: const Icon(Icons.logout_rounded),
-                          label: l.logOut,
-                          selected: false,
-                          showLabel: showLabel,
-                          onTap: () => _handleLogout(context, ref),
-                        ),
-                      ],
                     ),
                   ),
                 ],

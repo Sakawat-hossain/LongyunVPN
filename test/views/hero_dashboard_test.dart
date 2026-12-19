@@ -310,11 +310,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(tester.takeException(), isNull);
 
-      final settingsRect = tester.getRect(find.byIcon(Icons.tune_rounded));
-      expect(settingsRect.top, lessThan(kWindowCaptionHeight));
+      final bellRect = tester.getRect(
+        find.byIcon(Icons.notifications_none_rounded),
+      );
+      expect(bellRect.top, lessThan(kWindowCaptionHeight));
+      expect(find.byIcon(Icons.translate_rounded), findsNothing);
+      expect(find.byIcon(Icons.palette_outlined), findsNothing);
+      expect(find.byIcon(Icons.tune_rounded), findsNothing);
 
       final connectRect = tester.getRect(find.byType(HeroConnectButton));
-      expect(connectRect.top - settingsRect.bottom, greaterThanOrEqualTo(24));
+      expect(connectRect.top - bellRect.bottom, greaterThanOrEqualTo(24));
 
       final speedRect = tester.getRect(find.byType(HeroSpeedCards));
       expect(speedRect.bottom, greaterThan(560));
@@ -358,11 +363,11 @@ void main() {
       final titleRect = tester.getRect(find.text(appName));
       expect(titleRect.bottom, lessThanOrEqualTo(kWindowCaptionHeight + 2));
 
+      expect(find.byIcon(Icons.translate_rounded), findsNothing);
+      expect(find.byIcon(Icons.palette_outlined), findsNothing);
       expect(find.byIcon(Icons.tune_rounded), findsNothing);
       for (final icon in const [
-        Icons.translate_rounded,
-        Icons.card_giftcard_outlined,
-        Icons.palette_outlined,
+        Icons.redeem_rounded,
         Icons.notifications_none_rounded,
       ]) {
         final rect = tester.getRect(find.byIcon(icon));
@@ -417,7 +422,7 @@ void main() {
   );
 
   test(
-    'navigation uses Settings tab with gear icon on mobile while keeping Tools on desktop',
+    'navigation unifies Settings across mobile and desktop, retires Tools, and differentiates Invite icon',
     () {
       final allItems = navigation.getItems(hasProxies: true);
       final mobileItems = allItems
@@ -438,13 +443,13 @@ void main() {
       final desktopItems = allItems
           .where((item) => item.modes.contains(NavigationItemMode.desktop))
           .toList();
-      expect(desktopItems.any((e) => e.label == PageLabel.tools), isTrue);
-      expect(desktopItems.any((e) => e.label == PageLabel.settings), isFalse);
+      expect(desktopItems.any((e) => e.label == PageLabel.tools), isFalse);
+      expect(desktopItems.any((e) => e.label == PageLabel.settings), isTrue);
       expect(allItems.any((e) => e.label == PageLabel.profiles), isFalse);
-      final toolsItem = desktopItems.firstWhere(
-        (e) => e.label == PageLabel.tools,
+      final inviteItem = desktopItems.firstWhere(
+        (e) => e.label == PageLabel.invite,
       );
-      expect(toolsItem.icon.icon, Icons.build_outlined);
+      expect(inviteItem.icon.icon, Icons.group_add_outlined);
     },
   );
 
@@ -517,6 +522,10 @@ void main() {
       expect(find.text('Switch Node'), findsOneWidget);
       expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
 
+      final refreshBtn = tester.getRect(find.byType(FilledButton).at(0));
+      final switchBtn = tester.getRect(find.byType(FilledButton).at(1));
+      expect(refreshBtn.height, greaterThanOrEqualTo(34));
+      expect(switchBtn.height, greaterThanOrEqualTo(34));
       final refreshRect = tester.getRect(find.text('Refresh'));
       final switchRect = tester.getRect(find.text('Switch Node'));
       expect(refreshRect.bottom, lessThan(switchRect.top));
@@ -694,6 +703,10 @@ void main() {
       expect(find.text('GLOBAL'), findsNothing);
       expect(find.textContaining('Hysteria2 · Global · 218 ms'), findsOneWidget);
 
+      final refreshBtn = tester.getRect(find.byType(FilledButton).at(0));
+      final switchBtn = tester.getRect(find.byType(FilledButton).at(1));
+      expect(refreshBtn.height, greaterThanOrEqualTo(40));
+      expect(switchBtn.height, greaterThanOrEqualTo(40));
       final refreshRect = tester.getRect(find.text('Refresh'));
       final switchRect = tester.getRect(find.text('Switch Node'));
       expect(refreshRect.top, closeTo(switchRect.top, 2.0));
@@ -716,6 +729,8 @@ void main() {
 
       const testUrl = 'https://cp.cloudflare.com/generate_204';
       const nodes = [
+        Proxy(name: 'DIRECT', type: 'direct'),
+        Proxy(name: 'REJECT', type: 'reject'),
         Proxy(name: 'KR 韩国L02 | x2', type: 'vmess'),
         Proxy(name: 'JP 日本L01 | x2', type: 'vmess'),
         Proxy(name: 'USA 美国L06 | Reality | x1', type: 'vless'),
@@ -773,6 +788,8 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(ChoiceChip), findsNothing);
       expect(find.byType(ListTile), findsNothing);
+      expect(find.text('DIRECT'), findsNothing);
+      expect(find.text('REJECT'), findsNothing);
       expect(find.text('GLOBAL'), findsOneWidget);
       expect(find.text('LongyunVPN'), findsOneWidget);
       expect(find.text('Auto Select'), findsOneWidget);

@@ -250,7 +250,14 @@ class Ipv6Item extends ConsumerWidget {
         onChanged: (bool value) async {
           ref
               .read(patchClashConfigProvider.notifier)
-              .update((state) => state.copyWith(ipv6: value));
+              .update(
+                (state) => state.copyWith(ipv6: value).copyWith.dns(ipv6: value),
+              );
+          if (system.isAndroid) {
+            ref
+                .read(vpnSettingProvider.notifier)
+                .update((state) => state.copyWith(ipv6: value));
+          }
         },
       ),
     );

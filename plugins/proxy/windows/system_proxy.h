@@ -103,7 +103,8 @@ inline bool SetForConnection(INTERNET_PER_CONN_OPTION_LISTW &list,
 // The LAN connection, plus every dial-up/VPN entry, since each carries its own
 // proxy settings.
 inline bool ApplyToAllConnections(INTERNET_PER_CONN_OPTION_LISTW &list) {
-  bool success = SetForConnection(list, nullptr);
+  const bool lanSuccess = SetForConnection(list, nullptr);
+  bool success = lanSuccess;
 
   DWORD size = 0;
   DWORD count = 0;
@@ -118,11 +119,10 @@ inline bool ApplyToAllConnections(INTERNET_PER_CONN_OPTION_LISTW &list) {
       for (DWORD i = 0; i < count; i++) {
         success = SetForConnection(list, entries[i].szEntryName) && success;
       }
-    } else {
-      success = false;
     }
-  } else if (ret != ERROR_SUCCESS) {
-    success = false;
+    // If RAS enumeration fails (e.g. RasMan disabled on hardened Windows),
+    // treat it as non-fatal when the primary LAN connection succeeded so
+    // WriteRecord still persists for crash/uninstall cleanup.
   }
   return success;
 }

@@ -9,6 +9,8 @@ import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/database/database.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/models.dart';
+import 'package:longyunvpn/providers/state.dart'
+    show resolveEffectiveFindProcessMode;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' hide windows;
@@ -137,7 +139,7 @@ Future<VM2<String, String>> _makeRealProfileTask(
   // default, often 2h). A profile that deliberately sets an idle time keeps it.
   final idle = rawConfig['keep-alive-idle'];
   if (idle == null || idle == 0) {
-    rawConfig['keep-alive-idle'] = 900;
+    rawConfig['keep-alive-idle'] = 60;
   }
   rawConfig['mixed-port'] = realPatchConfig.mixedPort;
   rawConfig['port'] = realPatchConfig.port;
@@ -152,10 +154,11 @@ Future<VM2<String, String>> _makeRealProfileTask(
   // that persisted the old 'always' default before it was changed to 'strict'.
   final isDesktop =
       Platform.isWindows || Platform.isLinux || Platform.isMacOS;
-  final findProcessMode =
-      isDesktop && realPatchConfig.findProcessMode == FindProcessMode.always
-      ? FindProcessMode.strict
-      : realPatchConfig.findProcessMode;
+  final findProcessMode = resolveEffectiveFindProcessMode(
+    configured: realPatchConfig.findProcessMode,
+    splitTunnel: realPatchConfig.splitTunnel,
+    isDesktop: isDesktop,
+  );
   rawConfig['find-process-mode'] = findProcessMode.name;
   rawConfig['allow-lan'] = realPatchConfig.allowLan;
   rawConfig['mode'] = realPatchConfig.mode.name;
@@ -168,6 +171,12 @@ Future<VM2<String, String>> _makeRealProfileTask(
   rawConfig['tun']['stack'] = realPatchConfig.tun.stack.name;
   rawConfig['tun']['route-address'] = realPatchConfig.tun.routeAddress;
   rawConfig['tun']['auto-route'] = realPatchConfig.tun.autoRoute;
+  rawConfig['tun']['auto-detect-interface'] =
+      realPatchConfig.tun.autoDetectInterface;
+  if (realPatchConfig.tun.routeExcludeAddress.isNotEmpty) {
+    rawConfig['tun']['route-exclude-address'] =
+        realPatchConfig.tun.routeExcludeAddress;
+  }
   rawConfig['tun']['strict-route'] = realPatchConfig.tun.strictRoute;
   applyLinuxTunOffloadDefaults(
     rawConfig['tun'] as Map,
@@ -185,32 +194,7 @@ Future<VM2<String, String>> _makeRealProfileTask(
   // as "it used to be fast, now it isn't". A profile that sets its own mtu is
   // still respected, because nothing here overwrites it.
   rawConfig['geodata-loader'] = realPatchConfig.geodataLoader.name;
-  rawConfig['sniffer'] ??= {
-    'enable': true,
-    'override-destination': true,
-    'parse-pure-ip': true,
-    'force-dns-mapping': true,
-    'sniff': {
-      'HTTP': {
-        'ports': ['80', '8080-8880'],
-        'override-destination': true,
-      },
-      'TLS': {
-        'ports': ['443', '8443'],
-      },
-      'QUIC': {
-        'ports': ['443', '8443'],
-      },
-    },
-  };
-  if (rawConfig['sniffer']?['sniff'] != null) {
-    for (final value in (rawConfig['sniffer']?['sniff'] as Map).values) {
-      if (value['ports'] != null && value['ports'] is List) {
-        value['ports'] =
-            value['ports']?.map((item) => item.toString()).toList() ?? [];
-      }
-    }
-  }
+  applyDefaultSnifferIfDisabled(rawConfig);
   if (rawConfig['profile'] == null) {
     rawConfig['profile'] = {};
   }
@@ -294,6 +278,7 @@ Future<VM2<String, String>> _makeRealProfileTask(
       rawConfig['dns']['direct-nameserver'] = [...directNameserver, systemDns];
     }
   }
+  _mergeEssentialFakeIpFilters(rawConfig['dns']);
   List<String> rules = [];
   if (data.rules.isEmpty) {
     if (rawConfig['rules'] != null) {
@@ -343,43 +328,132 @@ Future<VM2<String, String>> _makeRealProfileTask(
     rawConfig['proxy-groups'] = data.proxyGroups;
   }
   applyProtocolAndFailoverDefaults(rawConfig);
-  rules = applyBlockQuicRule(rules, enabled: realPatchConfig.blockQuic);
-  // Split tunnel (desktop only): prepend PROCESS-NAME rules so the selected
-  // apps are routed around, or exclusively through, the VPN. These sit at the
-  // top so they win over the profile's own rules. Process matching needs the
-  // core to resolve connection owners, so make sure find-process-mode isn't
-  // 'off' when split tunnel is active.
   final splitTunnel = realPatchConfig.splitTunnel;
   final splitProcesses = splitTunnel.processList
       .map((item) => item.trim())
       .where((item) => item.isNotEmpty)
       .toList();
-  if (isDesktop &&
+  final hasSplitTunnel =
+      isDesktop &&
       splitTunnel.mode != SplitTunnelMode.off &&
-      splitProcesses.isNotEmpty) {
-    final splitRules = <String>[];
+      splitProcesses.isNotEmpty;
+  if (hasSplitTunnel) {
     if (splitTunnel.mode == SplitTunnelMode.exclude) {
-      for (final name in splitProcesses) {
-        splitRules.add('PROCESS-NAME,$name,DIRECT');
-      }
+      // Excluded apps bypass the VPN completely, so keep their direct QUIC
+      // ahead of blockQuicRule.
+      rules = applyBlockQuicRule(rules, enabled: realPatchConfig.blockQuic);
+      final excludeRules = [
+        for (final name in splitProcesses) 'PROCESS-NAME,$name,DIRECT',
+      ];
+      rules = [...excludeRules, ...rules];
     } else {
-      // include: only the listed apps are tunneled (via the built-in GLOBAL
-      // selector, which follows the user's selected proxy); the trailing
-      // MATCH,DIRECT sends everything else out untunneled before it can reach
-      // the profile's proxy rules.
-      for (final name in splitProcesses) {
-        splitRules.add('PROCESS-NAME,$name,GLOBAL');
-      }
-      splitRules.add('MATCH,DIRECT');
+      // Included apps use GLOBAL, so prepend blockQuicRule ahead of them so
+      // their proxied QUIC (UDP/443) is rejected too.
+      final includeRules = [
+        for (final name in splitProcesses) 'PROCESS-NAME,$name,GLOBAL',
+        'MATCH,DIRECT',
+      ];
+      rules = applyBlockQuicRule(
+        [...includeRules, ...rules],
+        enabled: realPatchConfig.blockQuic,
+      );
     }
     if (rawConfig['find-process-mode'] == FindProcessMode.off.name) {
       rawConfig['find-process-mode'] = FindProcessMode.strict.name;
     }
-    rules = [...splitRules, ...rules];
+  } else {
+    rules = applyBlockQuicRule(rules, enabled: realPatchConfig.blockQuic);
   }
   rawConfig['rules'] = rules;
   final yaml = await _encodeYaml(Map<String, dynamic>.from(rawConfig));
   return VM2(yaml, yaml.toMd5());
+}
+
+/// Ensures TLS/HTTP/QUIC sniffing is enabled when the profile/core returned the
+/// Go zero-value disabled stub (`{enable: false, sniff: {}}`). Preserves any
+/// profile that explicitly configured sniffer entries.
+void applyDefaultSnifferIfDisabled(Map<dynamic, dynamic> rawConfig) {
+  final existing = rawConfig['sniffer'];
+  final existingSniff = existing is Map ? existing['sniff'] : null;
+  final hasExplicitConfig =
+      existing is Map &&
+      (existing['enable'] == true ||
+          (existingSniff is Map && existingSniff.isNotEmpty));
+  if (!hasExplicitConfig) {
+    rawConfig['sniffer'] = {
+      'enable': true,
+      'override-destination': true,
+      'parse-pure-ip': true,
+      'force-dns-mapping': true,
+      'skip-domain': ['Mijia Cloud', '+.push.apple.com', 'dlg.io.mi.com'],
+      'sniff': {
+        'HTTP': {
+          'ports': ['80', '8080-8880'],
+          'override-destination': true,
+        },
+        'TLS': {
+          'ports': ['443', '8443'],
+        },
+        'QUIC': {
+          'ports': ['443', '8443'],
+        },
+      },
+    };
+  }
+  final sniffer = rawConfig['sniffer'];
+  if (sniffer is Map && sniffer['sniff'] is Map) {
+    final normalizedSniff = <String, dynamic>{};
+    for (final entry in (sniffer['sniff'] as Map).entries) {
+      final key = entry.key.toString();
+      final value = entry.value;
+      if (value is Map && value['ports'] is List) {
+        normalizedSniff[key] = <String, dynamic>{
+          ...Map<String, dynamic>.from(value),
+          'ports': (value['ports'] as List)
+              .map((item) => item.toString())
+              .toList(),
+        };
+      } else {
+        normalizedSniff[key] = value;
+      }
+    }
+    rawConfig['sniffer'] = <String, dynamic>{
+      ...Map<String, dynamic>.from(sniffer),
+      'sniff': normalizedSniff,
+    };
+  }
+}
+
+void _mergeEssentialFakeIpFilters(dynamic dnsConfig) {
+  if (dnsConfig is! Map) return;
+  if (dnsConfig['enable'] != true) return;
+  if (dnsConfig['enhanced-mode'] != 'fake-ip') return;
+  const essentials = [
+    'dns.msftncsi.com',
+    '+.msftncsi.com',
+    '+.msftconnecttest.com',
+    'captive.apple.com',
+    'connectivitycheck.gstatic.com',
+    '+.local',
+    '+.arpa',
+    '+.pool.ntp.org',
+    '+.stun.*.*',
+    '+.stun.*.*.*',
+  ];
+  final current = List<String>.from(
+    (dnsConfig['fake-ip-filter'] as List?)?.map((e) => e.toString()) ?? const [],
+  );
+  final seen = current.map((e) => e.toLowerCase()).toSet();
+  var changed = false;
+  for (final item in essentials) {
+    if (seen.add(item.toLowerCase())) {
+      current.add(item);
+      changed = true;
+    }
+  }
+  if (changed) {
+    dnsConfig['fake-ip-filter'] = current;
+  }
 }
 
 /// Enables TUN GSO offload on Linux desktop where sing-tun opens `/dev/net/tun`

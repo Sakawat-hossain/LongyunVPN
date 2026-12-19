@@ -51,6 +51,7 @@ class Proxy extends ProxyPlatform {
 
   final ProxyProcessRunner _processRunner;
   final ProxyExecutableChecker _executableChecker;
+  final Map<String, List<String>> _savedMacosBypassDomains = {};
 
   Proxy({
     ProxyProcessRunner? processRunner,
@@ -227,18 +228,80 @@ class Proxy extends ProxyPlatform {
     return text;
   }
 
+  static const List<String> _defaultMacosBypassDomains = [
+    '*.local',
+    '169.254/16',
+  ];
+
+  static final RegExp _rfc1918ClassBPattern = RegExp(
+    r'^172\.(1[6-9]|2[0-9]|3[0-1])\.\*$',
+  );
+
+  /// Normalizes bypass entries for POSIX proxy stacks (macOS CFNetwork,
+  /// GNOME gsettings, KDE kioslaverc) by converting Windows IPv4 globs to CIDR
+  /// notation and stripping `<local>`.
+  @visibleForTesting
+  static List<String> normalizeBypassDomainsForPosix(List<String> raw) {
+    final out = <String>[];
+    final seen = <String>{};
+    bool hasRfc1918ClassB = false;
+
+    void add(String entry) {
+      if (entry.isEmpty) return;
+      final key = entry.toLowerCase();
+      if (seen.add(key)) {
+        out.add(entry);
+      }
+    }
+
+    for (final item in raw) {
+      final trimmed = item.trim();
+      if (trimmed.isEmpty || trimmed.toLowerCase() == '<local>') {
+        continue;
+      }
+      if (trimmed == '127.*') {
+        add('127.0.0.0/8');
+      } else if (trimmed == '10.*') {
+        add('10.0.0.0/8');
+      } else if (trimmed == '169.254.*') {
+        add('169.254.0.0/16');
+      } else if (trimmed == '192.168.*') {
+        add('192.168.0.0/16');
+      } else if (_rfc1918ClassBPattern.hasMatch(trimmed)) {
+        if (!hasRfc1918ClassB) {
+          hasRfc1918ClassB = true;
+          add('172.16.0.0/12');
+        }
+      } else {
+        add(trimmed);
+      }
+    }
+    return out;
+  }
+
   Future<bool> _startProxyWithMacos(int port, List<String> bypassDomain) async {
     final devices = await _getNetworkDeviceListWithMacos();
-    final commands = devices.expand(
-      (dev) => _buildMacosStartCommands(
-        dev,
-        port,
-        bypassDomain,
-      ),
-    );
-    final applied = await _runCommands(commands);
-    if (applied) _appliedPort = port;
-    return applied;
+    final normalizedBypass = normalizeBypassDomainsForPosix(bypassDomain);
+    var anySucceeded = false;
+    for (final dev in devices) {
+      if (!_savedMacosBypassDomains.containsKey(dev)) {
+        final out = await _read(
+          '/usr/sbin/networksetup',
+          ['-getproxybypassdomains', dev],
+        );
+        if (out != null) {
+          _savedMacosBypassDomains[dev] = _parseMacosBypassDomains(out);
+        }
+      }
+      final ok = await _runCommands(
+        _buildMacosStartCommands(dev, port, normalizedBypass),
+      );
+      if (ok) {
+        anySucceeded = true;
+      }
+    }
+    if (anySucceeded) _appliedPort = port;
+    return anySucceeded;
   }
 
   @visibleForTesting
@@ -248,7 +311,8 @@ class Proxy extends ProxyPlatform {
       return true;
     }
     final devices = await _getNetworkDeviceListWithMacos();
-    final commands = <ProxyCommand>[];
+    var allCleared = true;
+    var touchedAny = false;
     for (final dev in devices) {
       final owned = <MacosProxyKind>[];
       for (final kind in MacosProxyKind.values) {
@@ -257,11 +321,36 @@ class Proxy extends ProxyPlatform {
           owned.add(kind);
         }
       }
-      commands.addAll(_buildMacosStopCommands(dev, owned));
+      if (owned.isEmpty) {
+        continue;
+      }
+      touchedAny = true;
+      final restoreBypass =
+          _savedMacosBypassDomains.remove(dev) ?? _defaultMacosBypassDomains;
+      final ok = await _runCommands(
+        _buildMacosStopCommands(dev, owned, restoreBypass: restoreBypass),
+      );
+      if (!ok) {
+        allCleared = false;
+      }
     }
-    final cleared = await _runCommands(commands);
-    if (cleared) _appliedPort = null;
-    return cleared;
+    if (!touchedAny || allCleared) {
+      _appliedPort = null;
+    }
+    return !touchedAny || allCleared;
+  }
+
+  static List<String> _parseMacosBypassDomains(String stdout) {
+    final trimmed = stdout.trim();
+    if (trimmed.isEmpty ||
+        trimmed.startsWith("There aren't any bypass domains")) {
+      return const [];
+    }
+    return trimmed
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
   }
 
   Future<List<String>> _getNetworkDeviceListWithMacos() async {
@@ -303,14 +392,31 @@ class Proxy extends ProxyPlatform {
     if (backend == null) {
       return [];
     }
-    return _buildLinuxStartCommands(
+    final commands = _buildLinuxStartCommands(
       port: port,
-      bypassDomain: bypassDomain,
+      bypassDomain: normalizeBypassDomainsForPosix(bypassDomain),
       desktop: desktop,
       homeDir: homeDir,
       backend: backend,
-      kdeConfigWriter: await _resolveKdeConfigWriter(),
+      kdeConfigWriter: backend == LinuxProxyBackend.kde
+          ? await _resolveKdeConfigWriter()
+          : 'kwriteconfig5',
     );
+    if (backend == LinuxProxyBackend.kde &&
+        await _executableChecker('dbus-send')) {
+      commands.add(
+        const ProxyCommand(
+          'dbus-send',
+          [
+            '--type=signal',
+            '/KIO/Scheduler',
+            'org.kde.KIO.Scheduler.reparseSlaveConfiguration',
+            'string:',
+          ],
+        ),
+      );
+    }
+    return commands;
   }
 
   Future<LinuxProxyBackend?> _resolveLinuxBackend(String? desktop) async {
@@ -467,10 +573,6 @@ class Proxy extends ProxyPlatform {
     final commands = <ProxyCommand>[
       ProxyCommand(
         'gsettings',
-        ['set', schemaPrefix, 'mode', 'manual'],
-      ),
-      ProxyCommand(
-        'gsettings',
         [
           'set',
           schemaPrefix,
@@ -501,6 +603,13 @@ class Proxy extends ProxyPlatform {
         ),
       ]);
     }
+    // Enable manual mode last so apps never observe a half-configured proxy.
+    commands.add(
+      ProxyCommand(
+        'gsettings',
+        ['set', schemaPrefix, 'mode', 'manual'],
+      ),
+    );
     return commands;
   }
 
@@ -522,20 +631,7 @@ class Proxy extends ProxyPlatform {
     required String executable,
   }) {
     final configDir = join(homeDir, '.config');
-    final commands = <ProxyCommand>[];
-    commands.addAll([
-      ProxyCommand(
-        executable,
-        [
-          '--file',
-          join(configDir, 'kioslaverc'),
-          '--group',
-          'Proxy Settings',
-          '--key',
-          'ProxyType',
-          '1',
-        ],
-      ),
+    final commands = <ProxyCommand>[
       ProxyCommand(
         executable,
         [
@@ -548,7 +644,7 @@ class Proxy extends ProxyPlatform {
           bypassDomain.join(','),
         ],
       ),
-    ]);
+    ];
     for (final type in ProxyTypes.values) {
       commands.add(
         ProxyCommand(
@@ -565,6 +661,21 @@ class Proxy extends ProxyPlatform {
         ),
       );
     }
+    // Switch ProxyType=1 last so KDE apps never read stale host/port entries.
+    commands.add(
+      ProxyCommand(
+        executable,
+        [
+          '--file',
+          join(configDir, 'kioslaverc'),
+          '--group',
+          'Proxy Settings',
+          '--key',
+          'ProxyType',
+          '1',
+        ],
+      ),
+    );
     return commands;
   }
 
@@ -634,15 +745,16 @@ class Proxy extends ProxyPlatform {
   // never the automatic (PAC) setting, which start does not touch either.
   static List<ProxyCommand> _buildMacosStopCommands(
     String dev,
-    List<MacosProxyKind> owned,
-  ) {
+    List<MacosProxyKind> owned, {
+    List<String> restoreBypass = const [],
+  }) {
     if (owned.isEmpty) {
       return const [];
     }
     return [
       for (final kind in owned)
         ProxyCommand('/usr/sbin/networksetup', [kind.setStateFlag, dev, 'off']),
-      _buildMacosProxyBypassCommand(dev, const []),
+      _buildMacosProxyBypassCommand(dev, restoreBypass),
     ];
   }
 
