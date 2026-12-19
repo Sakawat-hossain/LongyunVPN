@@ -242,7 +242,31 @@ Future<int> _package(
     stderr.write(utf8.decode(data));
   });
   final exitCode = await process.exitCode;
+  if (exitCode == 0 &&
+      platform == 'android' &&
+      flavor == 'direct' &&
+      targets.split(',').contains('apk')) {
+    normalizeDirectAndroidApkNames(Directory(p.join(rootDir, 'dist')));
+  }
   return exitCode;
+}
+
+void normalizeDirectAndroidApkNames(Directory distDir) {
+  if (!distDir.existsSync()) return;
+  const suffix = '-direct.apk';
+  for (final entity in distDir.listSync(recursive: true, followLinks: false)) {
+    if (entity is! File) continue;
+    final name = p.basename(entity.path);
+    if (!name.endsWith(suffix)) continue;
+    final normalizedName =
+        '${name.substring(0, name.length - suffix.length)}.apk';
+    final target = File(p.join(p.dirname(entity.path), normalizedName));
+    if (target.existsSync()) {
+      target.deleteSync();
+    }
+    entity.renameSync(target.path);
+    stdout.writeln('Normalized APK artifact: $name -> $normalizedName');
+  }
 }
 
 Future<String?> _buildGoCore(String rootDir) async {
