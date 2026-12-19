@@ -5,6 +5,7 @@ class SetupAction extends _$SetupAction {
   Timer? _updateTimer;
   DateTime? startTime;
   String? _lastRuleGroupName;
+  int _statusOpId = 0;
 
   bool get isStart => startTime != null && startTime!.isBeforeNow;
 
@@ -60,7 +61,7 @@ class SetupAction extends _$SetupAction {
     return false;
   }
 
-  Future<void> _handleStart() async {
+  Future<void> _handleStart({int? expectedOpId}) async {
     // Start first, then believe the service rather than the clock. This used to
     // open with `startTime ??= DateTime.now()`, which set a start time whether
     // or not anything started — so a refused establish(), a missing options
@@ -73,6 +74,10 @@ class SetupAction extends _$SetupAction {
     if (didRequestStart) {
       await coreController.startListener();
     }
+    if (expectedOpId != null && expectedOpId != _statusOpId) {
+      await handleStop();
+      return;
+    }
     if (didRequestStart && Platform.isAndroid) {
       if (!await _confirmStarted()) {
         commonPrint.log(
@@ -82,6 +87,10 @@ class SetupAction extends _$SetupAction {
         );
         await handleStop();
         ref.read(runTimeProvider.notifier).value = null;
+        return;
+      }
+      if (expectedOpId != null && expectedOpId != _statusOpId) {
+        await handleStop();
         return;
       }
     } else {
@@ -153,57 +162,84 @@ class SetupAction extends _$SetupAction {
   }
 
   Future<void> updateStatus(bool isStart, {bool isInit = false}) async {
+    final opId = ++_statusOpId;
     if (isStart) {
-      if (!isInit) {
-        if (system.isDesktop) {
-          final tunEnable = ref.read(patchClashConfigProvider).tun.enable;
-          final systemProxy = ref.read(networkSettingProvider).systemProxy;
-          if (!systemProxy && !tunEnable) {
-            // A fresh desktop install keeps systemProxy off until first use.
-            // If neither systemProxy nor TUN is enabled when the user hits
-            // Connect, enable systemProxy so traffic actually routes.
-            ref
-                .read(networkSettingProvider.notifier)
-                .update((state) => state.copyWith(systemProxy: true));
-          } else if (tunEnable && systemProxy) {
-            // Auto-heal persisted configs that had both TUN and System Proxy
-            // enabled so desktop traffic is not routed through the proxy twice.
-            ref
-                .read(networkSettingProvider.notifier)
-                .update((state) => state.copyWith(systemProxy: false));
+      ref.read(isConnectingProvider.notifier).value = true;
+      try {
+        if (!isInit) {
+          if (system.isDesktop) {
+            final tunEnable = ref.read(patchClashConfigProvider).tun.enable;
+            final systemProxy = ref.read(networkSettingProvider).systemProxy;
+            if (!systemProxy && !tunEnable) {
+              // A fresh desktop install keeps systemProxy off until first use.
+              // If neither systemProxy nor TUN is enabled when the user hits
+              // Connect, enable systemProxy so traffic actually routes.
+              ref
+                  .read(networkSettingProvider.notifier)
+                  .update((state) => state.copyWith(systemProxy: true));
+            } else if (tunEnable && systemProxy) {
+              // Auto-heal persisted configs that had both TUN and System Proxy
+              // enabled so desktop traffic is not routed through the proxy twice.
+              ref
+                  .read(networkSettingProvider.notifier)
+                  .update((state) => state.copyWith(systemProxy: false));
+            }
+          }
+          final res = await ref
+              .read(coreActionProvider.notifier)
+              .tryStartCore(true);
+          if (res || opId != _statusOpId) return;
+          if (!ref.read(initProvider)) return;
+          if (system.isDesktop && ref.read(patchClashConfigProvider).tun.enable) {
+            final prevRealTun = ref.read(realTunEnableProvider);
+            final adminRes = await _requestAdmin(true, startAfterRestart: true);
+            if (adminRes.isError || opId != _statusOpId) return;
+            final nextRealTun = adminRes.data ?? false;
+            if (nextRealTun != prevRealTun) {
+              await coreController.updateConfig(
+                ref
+                    .read(updateParamsProvider)
+                    .copyWith
+                    .tun(enable: nextRealTun),
+              );
+              if (opId != _statusOpId) return;
+            }
+          }
+          if (globalState.lastConfigMd5 == null) {
+            await applyProfile(force: true, silence: true);
+            if (opId != _statusOpId) return;
+          }
+          await _handleStart(expectedOpId: opId);
+        } else {
+          globalState.needInitStatus = false;
+          try {
+            await applyProfile(force: true, silence: true);
+            if (opId != _statusOpId) return;
+            await _handleStart(expectedOpId: opId);
+          } catch (e) {
+            // Resetting the run time is right, but throwing the reason away left
+            // a failed connect with nothing behind it — not even a line in the
+            // in-app log to say what went wrong.
+            commonPrint.log(
+              'start failed while applying profile: $e',
+              logLevel: LogLevel.error,
+            );
+            await handleStop();
+            ref.read(runTimeProvider.notifier).value = null;
           }
         }
-        final res = await ref
-            .read(coreActionProvider.notifier)
-            .tryStartCore(true);
-        if (res) return;
-        if (!ref.read(initProvider)) return;
-        await _handleStart();
-        applyProfileDebounce(force: true, silence: true);
-      } else {
-        globalState.needInitStatus = false;
-        ref.read(runTimeProvider.notifier).value = 0;
-        try {
-          await applyProfile(
-            force: true,
-            preloadInvoke: () async {
-              await _handleStart();
-            },
-          );
-        } catch (e) {
-          // Resetting the run time is right, but throwing the reason away left
-          // a failed connect with nothing behind it — not even a line in the
-          // in-app log to say what went wrong.
-          commonPrint.log(
-            'start failed while applying profile: $e',
-            logLevel: LogLevel.error,
-          );
-          ref.read(runTimeProvider.notifier).value = null;
+      } finally {
+        if (opId == _statusOpId) {
+          ref.read(isConnectingProvider.notifier).value = false;
         }
       }
     } else {
-      // User-initiated stop: abort any in-flight auto-reconnect so we don't
-      // fight the user's intent.
+      // User-initiated stop: abort any in-flight connect or auto-reconnect so
+      // we don't fight the user's intent.
+      debouncer.cancel(FunctionTag.updateStatus);
+      debouncer.cancel(FunctionTag.applyProfile);
+      ref.read(isConnectingProvider.notifier).value = false;
+      ref.read(runTimeProvider.notifier).value = null;
       ref.read(coreActionProvider.notifier).cancelReconnect();
       await handleStop();
       coreController.resetTraffic();
@@ -225,7 +261,7 @@ class SetupAction extends _$SetupAction {
   Future<void> updateConfigNow({bool closeActiveConnections = false}) async {
     await globalState.safeRun(() async {
       final updateParams = ref.read(updateParamsProvider);
-      final res = await _requestAdmin(updateParams.tun.enable);
+      final res = await _resolveEffectiveTun(updateParams.tun.enable);
       if (res.isError) return;
       final realTunEnable = res.data ?? false;
       final message = await coreController.updateConfig(
@@ -408,13 +444,28 @@ class SetupAction extends _$SetupAction {
     return '';
   }
 
-  Future<Result<bool>> _requestAdmin(bool enableTun) async {
+  Future<Result<bool>> _resolveEffectiveTun(bool wantTun) async {
+    if (wantTun && !isStart && !ref.read(isConnectingProvider)) {
+      return Result.success(ref.read(realTunEnableProvider));
+    }
+    return _requestAdmin(
+      wantTun,
+      startAfterRestart: ref.read(isConnectingProvider),
+    );
+  }
+
+  Future<Result<bool>> _requestAdmin(
+    bool enableTun, {
+    bool startAfterRestart = false,
+  }) async {
     final realTunEnable = ref.read(realTunEnableProvider);
     if (enableTun != realTunEnable && realTunEnable == false) {
       final code = await system.authorizeCore();
       switch (code) {
         case AuthorizeCode.success:
-          await ref.read(coreActionProvider.notifier).restartCore();
+          await ref
+              .read(coreActionProvider.notifier)
+              .restartCore(startAfterRestart || isStart);
           return Result.error('');
         case AuthorizeCode.none:
           break;
@@ -426,7 +477,7 @@ class SetupAction extends _$SetupAction {
                 .update((state) => state.copyWith.tun(enable: false));
           }
           if (system.isDesktop &&
-              ref.read(isStartProvider) &&
+              (ref.read(isStartProvider) || ref.read(isConnectingProvider)) &&
               !ref.read(networkSettingProvider).systemProxy) {
             ref
                 .read(networkSettingProvider.notifier)
@@ -453,7 +504,7 @@ class SetupAction extends _$SetupAction {
     }
     commonPrint.log('setup ===> ${profile?.id}');
     final patchConfig = ref.read(patchClashConfigProvider);
-    final res = await _requestAdmin(patchConfig.tun.enable);
+    final res = await _resolveEffectiveTun(patchConfig.tun.enable);
     if (res.isError) return;
     final realTunEnable = res.data ?? false;
     final realPatchConfig = patchConfig.copyWith.tun(enable: realTunEnable);

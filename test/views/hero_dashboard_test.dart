@@ -799,4 +799,81 @@ void main() {
       expect(firstNodeRect.top, greaterThanOrEqualTo(groupBarRect.bottom));
     },
   );
+
+  testWidgets(
+    'HeroStatusPill shows Connecting while connecting and switches cleanly to Connected or Not connected',
+    (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: Center(child: HeroStatusPill())),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Not connected'), findsOneWidget);
+
+      container.read(isConnectingProvider.notifier).value = true;
+      await tester.pump();
+      expect(find.text('Connecting...'), findsOneWidget);
+      expect(find.text('Not connected'), findsNothing);
+
+      container.read(runTimeProvider.notifier).value = 5000;
+      container.read(isConnectingProvider.notifier).value = false;
+      await tester.pump();
+      expect(find.textContaining('Connected · 00:00:05'), findsOneWidget);
+
+      container.read(runTimeProvider.notifier).value = null;
+      await tester.pump();
+      expect(find.text('Not connected'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'HeroConnectButton tracks isConnectingProvider and resets to Connect when a start fails',
+    (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: Center(child: HeroConnectButton())),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byTooltip('Connect'), findsOneWidget);
+
+      container.read(isConnectingProvider.notifier).value = true;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byTooltip('Disconnect'), findsOneWidget);
+
+      // Connect failed: isConnecting returns to false while runTime stays null.
+      container.read(isConnectingProvider.notifier).value = false;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byTooltip('Connect'), findsOneWidget);
+    },
+  );
 }

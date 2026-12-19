@@ -477,6 +477,57 @@ abstract class _$LocalIp extends $Notifier<String?> {
   }
 }
 
+@ProviderFor(IsConnecting)
+final isConnectingProvider = IsConnectingProvider._();
+
+final class IsConnectingProvider extends $NotifierProvider<IsConnecting, bool> {
+  IsConnectingProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'isConnectingProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$isConnectingHash();
+
+  @$internal
+  @override
+  IsConnecting create() => IsConnecting();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$isConnectingHash() => r'433352bf7d44c523b97f15ec4f6d36c6a525877e';
+
+abstract class _$IsConnecting extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}
+
 @ProviderFor(RunTime)
 final runTimeProvider = RunTimeProvider._();
 

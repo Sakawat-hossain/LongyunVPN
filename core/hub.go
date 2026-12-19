@@ -72,6 +72,7 @@ func handleStopListener() bool {
 	defer runLock.Unlock()
 	isRunning.Store(false)
 	listener.StopListener()
+	closeConnections()
 	resolver.ResetConnection()
 	return true
 }

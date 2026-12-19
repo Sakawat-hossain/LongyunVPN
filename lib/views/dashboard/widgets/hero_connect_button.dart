@@ -20,27 +20,32 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
     with TickerProviderStateMixin {
   late final AnimationController _toggleController;
   late final AnimationController _pulseController;
-  bool _isStart = false;
+  bool _isActive = false;
 
   @override
   void initState() {
     super.initState();
-    _isStart = ref.read(isStartProvider);
+    _isActive = ref.read(isStartProvider) || ref.read(isConnectingProvider);
     _toggleController = AnimationController(
       vsync: this,
-      value: _isStart ? 1.0 : 0.0,
+      value: _isActive ? 1.0 : 0.0,
       duration: const Duration(milliseconds: 220),
     );
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2600),
     )..repeat();
-    ref.listenManual(isStartProvider, (prev, next) {
-      if (next != _isStart) {
-        _isStart = next;
-        _syncAnimations();
-      }
-    });
+    ref.listenManual(isStartProvider, (prev, next) => _refreshActive());
+    ref.listenManual(isConnectingProvider, (prev, next) => _refreshActive());
+  }
+
+  void _refreshActive() {
+    final nextActive =
+        ref.read(isStartProvider) || ref.read(isConnectingProvider);
+    if (nextActive != _isActive) {
+      setState(() => _isActive = nextActive);
+      _syncAnimations();
+    }
   }
 
   @override
@@ -53,7 +58,7 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
   void _syncAnimations() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (_isStart) {
+      if (_isActive) {
         _toggleController.forward();
       } else {
         _toggleController.reverse();
@@ -68,13 +73,14 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
       ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.premium);
       return;
     }
-    _isStart = !_isStart;
-    _syncAnimations();
-    debouncer.call(FunctionTag.updateStatus, () {
-      ref
-          .read(setupActionProvider.notifier)
-          .updateStatus(_isStart, isInit: !ref.read(initProvider));
-    }, duration: commonDuration);
+    if (ref.read(isConnectingProvider)) {
+      ref.read(setupActionProvider.notifier).updateStatus(false);
+      return;
+    }
+    final currentlyStarted = ref.read(isStartProvider);
+    ref
+        .read(setupActionProvider.notifier)
+        .updateStatus(!currentlyStarted, isInit: !ref.read(initProvider));
   }
 
   @override
@@ -86,9 +92,9 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
 
     return Semantics(
       button: true,
-      label: _isStart ? l.disconnectAction : l.connectAction,
+      label: _isActive ? l.disconnectAction : l.connectAction,
       child: Tooltip(
-        message: _isStart ? l.disconnectAction : l.connectAction,
+        message: _isActive ? l.disconnectAction : l.connectAction,
         child: RepaintBoundary(
           child: AnimatedBuilder(
             animation: Listenable.merge([_toggleController, _pulseController]),
@@ -267,6 +273,7 @@ class HeroStatusPill extends ConsumerWidget {
     final theme = Theme.of(context);
     final isLight = theme.brightness == Brightness.light;
     final isStart = ref.watch(isStartProvider);
+    final isConnecting = ref.watch(isConnectingProvider);
     final runTime = ref.watch(runTimeProvider);
     final suspend = ref.watch(suspendProvider);
     final coreStatus = ref.watch(coreStatusProvider);
@@ -277,6 +284,9 @@ class HeroStatusPill extends ConsumerWidget {
     if (coreStatus == CoreStatus.connecting && attempt > 0) {
       dotColor = const Color(0xFFF59E0B);
       label = l.reconnecting(attempt, CoreAction.maxReconnectAttempts);
+    } else if (isConnecting) {
+      dotColor = const Color(0xFFF59E0B);
+      label = l.connecting;
     } else if (suspend) {
       dotColor = const Color(0xFFF59E0B);
       label = l.suspended;
@@ -320,7 +330,7 @@ class HeroStatusPill extends ConsumerWidget {
             style: theme.textTheme.bodySmall?.copyWith(
               fontWeight: FontWeight.w600,
               fontFeatures: const [FontFeature.tabularFigures()],
-              color: isStart
+              color: (isStart || isConnecting)
                   ? theme.colorScheme.onSurface
                   : theme.colorScheme.onSurfaceVariant,
             ),

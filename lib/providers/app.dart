@@ -135,6 +135,14 @@ class LocalIp extends _$LocalIp with AutoDisposeNotifierMixin {
 }
 
 @Riverpod(keepAlive: true)
+class IsConnecting extends _$IsConnecting with AutoDisposeNotifierMixin {
+  @override
+  bool build() {
+    return false;
+  }
+}
+
+@Riverpod(keepAlive: true)
 class RunTime extends _$RunTime with AutoDisposeNotifierMixin {
   @override
   int? build() {

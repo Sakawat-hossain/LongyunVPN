@@ -7,6 +7,7 @@ import (
 
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/tunnel"
+	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
 type fakeTunnel struct {
@@ -77,5 +78,32 @@ func TestQuicFilterTunnelGlobalMode(t *testing.T) {
 				t.Fatalf("udpForwarded=%d, want %d", inner.udpForwarded, wantForwarded)
 			}
 		})
+	}
+}
+
+type fakeTracker struct {
+	constant.Connection
+	id     string
+	closed bool
+}
+
+func (t *fakeTracker) ID() string                     { return t.id }
+func (t *fakeTracker) Close() error                   { t.closed = true; return nil }
+func (t *fakeTracker) Info() *statistic.TrackerInfo   { return &statistic.TrackerInfo{} }
+
+func TestHandleStopListenerClosesActiveConnections(t *testing.T) {
+	isRunning.Store(true)
+	tracker := &fakeTracker{id: "test-stop-listener-tracker"}
+	statistic.DefaultManager.Join(tracker)
+	defer statistic.DefaultManager.Leave(tracker)
+
+	if ok := handleStopListener(); !ok {
+		t.Fatal("handleStopListener() = false, want true")
+	}
+	if isRunning.Load() {
+		t.Fatal("isRunning = true after handleStopListener, want false")
+	}
+	if !tracker.closed {
+		t.Fatal("active tracker was not closed by handleStopListener")
 	}
 }
