@@ -1,3 +1,10 @@
+## v1.6.4
+
+- Optimized Rule Mode, Global Mode, TUN Mode, and System Proxy routing across desktop and Android (MTU 1500, QUIC blocking in Global mode, automatic GLOBAL selector sync, safer macOS/Linux/Windows proxy & DNS restoration, and reliable live profile/config syncing)
+- Deduplicated navigation and settings across mobile and desktop (retired duplicate Tools tab and sidebar/header shortcuts, consolidated IPv6 and TUN controls, fixed On-Demand & hotkey/palette settings edge cases)
+- Refined Home `Refresh` and `Switch Node` buttons with larger, clearer styling and server-only quick picker filtering
+- Migrated all Android modules and bundled plugins off explicit Kotlin Gradle Plugin declarations (zero Flutter KGP migration warnings) and upgraded `win32 6.x`, `win32_registry 3.x`, `file_picker 13.x`, `device_info_plus 13.x`, `package_info_plus 10.x`, `flutter_secure_storage 11.x`, and built-in `AutoLaunch`
+
 ## v1.5.5
 
 - Upgraded Longyun Core to v1.0.2 (mihomo v1.19.30): post-quantum REALITY auto-fallback, QUIC blackhole failover, larger QUIC/UDP buffers, safe Geo/MMDB updates with CDN mirrors, NTP skew protection, VMess XUDP default, and per-node traffic counters
