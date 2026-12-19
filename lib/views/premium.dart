@@ -299,7 +299,12 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
     );
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        36 + MobileFloatingNavScope.insetOf(context),
+      ),
       children: [
         _StatusBanner(auth: auth),
         const SizedBox(height: 12),
@@ -480,7 +485,12 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
     int? activePlanId,
   ) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        36 + MobileFloatingNavScope.insetOf(context),
+      ),
       children: [
         for (final plan in sellablePlans) ...[
           () {
@@ -532,7 +542,12 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
     return RefreshIndicator(
       onRefresh: () => ref.read(premiumProvider.notifier).loadOrders(),
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          32 + MobileFloatingNavScope.insetOf(context),
+        ),
         itemCount: state.orders.length,
         separatorBuilder: (_, _) => const SizedBox(height: 8),
         itemBuilder: (_, index) => _OrderTile(

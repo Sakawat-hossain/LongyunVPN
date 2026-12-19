@@ -8,18 +8,25 @@ import 'package:longyunvpn/common/navigation.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/l10n/l10n.dart';
 import 'package:longyunvpn/manager/window_manager.dart';
+import 'package:longyunvpn/models/clash_config.dart';
+import 'package:longyunvpn/models/common.dart';
 import 'package:longyunvpn/models/profile.dart';
+import 'package:longyunvpn/models/state.dart';
+import 'package:longyunvpn/pages/home.dart';
 import 'package:longyunvpn/providers/action.dart';
 import 'package:longyunvpn/providers/app.dart';
 import 'package:longyunvpn/providers/auth.dart';
 import 'package:longyunvpn/providers/config.dart';
 import 'package:longyunvpn/providers/database.dart';
+import 'package:longyunvpn/providers/state.dart';
 import 'package:longyunvpn/views/dashboard/dashboard.dart';
 import 'package:longyunvpn/views/dashboard/widgets/country_flag_badge.dart';
 import 'package:longyunvpn/views/dashboard/widgets/hero_connect_button.dart';
 import 'package:longyunvpn/views/dashboard/widgets/hero_mode_bar.dart';
 import 'package:longyunvpn/views/dashboard/widgets/hero_node_card.dart';
 import 'package:longyunvpn/views/dashboard/widgets/hero_speed_cards.dart';
+import 'package:longyunvpn/widgets/line_chart.dart';
+import 'package:longyunvpn/widgets/scaffold.dart';
 
 class _FakeSetupAction extends SetupAction {
   @override
@@ -458,4 +465,321 @@ void main() {
     expect(find.textContaining('Connected · 00:02:02'), findsOneWidget);
     expect(find.textContaining('ms'), findsNothing);
   });
+
+  testWidgets(
+    'HeroNodeCard at phone width shows server name, protocol with ping, and stacked action pills',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      const nodeName = 'USA L06 Reality';
+      const testUrl = 'https://cp.cloudflare.com/generate_204';
+      const activeGroup = Group(
+        name: 'GLOBAL',
+        type: GroupType.Selector,
+        now: nodeName,
+        testUrl: testUrl,
+        all: [
+          Proxy(name: nodeName, type: 'vless'),
+        ],
+      );
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: HeroNodeCard(),
+          ),
+          overrides: [
+            isMobileViewProvider.overrideWith((_) => true),
+            profilesStreamProvider.overrideWith(
+              (_) => Stream.value(const <Profile>[]),
+            ),
+            groupsProvider.overrideWithBuild((_, _) => const [activeGroup]),
+            currentGroupsStateProvider.overrideWithValue(
+              const GroupsState(value: [activeGroup]),
+            ),
+            delayDataSourceProvider.overrideWithBuild(
+              (_, _) => const {
+                testUrl: {nodeName: 48},
+              },
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      expect(find.text(nodeName), findsOneWidget);
+      expect(find.text('GLOBAL'), findsNothing);
+      expect(find.textContaining('Reality · 48 ms'), findsOneWidget);
+      expect(find.text('Refresh'), findsOneWidget);
+      expect(find.text('Switch Node'), findsOneWidget);
+      expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
+
+      final refreshRect = tester.getRect(find.text('Refresh'));
+      final switchRect = tester.getRect(find.text('Switch Node'));
+      expect(refreshRect.bottom, lessThan(switchRect.top));
+    },
+  );
+
+  testWidgets(
+    'HeroSpeedCards at phone width renders side-by-side cards with sparklines cleanly',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: HeroSpeedCards(),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      final downRect = tester.getRect(find.text('Download Speed'));
+      final upRect = tester.getRect(find.text('Upload Speed'));
+      expect(downRect.top, closeTo(upRect.top, 2.0));
+      expect(downRect.right, lessThan(upRect.left));
+      expect(find.byType(LineChart), findsNWidgets(2));
+    },
+  );
+
+  testWidgets(
+    'MobileFloatingNavScope defaults to 0.0 and HomePage renders icon-only floating glass nav in Stack',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      double? standaloneInset;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              standaloneInset = MobileFloatingNavScope.insetOf(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      expect(standaloneInset, 0.0);
+
+      final mobileItems = navigation
+          .getItems(hasProxies: true)
+          .where((item) => item.modes.contains(NavigationItemMode.mobile))
+          .toList();
+      final navState = NavigationState(
+        pageLabel: PageLabel.dashboard,
+        navigationItems: mobileItems,
+        viewMode: ViewMode.mobile,
+        locale: 'en',
+        currentIndex: 0,
+      );
+
+      double? scopedInset;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            navigationStateProvider.overrideWithValue(navState),
+            currentNavigationItemsStateProvider.overrideWithValue(
+              NavigationItemsState(value: mobileItems),
+            ),
+            isMobileViewProvider.overrideWith((_) => true),
+            authProvider.overrideWith(_NoopAuthNotifier.new),
+            setupActionProvider.overrideWith(_FakeSetupAction.new),
+            profilesStreamProvider.overrideWith(
+              (_) => Stream.value(const <Profile>[]),
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (_) => const HomePage(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.takeException(), isNull);
+
+      expect(find.byType(BackdropFilter), findsNothing);
+      final dockContainer = tester.widgetList<Container>(
+        find.byType(Container),
+      ).firstWhere((container) {
+        final decoration = container.decoration;
+        return decoration is BoxDecoration &&
+            decoration.color == Colors.white &&
+            decoration.borderRadius == BorderRadius.circular(999);
+      });
+      expect(dockContainer.constraints?.maxHeight, 58.0);
+      // Icon-only floating dock: no visible text labels for nav items.
+      expect(find.text('Home'), findsNothing);
+      expect(find.text('Nodes'), findsNothing);
+      expect(find.text('Account'), findsNothing);
+      expect(find.text('Settings'), findsNothing);
+      expect(find.byIcon(Icons.home_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+
+      final scopeWidget = tester.widget<MobileFloatingNavScope>(
+        find.byType(MobileFloatingNavScope),
+      );
+      scopedInset = scopeWidget.bottomInset;
+      expect(scopedInset, greaterThanOrEqualTo(68.0));
+    },
+  );
+
+  testWidgets(
+    'HeroNodeCard on desktop shows node name, protocol · mode · ping, and side-by-side buttons',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(640, 400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      const nodeName = 'USA 美国L07 | Hy2 | x1';
+      const testUrl = 'https://cp.cloudflare.com/generate_204';
+      const activeGroup = Group(
+        name: 'GLOBAL',
+        type: GroupType.Selector,
+        now: nodeName,
+        testUrl: testUrl,
+        all: [
+          Proxy(name: nodeName, type: 'hysteria2'),
+        ],
+      );
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: HeroNodeCard(),
+          ),
+          overrides: [
+            isMobileViewProvider.overrideWith((_) => false),
+            setupActionProvider.overrideWith(_FakeSetupAction.new),
+            profilesStreamProvider.overrideWith(
+              (_) => Stream.value(const <Profile>[]),
+            ),
+            groupsProvider.overrideWithBuild((_, _) => const [activeGroup]),
+            currentGroupsStateProvider.overrideWithValue(
+              const GroupsState(value: [activeGroup]),
+            ),
+            delayDataSourceProvider.overrideWithBuild(
+              (_, _) => const {
+                testUrl: {nodeName: 218},
+              },
+            ),
+          ],
+        ),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(HeroNodeCard)),
+      );
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.global));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      expect(find.text(nodeName), findsOneWidget);
+      expect(find.text('GLOBAL'), findsNothing);
+      expect(find.textContaining('Hysteria2 · Global · 218 ms'), findsOneWidget);
+
+      final refreshRect = tester.getRect(find.text('Refresh'));
+      final switchRect = tester.getRect(find.text('Switch Node'));
+      expect(refreshRect.top, closeTo(switchRect.top, 2.0));
+      expect(refreshRect.right, lessThan(switchRect.left));
+
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.rule));
+      await tester.pump();
+      expect(find.textContaining('Hysteria2 · Rule · 218 ms'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Switch Node sheet uses checkmark-free pills and clipped Material cards with no overlap',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      const testUrl = 'https://cp.cloudflare.com/generate_204';
+      const nodes = [
+        Proxy(name: 'KR 韩国L02 | x2', type: 'vmess'),
+        Proxy(name: 'JP 日本L01 | x2', type: 'vmess'),
+        Proxy(name: 'USA 美国L06 | Reality | x1', type: 'vless'),
+      ];
+      const g1 = Group(
+        name: 'GLOBAL',
+        type: GroupType.Selector,
+        now: 'KR 韩国L02 | x2',
+        testUrl: testUrl,
+        all: nodes,
+      );
+      const g2 = Group(
+        name: 'LongyunVPN',
+        type: GroupType.Selector,
+        now: 'JP 日本L01 | x2',
+        testUrl: testUrl,
+        all: nodes,
+      );
+      const g3 = Group(
+        name: 'Auto Select',
+        type: GroupType.URLTest,
+        now: 'USA 美国L06 | Reality | x1',
+        testUrl: testUrl,
+        all: nodes,
+      );
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: HeroNodeCard(),
+          ),
+          overrides: [
+            isMobileViewProvider.overrideWith((_) => true),
+            setupActionProvider.overrideWith(_FakeSetupAction.new),
+            profilesStreamProvider.overrideWith(
+              (_) => Stream.value(const <Profile>[]),
+            ),
+            groupsProvider.overrideWithBuild((_, _) => const [g1, g2, g3]),
+            currentGroupsStateProvider.overrideWithValue(
+              const GroupsState(value: [g1, g2, g3]),
+            ),
+            delayDataSourceProvider.overrideWithBuild(
+              (_, _) => const {
+                testUrl: {'KR 韩国L02 | x2': 112},
+              },
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text('Switch Node'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(find.byType(ListTile), findsNothing);
+      expect(find.text('GLOBAL'), findsOneWidget);
+      expect(find.text('LongyunVPN'), findsOneWidget);
+      expect(find.text('Auto Select'), findsOneWidget);
+
+      final groupBarRect = tester.getRect(find.text('GLOBAL'));
+      final firstNodeRect = tester.getRect(find.text('KR 韩国L02 | x2').last);
+      expect(firstNodeRect.top, greaterThanOrEqualTo(groupBarRect.bottom));
+    },
+  );
 }

@@ -1016,5 +1016,9 @@
   "activeSessions": "Active Sessions",
   "changePassword": "Change Password",
   "expiryEmailReminders": "Expiry email reminders",
-  "lowTrafficEmailReminders": "Low-traffic email reminders"
+  "lowTrafficEmailReminders": "Low-traffic email reminders",
+  "subscriptionCountdown": "Subscription Countdown",
+  "countdownDays": "DAYS",
+  "countdownHours": "HOURS",
+  "countdownMinutes": "MINUTES"
 }

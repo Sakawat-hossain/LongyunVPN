@@ -308,6 +308,7 @@ class _ProxiesListViewState extends State<ProxiesListView> {
           columns: state.columns,
           cardType: state.proxyCardType,
         );
+        final floatingNavInset = MobileFloatingNavScope.insetOf(context);
         final itemsOffset = _getItemHeightList(items, state.proxyCardType);
         return CommonScrollBar(
           controller: _controller,
@@ -320,7 +321,12 @@ class _ProxiesListViewState extends State<ProxiesListView> {
                   behavior: HiddenBarScrollBehavior(),
                   child: ListView.builder(
                     key: proxiesListStoreKey,
-                    padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      16,
+                      16,
+                      16 + floatingNavInset,
+                    ),
                     controller: _controller,
                     itemExtentBuilder: (index, _) {
                       return itemsOffset[index];

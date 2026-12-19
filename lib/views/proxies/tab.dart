@@ -383,16 +383,17 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
       return const NoNodesHint();
     }
 
+    final floatingNavInset = MobileFloatingNavScope.insetOf(context);
     return CommonScrollBar(
       controller: _controller,
       child: GridView.builder(
         key: _getPageStorageKey(),
         controller: _controller,
-        padding: const EdgeInsets.only(
+        padding: EdgeInsets.only(
           top: 16,
           left: 16,
           right: 16,
-          bottom: 96,
+          bottom: 96 + floatingNavInset,
         ),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: widget.columns,

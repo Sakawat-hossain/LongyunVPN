@@ -344,7 +344,9 @@ class CommonScaffoldState extends State<CommonScaffold> {
       widget.appBar != null || widget.title != null || widget.titleWidget != null,
     );
     final backActionProvider = CommonScaffoldBackActionProvider.of(context);
+    final floatingNavInset = MobileFloatingNavScope.insetOf(context);
     final body = SafeArea(
+      bottom: floatingNavInset == 0,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -401,15 +403,18 @@ class CommonScaffoldState extends State<CommonScaffold> {
       resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
       backgroundColor: widget.backgroundColor,
       floatingActionButton: widget.floatingActionButton != null
-          ? ValueListenableBuilder<bool>(
-              valueListenable: _isFabExtendedNotifier,
-              builder: (_, isExtended, child) {
-                return CommonScaffoldFabExtendedProvider(
-                  isExtended: isExtended,
-                  child: child!,
-                );
-              },
-              child: widget.floatingActionButton,
+          ? Padding(
+              padding: EdgeInsets.only(bottom: floatingNavInset),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _isFabExtendedNotifier,
+                builder: (_, isExtended, child) {
+                  return CommonScaffoldFabExtendedProvider(
+                    isExtended: isExtended,
+                    child: child!,
+                  );
+                },
+                child: widget.floatingActionButton,
+              ),
             )
           : null,
     );
@@ -439,4 +444,25 @@ class BaseScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return CommonScaffold(body: body, title: title, actions: actions);
   }
+}
+
+class MobileFloatingNavScope extends InheritedWidget {
+  final double bottomInset;
+
+  const MobileFloatingNavScope({
+    super.key,
+    required this.bottomInset,
+    required super.child,
+  });
+
+  static double insetOf(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<MobileFloatingNavScope>()
+            ?.bottomInset ??
+        0.0;
+  }
+
+  @override
+  bool updateShouldNotify(MobileFloatingNavScope oldWidget) =>
+      bottomInset != oldWidget.bottomInset;
 }

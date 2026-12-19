@@ -141,12 +141,9 @@ class _SpeedCard extends StatelessWidget {
         );
 
         return Container(
-          padding: EdgeInsets.fromLTRB(
-            compact ? 12 : 16,
-            compact ? 12 : 14,
-            compact ? 12 : 14,
-            compact ? 10 : 14,
-          ),
+          padding: compact
+              ? const EdgeInsets.fromLTRB(12, 12, 12, 12)
+              : const EdgeInsets.fromLTRB(16, 14, 14, 14),
           decoration: BoxDecoration(
             color: isLight ? Colors.white : theme.colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(16),
@@ -163,52 +160,32 @@ class _SpeedCard extends StatelessWidget {
               ),
             ],
           ),
-          child: compact
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    headerRow,
-                    const SizedBox(height: 6),
-                    speedValue,
-                    const SizedBox(height: 6),
-                    SizedBox(
-                      height: 30,
-                      width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              headerRow,
+              SizedBox(height: compact ? 8 : 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(flex: 5, child: speedValue),
+                  SizedBox(width: compact ? 6 : 8),
+                  Expanded(
+                    flex: 4,
+                    child: SizedBox(
+                      height: compact ? 32 : 40,
                       child: LineChart(
                         gradient: true,
                         color: accent,
                         points: points,
                       ),
                     ),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    headerRow,
-                    const SizedBox(height: 10),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Expanded(flex: 5, child: speedValue),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          flex: 4,
-                          child: SizedBox(
-                            height: 40,
-                            child: LineChart(
-                              gradient: true,
-                              color: accent,
-                              points: points,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );

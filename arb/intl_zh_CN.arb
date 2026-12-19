@@ -981,5 +981,9 @@
   "activeSessions": "活跃设备",
   "changePassword": "修改密码",
   "expiryEmailReminders": "到期邮件提醒",
-  "lowTrafficEmailReminders": "低流量邮件提醒"
+  "lowTrafficEmailReminders": "低流量邮件提醒",
+  "subscriptionCountdown": "订阅倒计时",
+  "countdownDays": "天",
+  "countdownHours": "小时",
+  "countdownMinutes": "分钟"
 }

@@ -14,6 +14,38 @@ import 'country_flag_badge.dart';
 String countryEmojiForNode(String nodeName) =>
     countryEmojiFromCode(countryCodeForNode(nodeName));
 
+String? _protocolDisplayName(Proxy? proxy) {
+  if (proxy == null) return null;
+  final type = proxy.type.trim().toLowerCase();
+  if (type.isEmpty) return null;
+  const metaTypes = {
+    'selector',
+    'urltest',
+    'fallback',
+    'loadbalance',
+    'relay',
+  };
+  if (metaTypes.contains(type)) return null;
+  final name = proxy.name.toLowerCase();
+  if (type == 'vless' && name.contains('reality')) return 'Reality';
+  if ((type == 'shadowsocks' || type == 'ss') && name.contains('2022')) {
+    return 'SS-2022';
+  }
+  return switch (type) {
+    'hysteria2' || 'hy2' => 'Hysteria2',
+    'hysteria' => 'Hysteria',
+    'vless' => 'VLESS',
+    'vmess' => 'Vmess',
+    'trojan' => 'Trojan',
+    'tuic' => 'TUIC',
+    'anytls' => 'AnyTLS',
+    'shadowsocks' || 'ss' => 'Shadowsocks',
+    'wireguard' || 'wg' => 'WireGuard',
+    'direct' => 'Direct',
+    _ => proxy.type.trim(),
+  };
+}
+
 /// Active node summary card on the Home screen with one-click subscription
 /// refresh and quick node switcher sheet.
 class HeroNodeCard extends ConsumerStatefulWidget {
@@ -79,10 +111,21 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
       ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.proxies);
       return;
     }
+    final theme = Theme.of(context);
+    final isLight = theme.brightness == Brightness.light;
+    final isMobile = ref.read(isMobileViewProvider);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      clipBehavior: Clip.antiAlias,
+      backgroundColor: isLight
+          ? const Color(0xFFF7F8FA)
+          : theme.colorScheme.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      constraints: isMobile ? null : const BoxConstraints(maxWidth: 640),
       builder: (_) => _QuickNodePickerSheet(
         groups: groups,
         initialGroup: activeGroup,
@@ -153,11 +196,21 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
         ? resolvedNodeName
         : title;
     final hasResolvedNode = resolvedNodeName != l.noNodeSelected;
-    final secondaryGroupLabel = hasResolvedNode &&
-            title.isNotEmpty &&
-            title != profile?.label
-        ? title
-        : null;
+    final protocolName = _protocolDisplayName(resolvedProxy);
+    final isMobile = ref.watch(isMobileViewProvider);
+    final mode = ref.watch(
+      patchClashConfigProvider.select((state) => state.mode),
+    );
+    final modeLabel = switch (mode) {
+      Mode.global => l.global,
+      Mode.rule => l.rule,
+      Mode.direct => l.direct,
+    };
+    final metaParts = <String>[
+      if (protocolName != null && protocolName.isNotEmpty) protocolName,
+      if (!isMobile) modeLabel,
+    ];
+    final metaPrefix = metaParts.join(' · ');
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -179,21 +232,22 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final compact = constraints.maxWidth < 430;
           final nodeInfo = Row(
             children: [
-              CountryFlagBadge(nodeName: flagTarget, size: 40),
+              CountryFlagBadge(nodeName: flagTarget, size: 44),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       primaryNodeTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
+                      style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
+                        fontSize: 16,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -201,60 +255,51 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
                       onTap: resolvedProxy == null
                           ? null
                           : () => proxyDelayTest(resolvedProxy!, testUrl),
-                      child: Row(
-                        children: [
-                          if (hasResolvedNode) ...[
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                color: delay != null && delay > 0
-                                    ? delayColor
-                                    : (delay != null && delay <= 0
-                                        ? theme.colorScheme.error
-                                        : theme.colorScheme.outline),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              delayText,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: delayColor,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            if (secondaryGroupLabel != null) ...[
-                              Text(
-                                ' · ',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              Flexible(
-                                child: Text(
-                                  secondaryGroupLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
+                      child: hasResolvedNode
+                          ? Text.rich(
+                              TextSpan(
+                                children: [
+                                  if (metaPrefix.isNotEmpty) ...[
+                                    TextSpan(
+                                      text: metaPrefix,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                    ),
+                                    TextSpan(
+                                      text: ' · ',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                  TextSpan(
+                                    text: delayText,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: delayColor,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
-                            ],
-                          ] else
-                            Flexible(
-                              child: Text(
-                                l.noNodeSelected,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            )
+                          : Text(
+                              l.noNodeSelected,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
-                        ],
-                      ),
                     ),
                   ],
                 ),
@@ -262,53 +307,19 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
             ],
           );
 
-          Widget buildCompactRefreshIcon() {
-            return Tooltip(
-              message: l.refresh,
-              child: Material(
-                color: theme.colorScheme.primary.withValues(
-                  alpha: isLight ? 0.10 : 0.20,
-                ),
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: _refreshing ? null : _refreshSubscription,
-                  customBorder: const CircleBorder(),
-                  child: SizedBox.square(
-                    dimension: 32,
-                    child: Center(
-                      child: _refreshing
-                          ? SizedBox.square(
-                              dimension: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: theme.colorScheme.primary,
-                              ),
-                            )
-                          : Icon(
-                              Icons.refresh_rounded,
-                              size: 17,
-                              color: theme.colorScheme.primary,
-                            ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }
-
-          Widget buildRefreshButton() {
+          Widget buildRefreshButton({bool desktop = false}) {
             return FilledButton.tonalIcon(
               style: FilledButton.styleFrom(
                 visualDensity: VisualDensity.compact,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 backgroundColor: theme.colorScheme.primary.withValues(
-                  alpha: isLight ? 0.10 : 0.20,
+                  alpha: isLight ? 0.11 : 0.22,
                 ),
                 foregroundColor: theme.colorScheme.primary,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
+                padding: desktop
+                    ? const EdgeInsets.symmetric(horizontal: 13, vertical: 9)
+                    : const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -316,16 +327,17 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
               onPressed: _refreshing ? null : _refreshSubscription,
               icon: _refreshing
                   ? SizedBox.square(
-                      dimension: 14,
+                      dimension: 13,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
                         color: theme.colorScheme.primary,
                       ),
                     )
-                  : const Icon(Icons.refresh_rounded, size: 16),
+                  : const Icon(Icons.refresh_rounded, size: 15),
               label: Text(
                 l.refresh,
                 style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: desktop ? 13.0 : 12.5,
                   color: theme.colorScheme.primary,
                   fontWeight: FontWeight.w600,
                 ),
@@ -333,24 +345,21 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
             );
           }
 
-          Widget buildSwitchNodeButton({bool isCompact = false}) {
+          Widget buildSwitchNodeButton({bool desktop = false}) {
             return FilledButton.tonal(
               style: FilledButton.styleFrom(
                 visualDensity: VisualDensity.compact,
-                minimumSize: isCompact ? Size.zero : null,
-                tapTargetSize: isCompact
-                    ? MaterialTapTargetSize.shrinkWrap
-                    : MaterialTapTargetSize.padded,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 backgroundColor: isLight
-                    ? const Color(0xFFF1F3F6)
+                    ? const Color(0xFFEDF0F4)
                     : theme.colorScheme.surfaceContainerHigh,
                 foregroundColor: theme.colorScheme.onSurface,
-                padding: EdgeInsets.symmetric(
-                  horizontal: isCompact ? 10 : 12,
-                  vertical: isCompact ? 7 : 9,
-                ),
+                padding: desktop
+                    ? const EdgeInsets.symmetric(horizontal: 13, vertical: 9)
+                    : const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
               onPressed: () => _openNodePicker(context, groups, activeGroup),
@@ -358,61 +367,64 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    isCompact ? l.switchNode.split(' ').first : l.switchNode,
-                    style: (isCompact
-                            ? theme.textTheme.labelMedium
-                            : theme.textTheme.bodySmall)
-                        ?.copyWith(
-                          color: theme.colorScheme.onSurface,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    l.switchNode,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: desktop ? 13.0 : 12.5,
+                      color: theme.colorScheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(width: 2),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: isCompact ? 16 : 18,
+                  const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 17,
                   ),
                 ],
               ),
             );
           }
 
-          if (compact && constraints.maxWidth >= 280) {
+          final isWideDesktop = !isMobile && constraints.maxWidth >= 440;
+          if (isWideDesktop) {
             return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(child: nodeInfo),
+                const SizedBox(width: 12),
+                buildRefreshButton(desktop: true),
                 const SizedBox(width: 8),
-                buildCompactRefreshIcon(),
-                const SizedBox(width: 6),
-                buildSwitchNodeButton(isCompact: true),
+                buildSwitchNodeButton(desktop: true),
               ],
             );
           }
 
-          final actionButtons = Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.end,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [buildRefreshButton(), buildSwitchNodeButton()],
+          final stackedButtons = Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              buildRefreshButton(),
+              const SizedBox(height: 6),
+              buildSwitchNodeButton(),
+            ],
           );
 
-          if (compact) {
+          if (constraints.maxWidth < 260) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 nodeInfo,
                 const SizedBox(height: 12),
-                Align(alignment: Alignment.centerRight, child: actionButtons),
+                Align(alignment: Alignment.centerRight, child: stackedButtons),
               ],
             );
           }
 
           return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(child: nodeInfo),
-              const SizedBox(width: 12),
-              actionButtons,
+              const SizedBox(width: 10),
+              stackedButtons,
             ],
           );
         },
@@ -442,6 +454,9 @@ class _QuickNodePickerSheetState extends ConsumerState<_QuickNodePickerSheet> {
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final theme = Theme.of(context);
+    final isLight = theme.brightness == Brightness.light;
+    final colors = theme.colorScheme;
+    final headerBg = isLight ? Colors.white : colors.surfaceContainerLow;
     final allGroups = ref.watch(currentGroupsStateProvider).value;
     final group =
         allGroups.getGroup(_groupName) ??
@@ -451,156 +466,286 @@ class _QuickNodePickerSheetState extends ConsumerState<_QuickNodePickerSheet> {
 
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.62,
-      minChildSize: 0.4,
-      maxChildSize: 0.9,
+      initialChildSize: 0.68,
+      minChildSize: 0.45,
+      maxChildSize: 0.92,
       builder: (_, scrollController) {
         return Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
-              child: Row(
+            Container(
+              color: headerBg,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Text(
-                      l.switchNode,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  Container(
+                    width: 38,
+                    height: 4,
+                    margin: const EdgeInsets.only(top: 10, bottom: 4),
+                    decoration: BoxDecoration(
+                      color: colors.outlineVariant.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(99),
                     ),
                   ),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      ref
-                          .read(currentPageLabelProvider.notifier)
-                          .toPage(PageLabel.proxies);
-                    },
-                    child: Text(l.viewAllNodes),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 6, 12, 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l.switchNode,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            ref
+                                .read(currentPageLabelProvider.notifier)
+                                .toPage(PageLabel.proxies);
+                          },
+                          child: Text(l.viewAllNodes),
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 20),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                      ],
+                    ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => Navigator.of(context).pop(),
+                  if (allGroups.length > 1)
+                    SizedBox(
+                      height: 36,
+                      child: ListView.separated(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        scrollDirection: Axis.horizontal,
+                        itemCount: allGroups.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (_, index) {
+                          final item = allGroups[index];
+                          final isSelected = item.name == group.name;
+                          return Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () {
+                                setState(() => _groupName = item.name);
+                                updateCurrentGroupName(item.name);
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 7,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? colors.primary
+                                      : (isLight
+                                            ? const Color(0xFFF1F3F6)
+                                            : colors.surfaceContainerHigh),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? colors.primary
+                                        : colors.outlineVariant.withValues(
+                                            alpha: isLight ? 0.45 : 0.30,
+                                          ),
+                                  ),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    item.name,
+                                    maxLines: 1,
+                                    style: theme.textTheme.labelMedium?.copyWith(
+                                      fontWeight: isSelected
+                                          ? FontWeight.w700
+                                          : FontWeight.w600,
+                                      color: isSelected
+                                          ? colors.onPrimary
+                                          : colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: colors.outlineVariant.withValues(
+                      alpha: isLight ? 0.45 : 0.25,
+                    ),
                   ),
                 ],
               ),
             ),
-            if (allGroups.length > 1)
-              SizedBox(
-                height: 40,
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: allGroups.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (_, index) {
-                    final item = allGroups[index];
-                    return ChoiceChip(
-                      selected: item.name == group.name,
-                      label: Text(item.name),
-                      onSelected: (_) {
-                        setState(() => _groupName = item.name);
-                        updateCurrentGroupName(item.name);
-                      },
-                    );
-                  },
-                ),
-              ),
-            const SizedBox(height: 8),
-            const Divider(height: 0),
             Expanded(
-              child: nodes.isEmpty
-                  ? Center(child: Text(l.noNodesAvailable))
-                  : ListView.separated(
-                      controller: scrollController,
-                      padding: const EdgeInsets.all(14),
-                      itemCount: nodes.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 6),
-                      itemBuilder: (_, index) {
-                        final proxy = nodes[index];
-                        final selected = currentSelected == proxy.name;
-                        final delay = ref.watch(
-                          delayProvider(
-                            proxyName: proxy.name,
-                            testUrl: group.testUrl,
-                          ),
-                        );
-                        final proto = protocolBadgeLabel(proxy);
-                        return ListTile(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(
-                              color: selected
-                                  ? theme.colorScheme.primary
-                                  : theme.colorScheme.outlineVariant.withValues(
-                                      alpha: 0.4,
+              child: ClipRect(
+                child: nodes.isEmpty
+                    ? Center(child: Text(l.noNodesAvailable))
+                    : ListView.separated(
+                        controller: scrollController,
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          12,
+                          16,
+                          16 + MediaQuery.paddingOf(context).bottom,
+                        ),
+                        itemCount: nodes.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (_, index) {
+                          final proxy = nodes[index];
+                          final selected = currentSelected == proxy.name;
+                          final delay = ref.watch(
+                            delayProvider(
+                              proxyName: proxy.name,
+                              testUrl: group.testUrl,
+                            ),
+                          );
+                          final proto = protocolBadgeLabel(proxy);
+                          return Material(
+                            color: selected
+                                ? colors.primary.withValues(
+                                    alpha: isLight ? 0.08 : 0.16,
+                                  )
+                                : (isLight
+                                      ? Colors.white
+                                      : colors.surfaceContainer),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(
+                                color: selected
+                                    ? colors.primary
+                                    : colors.outlineVariant.withValues(
+                                        alpha: isLight ? 0.45 : 0.30,
+                                      ),
+                                width: selected ? 1.4 : 1.0,
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () {
+                                updateCurrentGroupName(group.name);
+                                if (group.type.isComputedSelected ||
+                                    group.type == GroupType.Selector) {
+                                  final nextProxy =
+                                      group.type.isComputedSelected &&
+                                          currentSelected == proxy.name
+                                      ? ''
+                                      : proxy.name;
+                                  ref
+                                      .read(profilesActionProvider.notifier)
+                                      .updateCurrentSelectedMap(
+                                        group.name,
+                                        nextProxy,
+                                      );
+                                  ref
+                                      .read(proxiesActionProvider.notifier)
+                                      .changeProxyDebounce(
+                                        group.name,
+                                        nextProxy,
+                                      );
+                                }
+                                Navigator.of(context).pop();
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                child: Row(
+                                  children: [
+                                    CountryFlagBadge(
+                                      nodeName: proxy.name,
+                                      size: 36,
                                     ),
-                            ),
-                          ),
-                          tileColor: selected
-                              ? theme.colorScheme.primary.withValues(
-                                  alpha: 0.08,
-                                )
-                              : null,
-                          leading: CountryFlagBadge(
-                            nodeName: proxy.name,
-                            size: 32,
-                          ),
-                          title: Text(
-                            proxy.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: selected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                          subtitle: proto.isEmpty
-                              ? null
-                              : Text(
-                                  proto,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            proxy.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.bodyMedium
+                                                ?.copyWith(
+                                                  fontWeight: selected
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w600,
+                                                ),
+                                          ),
+                                          if (proto.isNotEmpty) ...[
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              proto,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.labelSmall
+                                                  ?.copyWith(
+                                                    color: colors
+                                                        .onSurfaceVariant,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          delay == null
+                                              ? l.untested
+                                              : (delay > 0
+                                                    ? '$delay ms'
+                                                    : 'Timeout'),
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                color: delay == null
+                                                    ? colors.onSurfaceVariant
+                                                    : utils.getDelayColor(
+                                                        delay,
+                                                      ),
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                        ),
+                                        if (selected) ...[
+                                          const SizedBox(width: 8),
+                                          Container(
+                                            width: 8,
+                                            height: 8,
+                                            decoration: BoxDecoration(
+                                              color: colors.primary,
+                                              shape: BoxShape.circle,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ],
                                 ),
-                          trailing: delay == null
-                              ? Text(
-                                  l.untested,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                )
-                              : Text(
-                                  delay > 0 ? '$delay ms' : 'Timeout',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: utils.getDelayColor(delay),
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                          onTap: () {
-                            updateCurrentGroupName(group.name);
-                            if (group.type.isComputedSelected ||
-                                group.type == GroupType.Selector) {
-                              final nextProxy = group.type.isComputedSelected &&
-                                      currentSelected == proxy.name
-                                  ? ''
-                                  : proxy.name;
-                              ref
-                                  .read(profilesActionProvider.notifier)
-                                  .updateCurrentSelectedMap(
-                                    group.name,
-                                    nextProxy,
-                                  );
-                              ref
-                                  .read(proxiesActionProvider.notifier)
-                                  .changeProxyDebounce(group.name, nextProxy);
-                            }
-                            Navigator.of(context).pop();
-                          },
-                        );
-                      },
-                    ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
             ),
           ],
         );

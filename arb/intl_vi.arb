@@ -981,5 +981,9 @@
   "activeSessions": "Phiên hoạt động",
   "changePassword": "Đổi mật khẩu",
   "expiryEmailReminders": "Email nhắc hết hạn",
-  "lowTrafficEmailReminders": "Email nhắc sắp hết lưu lượng"
+  "lowTrafficEmailReminders": "Email nhắc sắp hết lưu lượng",
+  "subscriptionCountdown": "Thời gian còn lại",
+  "countdownDays": "NGÀY",
+  "countdownHours": "GIỜ",
+  "countdownMinutes": "PHÚT"
 }

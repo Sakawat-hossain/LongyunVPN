@@ -2757,6 +2757,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lowTrafficEmailReminders => '低流量邮件提醒';
+
+  @override
+  String get subscriptionCountdown => '订阅倒计时';
+
+  @override
+  String get countdownDays => '天';
+
+  @override
+  String get countdownHours => '小时';
+
+  @override
+  String get countdownMinutes => '分钟';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -5512,6 +5524,18 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get lowTrafficEmailReminders => '低流量邮件提醒';
+
+  @override
+  String get subscriptionCountdown => '订阅倒计时';
+
+  @override
+  String get countdownDays => '天';
+
+  @override
+  String get countdownHours => '小时';
+
+  @override
+  String get countdownMinutes => '分钟';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -8301,4 +8325,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get lowTrafficEmailReminders => '低流量電子郵件提醒';
+
+  @override
+  String get subscriptionCountdown => '訂閱倒數計時';
+
+  @override
+  String get countdownDays => '天';
+
+  @override
+  String get countdownHours => '小時';
+
+  @override
+  String get countdownMinutes => '分鐘';
 }

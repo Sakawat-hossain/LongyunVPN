@@ -2779,4 +2779,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lowTrafficEmailReminders => '残量低下メール通知';
+
+  @override
+  String get subscriptionCountdown => 'プラン残り時間';
+
+  @override
+  String get countdownDays => '日';
+
+  @override
+  String get countdownHours => '時間';
+
+  @override
+  String get countdownMinutes => '分';
 }

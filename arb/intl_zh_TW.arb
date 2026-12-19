@@ -981,5 +981,9 @@
   "activeSessions": "作用中工作階段",
   "changePassword": "變更密碼",
   "expiryEmailReminders": "到期電子郵件提醒",
-  "lowTrafficEmailReminders": "低流量電子郵件提醒"
+  "lowTrafficEmailReminders": "低流量電子郵件提醒",
+  "subscriptionCountdown": "訂閱倒數計時",
+  "countdownDays": "天",
+  "countdownHours": "小時",
+  "countdownMinutes": "分鐘"
 }

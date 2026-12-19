@@ -17,6 +17,36 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:yaml/yaml.dart';
 
+Future<List<({String name, String type, String? server, int? port})>>
+parseNodeStatusProxiesInIsolate(String path) {
+  return Isolate.run(() => _parseNodeStatusProxiesSync(path));
+}
+
+Future<List<({String name, String type, String? server, int? port})>>
+_parseNodeStatusProxiesSync(String path) async {
+  final content = await File(path).readAsString();
+  final doc = loadYaml(content);
+  final proxies = (doc is YamlMap) ? doc['proxies'] : null;
+  final result = <({String name, String type, String? server, int? port})>[];
+  if (proxies is YamlList) {
+    for (final p in proxies) {
+      if (p is! YamlMap) continue;
+      final name = p['name']?.toString() ?? '';
+      if (name.isEmpty) continue;
+      final portRaw = p['port'];
+      result.add((
+        name: name,
+        type: p['type']?.toString() ?? '',
+        server: p['server']?.toString(),
+        port: portRaw is int
+            ? portRaw
+            : int.tryParse(portRaw?.toString() ?? ''),
+      ));
+    }
+  }
+  return result;
+}
+
 /// The IP-whitelist entry point lived here — a button and an info dialog that
 /// opened verify.solionvpn.com in the in-app browser. Removed for now at the
 /// product's request. The whitelist* strings are deliberately left in the arb
@@ -143,9 +173,10 @@ class _NoSubscriptionViewState extends ConsumerState<NoSubscriptionView> {
     final message = resetLabel != null
         ? '$baseMessage\n\n$resetLabel'
         : baseMessage;
+    final floatingNavInset = MobileFloatingNavScope.insetOf(context);
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
+        padding: EdgeInsets.fromLTRB(32, 32, 32, 32 + floatingNavInset),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Column(
@@ -230,9 +261,10 @@ class NoNodesHint extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final theme = Theme.of(context);
+    final floatingNavInset = MobileFloatingNavScope.insetOf(context);
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: EdgeInsets.fromLTRB(32, 32, 32, 32 + floatingNavInset),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -424,29 +456,7 @@ class _NodeStatusViewState extends ConsumerState<NodeStatusView> {
         });
         return;
       }
-      final parsed = await Isolate.run(() async {
-        final content = await File(path).readAsString();
-        final doc = loadYaml(content);
-        final proxies = (doc is YamlMap) ? doc['proxies'] : null;
-        final result = <({String name, String type, String? server, int? port})>[];
-        if (proxies is YamlList) {
-          for (final p in proxies) {
-            if (p is! YamlMap) continue;
-            final name = p['name']?.toString() ?? '';
-            if (name.isEmpty) continue;
-            final portRaw = p['port'];
-            result.add((
-              name: name,
-              type: p['type']?.toString() ?? '',
-              server: p['server']?.toString(),
-              port: portRaw is int
-                  ? portRaw
-                  : int.tryParse(portRaw?.toString() ?? ''),
-            ));
-          }
-        }
-        return result;
-      });
+      final parsed = await parseNodeStatusProxiesInIsolate(path);
       final previous = {for (final n in _nodes) n.name: n};
       final nodes = <_NodeInfo>[];
       for (final p in parsed) {
@@ -583,7 +593,12 @@ class _NodeStatusViewState extends ConsumerState<NodeStatusView> {
                   ),
                 )
               : GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    4,
+                    16,
+                    96 + MobileFloatingNavScope.insetOf(context),
+                  ),
                   gridDelegate:
                       const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 340,

@@ -2925,4 +2925,16 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lowTrafficEmailReminders => 'Email-напоминания о трафике';
+
+  @override
+  String get subscriptionCountdown => 'До окончания подписки';
+
+  @override
+  String get countdownDays => 'ДНЕЙ';
+
+  @override
+  String get countdownHours => 'ЧАСОВ';
+
+  @override
+  String get countdownMinutes => 'МИН';
 }

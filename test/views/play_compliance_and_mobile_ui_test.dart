@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,11 +20,13 @@ import 'package:longyunvpn/providers/auth.dart';
 import 'package:longyunvpn/providers/premium.dart';
 import 'package:longyunvpn/providers/state.dart';
 import 'package:longyunvpn/views/account.dart';
+import 'package:longyunvpn/views/account_center.dart';
 import 'package:longyunvpn/views/application_setting.dart';
 import 'package:longyunvpn/views/diagnostics.dart';
 import 'package:longyunvpn/views/premium.dart';
 import 'package:longyunvpn/views/proxies/card.dart';
 import 'package:longyunvpn/views/proxies/common.dart';
+import 'package:longyunvpn/views/proxies/node_status.dart';
 import 'package:longyunvpn/views/dashboard/widgets/country_flag_badge.dart';
 import 'package:longyunvpn/views/tools.dart';
 
@@ -214,6 +218,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Subscription Countdown'), findsOneWidget);
+    expect(find.text('DAYS'), findsOneWidget);
+    expect(find.text('HOURS'), findsOneWidget);
+    expect(find.text('MINUTES'), findsOneWidget);
     expect(find.text('user@longyunvpn.com'), findsOneWidget);
     expect(find.text('VIP Pro'), findsOneWidget);
     expect(find.text('Renew / Upgrade'), findsOneWidget);
@@ -223,6 +231,17 @@ void main() {
     expect(find.text('Active Sessions'), findsNothing);
     expect(find.text('Change Password'), findsNothing);
     expect(find.text('Delete Account'), findsNothing);
+    expect(find.textContaining('days left'), findsNothing);
+
+    final countdownRect = tester.getRect(find.text('Subscription Countdown'));
+    final dataRect = tester.getRect(find.text('Data'));
+    final emailRect = tester.getRect(find.text('user@longyunvpn.com'));
+    final renewRect = tester.getRect(find.text('Renew / Upgrade'));
+    final resetRect = tester.getRect(find.text('Reset Access Key'));
+    expect(countdownRect.bottom, lessThan(dataRect.top));
+    expect(dataRect.bottom, lessThan(emailRect.top));
+    expect(emailRect.bottom, lessThan(renewRect.top));
+    expect(renewRect.bottom, lessThan(resetRect.top));
     expect(tester.takeException(), isNull);
 
     // Play Store companion mode hides Renew / Upgrade.
@@ -389,6 +408,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Diagnostics & More'), findsOneWidget);
+    expect(find.text('Diagnostics'), findsNothing);
+    expect(find.text('Leak test'), findsOneWidget);
     expect(find.text('Support'), findsOneWidget);
     expect(find.text('Invite & Earn'), findsNothing);
 
@@ -470,4 +491,140 @@ void main() {
       }
     }
   });
+
+  test('parseNodeStatusProxiesInIsolate parses YAML proxies in background isolate', () async {
+    final tempDir = await Directory.systemTemp.createTemp('longyun_node_status_');
+    addTearDown(() => tempDir.delete(recursive: true));
+    final file = File('${tempDir.path}/profile.yaml');
+    await file.writeAsString('''
+proxies:
+  - name: "USA L06 | Reality | x1"
+    type: vless
+    server: 203.0.113.10
+    port: 443
+  - name: "JP L01 | Hy2 | x1"
+    type: hysteria2
+    server: 203.0.113.11
+    port: "8443"
+''');
+
+    final parsed = await parseNodeStatusProxiesInIsolate(file.path);
+    expect(parsed.length, 2);
+    expect(parsed[0].name, 'USA L06 | Reality | x1');
+    expect(parsed[0].type, 'vless');
+    expect(parsed[0].port, 443);
+    expect(parsed[1].name, 'JP L01 | Hy2 | x1');
+    expect(parsed[1].type, 'hysteria2');
+    expect(parsed[1].port, 8443);
+  });
+
+  testWidgets(
+    'TicketsView shows inline composer without dialog or diagnostic toggle, filters tickets, and submits cleanly',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(900, 820));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final tickets = <XboardTicket>[
+        const XboardTicket(
+          id: 1,
+          subject: 'Connection help on JP node',
+          level: 1,
+          status: 0,
+          replyStatus: 0,
+          createdAt: 1755350000,
+          updatedAt: 1755355200,
+        ),
+        const XboardTicket(
+          id: 2,
+          subject: 'Billing inquiry',
+          level: 0,
+          status: 1,
+          replyStatus: 0,
+          createdAt: 1755300000,
+          updatedAt: 1755334500,
+        ),
+      ];
+      Map<String, dynamic>? submitted;
+
+      await tester.pumpWidget(
+        _wrapApp(
+          TicketsView(
+            loadTickets: () async => List<XboardTicket>.from(tickets),
+            createTicket: ({
+              required String subject,
+              required int level,
+              required String message,
+            }) async {
+              submitted = {
+                'subject': subject,
+                'level': level,
+                'message': message,
+              };
+              tickets.insert(
+                0,
+                XboardTicket(
+                  id: 3,
+                  subject: subject,
+                  level: level,
+                  status: 0,
+                  replyStatus: 0,
+                  createdAt: 1755400000,
+                  updatedAt: 1755400000,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Inline composer only — no FAB popup and no diagnostic summary toggle.
+      expect(find.text('New Support Ticket'), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.text('New Ticket'), findsNothing);
+      expect(find.text('Attach diagnostic summary'), findsNothing);
+      expect(find.text('Low'), findsOneWidget);
+      expect(find.text('Medium'), findsOneWidget);
+      expect(find.text('High'), findsOneWidget);
+
+      // List + filter pills.
+      expect(find.text('Your Tickets'), findsOneWidget);
+      expect(find.text('Connection help on JP node'), findsOneWidget);
+      expect(find.text('Billing inquiry'), findsOneWidget);
+
+      await tester.tap(find.text('Closed').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Connection help on JP node'), findsNothing);
+      expect(find.text('Billing inquiry'), findsOneWidget);
+
+      await tester.tap(find.text('Open').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Connection help on JP node'), findsOneWidget);
+      expect(find.text('Billing inquiry'), findsNothing);
+
+      await tester.tap(find.text('All'));
+      await tester.pumpAndSettle();
+
+      // Submit inline with High priority and confirm no diagnostics appended.
+      await tester.tap(find.text('High'));
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Subject'),
+        'Need assistance',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Describe your issue...'),
+        'Latency spiked today.',
+      );
+      await tester.tap(find.text('Submit Ticket'));
+      await tester.pumpAndSettle();
+
+      expect(submitted, {
+        'subject': 'Need assistance',
+        'level': 2,
+        'message': 'Latency spiked today.',
+      });
+      expect(find.text('Need assistance'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

@@ -2899,4 +2899,16 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lowTrafficEmailReminders => 'Email nhắc sắp hết lưu lượng';
+
+  @override
+  String get subscriptionCountdown => 'Thời gian còn lại';
+
+  @override
+  String get countdownDays => 'NGÀY';
+
+  @override
+  String get countdownHours => 'GIỜ';
+
+  @override
+  String get countdownMinutes => 'PHÚT';
 }

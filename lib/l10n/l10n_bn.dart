@@ -2913,4 +2913,16 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get lowTrafficEmailReminders => 'কম ট্রাফিক ইমেইল অনুস্মারক';
+
+  @override
+  String get subscriptionCountdown => 'সাবস্ক্রিপশন কাউন্টডাউন';
+
+  @override
+  String get countdownDays => 'দিন';
+
+  @override
+  String get countdownHours => 'ঘণ্টা';
+
+  @override
+  String get countdownMinutes => 'মিনিট';
 }

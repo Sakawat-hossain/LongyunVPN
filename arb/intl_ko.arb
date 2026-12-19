@@ -981,5 +981,9 @@
   "activeSessions": "활성 세션",
   "changePassword": "비밀번호 변경",
   "expiryEmailReminders": "만료 이메일 알림",
-  "lowTrafficEmailReminders": "트래픽 부족 이메일 알림"
+  "lowTrafficEmailReminders": "트래픽 부족 이메일 알림",
+  "subscriptionCountdown": "구독 남은 시간",
+  "countdownDays": "일",
+  "countdownHours": "시간",
+  "countdownMinutes": "분"
 }

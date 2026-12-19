@@ -981,5 +981,9 @@
   "activeSessions": "Активные сеансы",
   "changePassword": "Сменить пароль",
   "expiryEmailReminders": "Email-напоминания об истечении",
-  "lowTrafficEmailReminders": "Email-напоминания о трафике"
+  "lowTrafficEmailReminders": "Email-напоминания о трафике",
+  "subscriptionCountdown": "До окончания подписки",
+  "countdownDays": "ДНЕЙ",
+  "countdownHours": "ЧАСОВ",
+  "countdownMinutes": "МИН"
 }

@@ -344,6 +344,58 @@ String formatDiagnosticNodeHeader(NodeSpec spec) =>
 
 // ── Page ────────────────────────────────────────────────────────────────────
 
+typedef _ParsedDiagNode = ({
+  String name,
+  String type,
+  String? server,
+  int? port,
+  bool usesTls,
+  String? sni,
+  bool isReality,
+  String? obfs,
+  String? cipher,
+});
+
+Future<List<_ParsedDiagNode>> _parseDiagnosticNodesInIsolate(String path) {
+  return Isolate.run(() => _parseDiagnosticNodes(path));
+}
+
+Future<List<_ParsedDiagNode>> _parseDiagnosticNodes(String path) async {
+  final content = await File(path).readAsString();
+  final doc = loadYaml(content);
+  final proxies = (doc is YamlMap) ? doc['proxies'] : null;
+  final result = <_ParsedDiagNode>[];
+  if (proxies is YamlList) {
+    for (final p in proxies) {
+      if (p is! YamlMap) continue;
+      final name = p['name']?.toString() ?? '';
+      if (name.isEmpty) continue;
+      final portRaw = p['port'];
+      final tls = p['tls'] == true || p['security']?.toString() == 'tls';
+      final type = p['type']?.toString() ?? '';
+      final isReality =
+          p['reality-opts'] != null ||
+          p['security']?.toString().toLowerCase() == 'reality';
+      final obfs = p['obfs']?.toString();
+      final cipher = p['cipher']?.toString();
+      result.add((
+        name: name,
+        type: type,
+        server: p['server']?.toString(),
+        port: portRaw is int
+            ? portRaw
+            : int.tryParse(portRaw?.toString() ?? ''),
+        usesTls: tls || type == 'trojan' || isReality,
+        sni: p['servername']?.toString() ?? p['sni']?.toString(),
+        isReality: isReality,
+        obfs: obfs,
+        cipher: cipher,
+      ));
+    }
+  }
+  return result;
+}
+
 class DiagnosticsView extends ConsumerStatefulWidget {
   const DiagnosticsView({super.key});
 
@@ -407,52 +459,7 @@ class _DiagnosticsViewState extends ConsumerState<DiagnosticsView> {
         });
         return;
       }
-      final parsed = await Isolate.run(() async {
-        final content = await File(path).readAsString();
-        final doc = loadYaml(content);
-        final proxies = (doc is YamlMap) ? doc['proxies'] : null;
-        final result =
-            <({
-              String name,
-              String type,
-              String? server,
-              int? port,
-              bool usesTls,
-              String? sni,
-              bool isReality,
-              String? obfs,
-              String? cipher,
-            })>[];
-        if (proxies is YamlList) {
-          for (final p in proxies) {
-            if (p is! YamlMap) continue;
-            final name = p['name']?.toString() ?? '';
-            if (name.isEmpty) continue;
-            final portRaw = p['port'];
-            final tls = p['tls'] == true || p['security']?.toString() == 'tls';
-            final type = p['type']?.toString() ?? '';
-            final isReality =
-                p['reality-opts'] != null ||
-                p['security']?.toString().toLowerCase() == 'reality';
-            final obfs = p['obfs']?.toString();
-            final cipher = p['cipher']?.toString();
-            result.add((
-              name: name,
-              type: type,
-              server: p['server']?.toString(),
-              port: portRaw is int
-                  ? portRaw
-                  : int.tryParse(portRaw?.toString() ?? ''),
-              usesTls: tls || type == 'trojan' || isReality,
-              sni: p['servername']?.toString() ?? p['sni']?.toString(),
-              isReality: isReality,
-              obfs: obfs,
-              cipher: cipher,
-            ));
-          }
-        }
-        return result;
-      });
+      final parsed = await _parseDiagnosticNodesInIsolate(path);
       if (!mounted) return;
       final specs = parsed
           .map(

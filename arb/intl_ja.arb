@@ -981,5 +981,9 @@
   "activeSessions": "アクティブなセッション",
   "changePassword": "パスワードを変更",
   "expiryEmailReminders": "有効期限メール通知",
-  "lowTrafficEmailReminders": "残量低下メール通知"
+  "lowTrafficEmailReminders": "残量低下メール通知",
+  "subscriptionCountdown": "プラン残り時間",
+  "countdownDays": "日",
+  "countdownHours": "時間",
+  "countdownMinutes": "分"
 }

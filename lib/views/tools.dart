@@ -18,7 +18,6 @@ import 'package:path/path.dart' show dirname, join;
 
 import 'config/advanced.dart';
 import 'developer.dart';
-import 'diagnostics.dart';
 import 'leak_test.dart';
 import 'split_tunnel.dart';
 import 'theme.dart';
@@ -181,7 +180,6 @@ class SettingsView extends ConsumerWidget {
     ];
 
     final diagnosticsItems = <Widget>[
-      const _DiagnosticsItem(useBadge: true),
       const _LeakTestItem(useBadge: true),
     ];
 
@@ -195,7 +193,12 @@ class SettingsView extends ConsumerWidget {
     return CommonScaffold(
       title: l.settings,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          36 + MobileFloatingNavScope.insetOf(context),
+        ),
         children: [
           if (isLoggedInAccount) ...[
             _SettingsSectionHeader(title: l.accountAndSecuritySection),
@@ -408,26 +411,6 @@ class _SettingItem extends StatelessWidget {
       title: Text(context.appLocalizations.application),
       subtitle: Text(context.appLocalizations.applicationDesc),
       delegate: const OpenDelegate(widget: ApplicationSettingView()),
-    );
-  }
-}
-
-class _DiagnosticsItem extends StatelessWidget {
-  final bool useBadge;
-  const _DiagnosticsItem({this.useBadge = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: useBadge
-          ? const _SettingsIconBadge(
-              icon: Icons.network_check_outlined,
-              color: Color(0xFF16A34A),
-            )
-          : const Icon(Icons.network_check),
-      title: Text(context.appLocalizations.diagnostics),
-      subtitle: Text(context.appLocalizations.diagnosticsDesc),
-      delegate: const OpenDelegate(widget: DiagnosticsView()),
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/providers/providers.dart';
@@ -33,9 +35,14 @@ class AccountView extends ConsumerWidget {
           icon: const Icon(Icons.refresh),
         ),
       ],
-      body: const SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 32),
-        child: AccountSummary(),
+      body: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          32 + MobileFloatingNavScope.insetOf(context),
+        ),
+        child: const AccountSummary(),
       ),
     );
   }
@@ -52,14 +59,36 @@ class AccountSummary extends ConsumerStatefulWidget {
 
 class _AccountSummaryState extends ConsumerState<AccountSummary> {
   bool _resetting = false;
+  Timer? _countdownTimer;
 
   @override
   void initState() {
     super.initState();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
     Future(() {
       if (!mounted) return;
       ref.read(authProvider.notifier).refresh();
     });
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
+  }
+
+  static ({int days, int hours, int minutes}) _computeCountdownParts(
+    int expiryMs,
+    int nowMs,
+  ) {
+    final remainingMs = (expiryMs - nowMs).clamp(0, expiryMs);
+    final totalMinutes = remainingMs ~/ 60000;
+    final days = totalMinutes ~/ (60 * 24);
+    final hours = (totalMinutes % (60 * 24)) ~/ 60;
+    final minutes = totalMinutes % 60;
+    return (days: days, hours: hours, minutes: minutes);
   }
 
   /// Regenerates the access key on the panel, then re-imports the profile here.
@@ -118,9 +147,6 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
     final expiryMs = expiredAt != null ? expiredAt * 1000 : null;
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final expired = expiryMs != null && expiryMs <= nowMs;
-    final daysLeft = expiryMs != null
-        ? ((expiryMs - nowMs) / 86400000).ceil()
-        : null;
 
     final (Color statusColor, String statusText) = switch (true) {
       _ when exhausted => (colors.error, l.statusTrafficExhausted),
@@ -142,89 +168,62 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
       alpha: isLight ? 0.55 : 0.35,
     );
     final expiresValue = expiryMs != null
-        ? '${DateFormat.yMMMd().format(DateTime.fromMillisecondsSinceEpoch(expiryMs))}'
-              '${daysLeft != null && !expired ? ' (${l.nDaysLeft(daysLeft)})' : ''}'
+        ? DateFormat.yMMMd().format(
+            DateTime.fromMillisecondsSinceEpoch(expiryMs),
+          )
         : (paidPlan ? l.noExpiry : '—');
+    final countdownParts = expiryMs != null
+        ? _computeCountdownParts(expiryMs, nowMs)
+        : null;
     final devicesValue = (deviceLimit != null || sub?.hasAccountDeviceLimit == true)
         ? (deviceLimit != null ? '$deviceLimit' : l.unlimited)
         : '—';
 
+    final statusPill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: statusColor.withValues(alpha: isLight ? 0.12 : 0.22),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: statusColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            statusText,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: statusColor,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Profile Header Card
-        _AccountSectionCard(
+        // 1. Subscription Countdown Card
+        _SubscriptionCountdownCard(
           backgroundColor: cardBg,
           borderColor: cardBorder,
-          radius: 20,
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 25,
-                backgroundColor: colors.primary.withValues(
-                  alpha: isLight ? 0.12 : 0.22,
-                ),
-                child: Text(
-                  user.email.isNotEmpty ? user.email[0].toUpperCase() : '?',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: colors.primary,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      user.email,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(
-                          alpha: isLight ? 0.12 : 0.22,
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              color: statusColor,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            statusText,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: statusColor,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          statusPill: statusPill,
+          title: l.subscriptionCountdown,
+          daysLabel: l.countdownDays,
+          hoursLabel: l.countdownHours,
+          minutesLabel: l.countdownMinutes,
+          noExpiryLabel: l.noExpiry,
+          hasLifetimeExpiry: expiryMs == null && paidPlan,
+          parts: countdownParts,
+          isMuted: !paidPlan || expired,
         ),
         const SizedBox(height: 12),
 
@@ -369,15 +368,60 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
 
-        // Primary Actions
+        // 3. Account Profile Card
+        _AccountSectionCard(
+          backgroundColor: cardBg,
+          borderColor: cardBorder,
+          radius: 18,
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 23,
+                backgroundColor: colors.primary.withValues(
+                  alpha: isLight ? 0.12 : 0.22,
+                ),
+                child: Text(
+                  user.email.isNotEmpty ? user.email[0].toUpperCase() : '?',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user.email,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14.5,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 5),
+                    statusPill,
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // 4. Primary Actions
         if (!isPlayStoreDistribution) ...[
           FilledButton.icon(
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(24),
               ),
             ),
             onPressed: () => ref
@@ -399,7 +443,7 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
                       horizontal: 10,
                     ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(24),
                     ),
                   ),
                   onPressed: _resetting ? null : _handleResetSubscribeUrl,
@@ -425,7 +469,7 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
                       horizontal: 10,
                     ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(24),
                     ),
                   ),
                   onPressed: _handleLogout,
@@ -447,7 +491,7 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(24),
                     ),
                   ),
                   onPressed: _resetting ? null : _handleResetSubscribeUrl,
@@ -466,7 +510,7 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(24),
                     ),
                   ),
                   onPressed: _handleLogout,
@@ -797,10 +841,208 @@ class _MetricTile extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             value,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.w700,
+              height: 1.25,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SubscriptionCountdownCard extends StatelessWidget {
+  final Color backgroundColor;
+  final Color borderColor;
+  final Widget statusPill;
+  final String title;
+  final String daysLabel;
+  final String hoursLabel;
+  final String minutesLabel;
+  final String noExpiryLabel;
+  final bool hasLifetimeExpiry;
+  final ({int days, int hours, int minutes})? parts;
+  final bool isMuted;
+
+  const _SubscriptionCountdownCard({
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.statusPill,
+    required this.title,
+    required this.daysLabel,
+    required this.hoursLabel,
+    required this.minutesLabel,
+    required this.noExpiryLabel,
+    required this.hasLifetimeExpiry,
+    required this.parts,
+    required this.isMuted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isLight = theme.brightness == Brightness.light;
+    final days = (parts?.days ?? 0).toString().padLeft(2, '0');
+    final hours = (parts?.hours ?? 0).toString().padLeft(2, '0');
+    final minutes = (parts?.minutes ?? 0).toString().padLeft(2, '0');
+    final separatorStyle = theme.textTheme.titleLarge?.copyWith(
+      color: colors.onSurfaceVariant.withValues(alpha: 0.55),
+      fontWeight: FontWeight.w700,
+    );
+
+    return _AccountSectionCard(
+      backgroundColor: backgroundColor,
+      borderColor: borderColor,
+      radius: 20,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              _AccountIconBadge(
+                icon: Icons.timer_outlined,
+                color: colors.primary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              statusPill,
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (hasLifetimeExpiry)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHighest.withValues(
+                  alpha: isLight ? 0.50 : 0.38,
+                ),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.all_inclusive_rounded,
+                    size: 22,
+                    color: colors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      noExpiryLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: _CountdownUnitTile(
+                    value: days,
+                    label: daysLabel,
+                    muted: isMuted,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(':', style: separatorStyle),
+                ),
+                Expanded(
+                  child: _CountdownUnitTile(
+                    value: hours,
+                    label: hoursLabel,
+                    muted: isMuted,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(':', style: separatorStyle),
+                ),
+                Expanded(
+                  child: _CountdownUnitTile(
+                    value: minutes,
+                    label: minutesLabel,
+                    muted: isMuted,
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CountdownUnitTile extends StatelessWidget {
+  final String value;
+  final String label;
+  final bool muted;
+
+  const _CountdownUnitTile({
+    required this.value,
+    required this.label,
+    required this.muted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isLight = theme.brightness == Brightness.light;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(
+          alpha: isLight ? 0.50 : 0.38,
+        ),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: muted ? colors.onSurfaceVariant : colors.onSurface,
+              ),
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.6,
             ),
           ),
         ],

@@ -281,9 +281,11 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       ],
     );
 
+    final floatingNavInset = MobileFloatingNavScope.insetOf(context);
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       body: SafeArea(
+        bottom: floatingNavInset == 0,
         child: Column(
           children: [
             topBar,
@@ -295,14 +297,14 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                 child: LayoutBuilder(
                   builder: (_, constraints) {
                     final horizontalPad = isMobile ? 16.0 : 28.0;
-                    const minAnchoredHeight = 515.0;
+                    final minAnchoredHeight = 515.0 + floatingNavInset;
                     if (constraints.maxHeight >= minAnchoredHeight) {
                       return Padding(
                         padding: EdgeInsets.fromLTRB(
                           horizontalPad,
                           16,
                           horizontalPad,
-                          16,
+                          16 + floatingNavInset,
                         ),
                         child: Center(
                           child: ConstrainedBox(
@@ -324,7 +326,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                         horizontalPad,
                         8,
                         horizontalPad,
-                        16,
+                        16 + floatingNavInset,
                       ),
                       child: Center(
                         child: ConstrainedBox(

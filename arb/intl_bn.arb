@@ -981,5 +981,9 @@
   "activeSessions": "সক্রিয় সেশন",
   "changePassword": "পাসওয়ার্ড পরিবর্তন করুন",
   "expiryEmailReminders": "মেয়াদোত্তীর্ণ ইমেইল অনুস্মারক",
-  "lowTrafficEmailReminders": "কম ট্রাফিক ইমেইল অনুস্মারক"
+  "lowTrafficEmailReminders": "কম ট্রাফিক ইমেইল অনুস্মারক",
+  "subscriptionCountdown": "সাবস্ক্রিপশন কাউন্টডাউন",
+  "countdownDays": "দিন",
+  "countdownHours": "ঘণ্টা",
+  "countdownMinutes": "মিনিট"
 }

@@ -2885,4 +2885,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lowTrafficEmailReminders => 'Low-traffic email reminders';
+
+  @override
+  String get subscriptionCountdown => 'Subscription Countdown';
+
+  @override
+  String get countdownDays => 'DAYS';
+
+  @override
+  String get countdownHours => 'HOURS';
+
+  @override
+  String get countdownMinutes => 'MINUTES';
 }

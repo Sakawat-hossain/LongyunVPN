@@ -11,6 +11,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 typedef OnSelected = void Function(int index);
 
+const double _kFloatingNavHeight = 58.0;
+const double _kFloatingNavBottomGap = 10.0;
+
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -37,34 +40,41 @@ class HomePage extends StatelessWidget {
               final currentIndex = state.currentIndex;
               if (isMobile) {
                 final isLight = Theme.brightnessOf(context) == Brightness.light;
-                final surfaceColor = context.colorScheme.surface;
+                final bottomSystemPadding = MediaQuery.paddingOf(context).bottom;
+                final floatingNavInset =
+                    _kFloatingNavHeight +
+                    _kFloatingNavBottomGap +
+                    bottomSystemPadding;
                 return AnnotatedRegion<SystemUiOverlayStyle>(
                   value: systemUiOverlayStyle.copyWith(
-                    systemNavigationBarColor: surfaceColor,
+                    systemNavigationBarColor: Colors.transparent,
+                    systemNavigationBarDividerColor: Colors.transparent,
+                    systemNavigationBarContrastEnforced: false,
                   ),
-                  child: Column(
+                  child: Stack(
                     children: [
-                      Flexible(
-                        flex: 1,
+                      Positioned.fill(
                         child: MediaQuery.removePadding(
                           removeTop: false,
                           removeBottom: true,
                           removeLeft: true,
                           removeRight: true,
                           context: context,
-                          child: child!,
+                          child: MobileFloatingNavScope(
+                            bottomInset: floatingNavInset,
+                            child: child!,
+                          ),
                         ),
                       ),
-                      MediaQuery.removePadding(
-                        removeTop: true,
-                        removeBottom: false,
-                        removeLeft: true,
-                        removeRight: true,
-                        context: context,
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
                         child: _FloatingMobileNavBar(
                           items: navigationItems,
                           currentIndex: currentIndex,
                           isLight: isLight,
+                          bottomSafePadding: bottomSystemPadding,
                           onSelected: (index) =>
                               _handleToPage(navigationItems[index].label),
                         ),
@@ -205,63 +215,87 @@ class _FloatingMobileNavBar extends StatelessWidget {
   final List<NavigationItem> items;
   final int currentIndex;
   final bool isLight;
+  final double bottomSafePadding;
   final ValueChanged<int> onSelected;
 
   const _FloatingMobileNavBar({
     required this.items,
     required this.currentIndex,
     required this.isLight,
+    required this.bottomSafePadding,
     required this.onSelected,
   });
+
+  static IconData _resolveIcon(NavigationItem item, {required bool selected}) {
+    return switch (item.label) {
+      PageLabel.dashboard =>
+        selected ? Icons.home_rounded : Icons.home_outlined,
+      PageLabel.premium => isPlayStoreDistribution
+          ? (selected
+                ? Icons.workspace_premium_rounded
+                : Icons.workspace_premium_outlined)
+          : (selected
+                ? Icons.shopping_cart_rounded
+                : Icons.shopping_cart_outlined),
+      PageLabel.proxies => selected ? Icons.dns_rounded : Icons.dns_outlined,
+      PageLabel.account =>
+        selected ? Icons.person_rounded : Icons.person_outline_rounded,
+      PageLabel.settings =>
+        selected ? Icons.settings_rounded : Icons.settings_outlined,
+      _ => item.icon.icon ?? Icons.circle_outlined,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final l = context.appLocalizations;
     final dockBg = isLight ? Colors.white : const Color(0xFF1A1E26);
-    final borderColor = colors.outlineVariant.withValues(
+    final borderColor = theme.colorScheme.outlineVariant.withValues(
       alpha: isLight ? 0.45 : 0.30,
     );
 
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-          decoration: BoxDecoration(
-            color: dockBg,
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(color: borderColor),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isLight ? 0.08 : 0.35),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  child: _FloatingNavTabItem(
-                    icon: (isPlayStoreDistribution &&
-                            items[i].label == PageLabel.premium)
-                        ? const Icon(Icons.workspace_premium_outlined)
-                        : items[i].icon,
-                    label: (isPlayStoreDistribution &&
-                            items[i].label == PageLabel.premium)
-                        ? l.planLabel
-                        : localizedMessageByKey(l, items[i].label.name),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        bottomSafePadding + _kFloatingNavBottomGap,
+      ),
+      child: Container(
+        height: _kFloatingNavHeight,
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: dockBg,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: borderColor, width: 1.0),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isLight ? 0.10 : 0.40),
+              blurRadius: 22,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < items.length; i++)
+              Expanded(
+                child: _FloatingNavTabItem(
+                  iconData: _resolveIcon(
+                    items[i],
                     selected: i == currentIndex,
-                    isLight: isLight,
-                    onTap: () => onSelected(i),
                   ),
+                  label: (isPlayStoreDistribution &&
+                          items[i].label == PageLabel.premium)
+                      ? l.planLabel
+                      : localizedMessageByKey(l, items[i].label.name),
+                  selected: i == currentIndex,
+                  isLight: isLight,
+                  onTap: () => onSelected(i),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
@@ -269,14 +303,14 @@ class _FloatingMobileNavBar extends StatelessWidget {
 }
 
 class _FloatingNavTabItem extends StatelessWidget {
-  final Icon icon;
+  final IconData iconData;
   final String label;
   final bool selected;
   final bool isLight;
   final VoidCallback onTap;
 
   const _FloatingNavTabItem({
-    required this.icon,
+    required this.iconData,
     required this.label,
     required this.selected,
     required this.isLight,
@@ -286,44 +320,38 @@ class _FloatingNavTabItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
-    final fg = selected ? primary : theme.colorScheme.onSurfaceVariant;
+    final colors = theme.colorScheme;
+    final primary = colors.primary;
+    final fg = selected
+        ? primary
+        : colors.onSurface.withValues(alpha: isLight ? 0.78 : 0.80);
     final activeBg = selected
-        ? primary.withValues(alpha: isLight ? 0.12 : 0.22)
+        ? primary.withValues(alpha: isLight ? 0.14 : 0.24)
         : Colors.transparent;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(26),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-          decoration: BoxDecoration(
-            color: activeBg,
-            borderRadius: BorderRadius.circular(26),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconTheme.merge(
-                data: IconThemeData(size: 22, color: fg),
-                child: icon,
+    return Semantics(
+      label: label,
+      selected: selected,
+      button: true,
+      child: Tooltip(
+        message: label,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(999),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              height: double.infinity,
+              decoration: BoxDecoration(
+                color: activeBg,
+                borderRadius: BorderRadius.circular(999),
               ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontSize: 11,
-                  color: fg,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                ),
+              child: Center(
+                child: Icon(iconData, size: 25, color: fg),
               ),
-            ],
+            ),
           ),
         ),
       ),

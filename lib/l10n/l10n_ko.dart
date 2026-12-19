@@ -2813,4 +2813,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get lowTrafficEmailReminders => '트래픽 부족 이메일 알림';
+
+  @override
+  String get subscriptionCountdown => '구독 남은 시간';
+
+  @override
+  String get countdownDays => '일';
+
+  @override
+  String get countdownHours => '시간';
+
+  @override
+  String get countdownMinutes => '분';
 }

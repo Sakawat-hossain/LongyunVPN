@@ -5395,6 +5395,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Low-traffic email reminders'**
   String get lowTrafficEmailReminders;
+
+  /// No description provided for @subscriptionCountdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription Countdown'**
+  String get subscriptionCountdown;
+
+  /// No description provided for @countdownDays.
+  ///
+  /// In en, this message translates to:
+  /// **'DAYS'**
+  String get countdownDays;
+
+  /// No description provided for @countdownHours.
+  ///
+  /// In en, this message translates to:
+  /// **'HOURS'**
+  String get countdownHours;
+
+  /// No description provided for @countdownMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'MINUTES'**
+  String get countdownMinutes;
 }
 
 class _AppLocalizationsDelegate
