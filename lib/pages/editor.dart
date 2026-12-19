@@ -140,7 +140,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     if (file == null) {
       return;
     }
-    final res = utf8.decode(file.bytes?.toList() ?? []);
+    final bytes = await file.readAsBytes();
+    final res = utf8.decode(bytes);
     _controller.text = res;
   }
 

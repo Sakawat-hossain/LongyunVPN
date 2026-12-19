@@ -1,8 +1,8 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 
 plugins {
     id("com.android.library")
-    id("org.jetbrains.kotlin.android")
 }
 
 android {
@@ -35,10 +35,17 @@ android {
     }
 }
 
-kotlin {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
+fun configureKotlin() {
+    extensions.configure(KotlinAndroidProjectExtension::class.java) {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
     }
+}
+if (extensions.findByName("kotlin") != null) {
+    configureKotlin()
+} else {
+    plugins.withId("org.jetbrains.kotlin.android") { configureKotlin() }
 }
 
 dependencies {

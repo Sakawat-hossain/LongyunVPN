@@ -8,25 +8,19 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 class Picker {
   Future<PlatformFile?> pickerFile({bool withData = true}) async {
-    final filePickerResult = await FilePicker.pickFiles(
-      withData: withData,
-      allowMultiple: false,
+    return FilePicker.pickFile(
       initialDirectory: await appPath.downloadDirPath,
     );
-    return filePickerResult?.files.first;
   }
 
   Future<String?> saveFile(String fileName, Uint8List bytes) async {
-    final path = await FilePicker.saveFile(
+    final uri = await FilePicker.saveFile(
       fileName: fileName,
       initialDirectory: await appPath.downloadDirPath,
       bytes: bytes,
     );
-    if (!system.isAndroid && path != null) {
-      final file = File(path);
-      await file.safeWriteAsBytes(bytes);
-    }
-    return path;
+    if (uri == null) return null;
+    return uri.scheme == 'file' ? uri.toFilePath() : uri.toString();
   }
 
   /// Saves [localPath] to a location the user picks, returning that path, or
@@ -52,19 +46,17 @@ class Picker {
     if (!await localFile.exists()) {
       return null;
     }
-    final bytes = Platform.isAndroid ? await localFile.readAsBytes() : null;
-    final path = await FilePicker.saveFile(
+    final bytes = await localFile.readAsBytes();
+    final uri = await FilePicker.saveFile(
       fileName: fileName,
       initialDirectory: await appPath.downloadDirPath,
       bytes: bytes,
     );
-    if (path != null && bytes == null) {
-      await localFile.copy(path);
-    }
     if (deleteSource) {
       await localFile.safeDelete();
     }
-    return path;
+    if (uri == null) return null;
+    return uri.scheme == 'file' ? uri.toFilePath() : uri.toString();
   }
 
   Future<String?> pickerConfigQRCode() async {

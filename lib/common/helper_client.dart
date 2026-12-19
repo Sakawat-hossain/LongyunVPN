@@ -57,31 +57,34 @@ class HelperPipeClient {
 
   static HelperPipeResponse? _sendBlocking(String jsonPayload, int timeoutMs) {
     final pipePtr = _helperPipeName.toNativeUtf16();
+    final pipeName = PCWSTR(pipePtr);
     var handle = INVALID_HANDLE_VALUE;
     try {
-      handle = CreateFile(
-        pipePtr,
+      var openResult = CreateFile(
+        pipeName,
         GENERIC_READ | GENERIC_WRITE,
-        0,
+        FILE_SHARE_NONE,
         nullptr,
         OPEN_EXISTING,
         FILE_ATTRIBUTE_NORMAL,
-        NULL,
+        null,
       );
+      handle = openResult.value;
       if (handle == INVALID_HANDLE_VALUE) {
-        if (GetLastError() == ERROR_PIPE_BUSY) {
+        if (openResult.error == ERROR_PIPE_BUSY) {
           if (_waitNamedPipeW(pipePtr, timeoutMs) == 0) {
             return null;
           }
-          handle = CreateFile(
-            pipePtr,
+          openResult = CreateFile(
+            pipeName,
             GENERIC_READ | GENERIC_WRITE,
-            0,
+            FILE_SHARE_NONE,
             nullptr,
             OPEN_EXISTING,
             FILE_ATTRIBUTE_NORMAL,
-            NULL,
+            null,
           );
+          handle = openResult.value;
         }
         if (handle == INVALID_HANDLE_VALUE) {
           return null;
@@ -118,21 +121,21 @@ class HelperPipeClient {
     }
   }
 
-  static bool _writeExact(int handle, Uint8List data) {
+  static bool _writeExact(HANDLE handle, Uint8List data) {
     final buf = calloc<Uint8>(data.length);
     final written = calloc<Uint32>();
     try {
       buf.asTypedList(data.length).setAll(0, data);
       var offset = 0;
       while (offset < data.length) {
-        final ok = WriteFile(
+        final res = WriteFile(
           handle,
           buf + offset,
           data.length - offset,
           written,
           nullptr,
         );
-        if (ok == 0 || written.value == 0) return false;
+        if (!res.value || written.value == 0) return false;
         offset += written.value;
       }
       return true;
@@ -142,20 +145,20 @@ class HelperPipeClient {
     }
   }
 
-  static Uint8List? _readExact(int handle, int length) {
+  static Uint8List? _readExact(HANDLE handle, int length) {
     final buf = calloc<Uint8>(length);
     final read = calloc<Uint32>();
     try {
       var offset = 0;
       while (offset < length) {
-        final ok = ReadFile(
+        final res = ReadFile(
           handle,
           buf + offset,
           length - offset,
           read,
           nullptr,
         );
-        if (ok == 0 || read.value == 0) return null;
+        if (!res.value || read.value == 0) return null;
         offset += read.value;
       }
       return Uint8List.fromList(buf.asTypedList(length));

@@ -14,24 +14,20 @@ class Protocol {
 
   void register(String scheme) {
     final String protocolRegKey = 'Software\\Classes\\$scheme';
-    const RegistryValue protocolRegValue = RegistryValue.string(
-      'URL Protocol',
-      '',
-    );
+    const RegistryValue protocolRegValue = RegistryValue.string('');
     const String protocolCmdRegKey = 'shell\\open\\command';
     final RegistryValue protocolCmdRegValue = RegistryValue.string(
-      '',
       '"${Platform.resolvedExecutable}" "%1"',
     );
     // Both keys own a native HKEY and have to be closed, including when
     // createValue throws — nothing released them before, so every registration
     // leaked two handles for the life of the process.
-    final regKey = Registry.currentUser.createKey(protocolRegKey);
+    final regKey = CURRENT_USER.create(protocolRegKey);
     try {
-      regKey.createValue(protocolRegValue);
-      final commandKey = regKey.createKey(protocolCmdRegKey);
+      regKey.setValue('URL Protocol', protocolRegValue);
+      final commandKey = regKey.create(protocolCmdRegKey);
       try {
-        commandKey.createValue(protocolCmdRegValue);
+        commandKey.setValue('', protocolCmdRegValue);
       } finally {
         commandKey.close();
       }

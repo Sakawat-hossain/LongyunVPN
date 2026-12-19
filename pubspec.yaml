@@ -15,7 +15,7 @@ dependencies:
   path_provider: ^2.1.5
   path: ^1.9.0
   shared_preferences: ^2.5.3
-  flutter_secure_storage: ^10.3.1
+  flutter_secure_storage: ^11.2.0
   window_manager:
     git:
       url: https://github.com/Sakawat-hossain/window_manager
@@ -26,19 +26,18 @@ dependencies:
     path: plugins/proxy
   window_ext:
     path: plugins/window_ext
-  launch_at_startup: ^0.5.1
   json_annotation: ^4.11.0
-  file_picker: ^11.0.2
+  file_picker: ^13.0.0
   mobile_scanner: ^7.0.1
   app_links: ^7.0.0
-  win32_registry: ^2.0.0
+  win32_registry: ^3.0.0
   tray_manager:
     path: plugins/tray_manager/packages/tray_manager
   wifi_ssid:
     path: plugins/wifi_ssid
   collection: ^1.19.1
   animations: ^2.1.1
-  package_info_plus: ^9.0.0
+  package_info_plus: ^10.0.0
   url_launcher: ^6.3.2
   # In-app browser for the IP-whitelist and payment pages. Covers Android, iOS,
   # macOS and Windows, so desktop no longer falls back to the system browser.
@@ -50,7 +49,7 @@ dependencies:
 
   webdav_client: ^1.2.2
   dio: ^5.8.0+1
-  win32: ^5.5.1
+  win32: ^6.0.0
   re_editor:
     git:
       url: https://github.com/Sakawat-hossain/re-editor
@@ -59,7 +58,7 @@ dependencies:
   archive: ^4.0.7
   emoji_regex: ^0.0.5
   hotkey_manager: ^0.2.3
-  device_info_plus: ^12.2.0
+  device_info_plus: ^13.0.0
   # Pinned, not ranged. 7.3.1 fails to compile on macOS —
   #   SwiftCompile normal ... ConnectivityPlusPlugin.swift,
   #   PathMonitorConnectivityProvider.swift (in target 'connectivity_plus')
