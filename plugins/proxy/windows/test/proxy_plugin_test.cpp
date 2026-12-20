@@ -8,6 +8,7 @@
 #include <variant>
 
 #include "proxy_plugin.h"
+#include "system_proxy.h"
 
 namespace proxy {
 namespace test {
@@ -47,6 +48,21 @@ TEST(ProxyPlugin, StartProxyRejectsMissingArguments) {
           nullptr));
 
   EXPECT_EQ(error_code, "bad_args");
+}
+
+TEST(SystemProxy, BuildBypassListBracketsIpv6AndMovesLocalLast) {
+  const std::wstring result = system_proxy::BuildBypassListW({
+      L" localhost ",
+      L"<LOCAL>",
+      L"::1",
+      L"[::1]",
+      L"fe80::*",
+      L"bad entry",
+      L"semi;colon",
+      L"Localhost",
+      L"example.com",
+  });
+  EXPECT_EQ(result, L"localhost;[::1];[fe80::*];example.com;<local>");
 }
 
 }  // namespace test

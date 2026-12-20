@@ -331,6 +331,10 @@ class Proxy extends ProxyPlatform {
           hasRfc1918ClassB = true;
           add('172.16.0.0/12');
         }
+      } else if (trimmed.startsWith('[') &&
+          trimmed.endsWith(']') &&
+          trimmed.contains(':')) {
+        add(trimmed.substring(1, trimmed.length - 1));
       } else {
         add(trimmed);
       }

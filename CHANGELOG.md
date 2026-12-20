@@ -1,3 +1,8 @@
+## v1.6.7
+
+- Fixed Windows System Proxy failing with `ERROR_INVALID_PARAMETER (87)` when bypass domains contained unbracketed IPv6 literals (`::1` → `[::1]`), added safe WinINet fallback recovery, and unbracketed IPv6 literals for macOS/Linux compatibility
+- Redesigned the Connections page with live summary metric cards (Active Connections, Total Download, Total Upload), Live/Paused toggle, inline search, All/TCP/UDP filter, sort selector, modern connection cards, and upgraded detail sheet with working tap-to-copy
+
 ## v1.6.6
 
 - Hardened Go core & routing (IPv6 leak guard, QUIC filter, safe config/MMDB locking, reliable listener/shutdown/DNS lifecycle)

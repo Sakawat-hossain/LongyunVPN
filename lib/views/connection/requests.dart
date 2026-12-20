@@ -139,10 +139,14 @@ class _RequestsViewState extends ConsumerState<RequestsView> {
                 child: SuperListView.separated(
                   reverse: true,
                   shrinkWrap: true,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   physics: const NextClampingScrollPhysics(),
                   controller: _scrollController,
                   itemCount: requests.length,
-                  separatorBuilder: (_, _) => const Divider(height: 0),
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (_, index) {
                     final trackerInfo = requests[index];
                     return TrackerInfoItem(

@@ -30,6 +30,8 @@
 #include <Ras.h>
 #include <RasError.h>
 
+#include <algorithm>
+#include <cwctype>
 #include <string>
 #include <vector>
 
@@ -241,6 +243,86 @@ inline bool IsProxyOn(const ConnectionState &state) {
   return state.ok && (state.flags & PROXY_TYPE_PROXY) != 0;
 }
 
+inline std::wstring ToLowerAscii(const std::wstring &value) {
+  std::wstring out = value;
+  for (auto &ch : out) {
+    if (ch >= L'A' && ch <= L'Z') {
+      ch = static_cast<wchar_t>(ch - L'A' + L'a');
+    }
+  }
+  return out;
+}
+
+inline bool IsLocalToken(const std::wstring &value) {
+  return value.size() == 7 &&
+         CompareStringOrdinal(value.c_str(), -1, L"<local>", -1, TRUE) ==
+             CSTR_EQUAL;
+}
+
+// Normalizes a single Windows WinINet bypass entry.
+// WinINet rejects unbracketed IPv6 literals such as `::1` with
+// ERROR_INVALID_PARAMETER (87); wrap bare IPv6 literals in `[...]`.
+inline std::wstring NormalizeBypassEntry(std::wstring value) {
+  auto isTrimChar = [](wchar_t ch) {
+    return ch <= 0x20 || ch == L';';
+  };
+  while (!value.empty() && isTrimChar(value.front())) {
+    value.erase(value.begin());
+  }
+  while (!value.empty() && isTrimChar(value.back())) {
+    value.pop_back();
+  }
+  if (value.empty()) {
+    return {};
+  }
+  for (wchar_t ch : value) {
+    if (ch <= 0x20 || ch == L';') {
+      return {};
+    }
+  }
+  if (value.front() != L'[' && value.find(L"://") == std::wstring::npos &&
+      std::count(value.begin(), value.end(), L':') >= 2) {
+    return L"[" + value + L"]";
+  }
+  return value;
+}
+
+// Builds a deduplicated WinINet bypass string with `<local>` placed last.
+inline std::wstring BuildBypassListW(const std::vector<std::wstring> &entries) {
+  std::wstring bypassList;
+  std::vector<std::wstring> seen;
+  bool hasLocal = false;
+  for (const auto &raw : entries) {
+    const std::wstring normalized = NormalizeBypassEntry(raw);
+    if (normalized.empty()) {
+      continue;
+    }
+    if (IsLocalToken(normalized)) {
+      hasLocal = true;
+      continue;
+    }
+    const std::wstring key = ToLowerAscii(normalized);
+    if (std::find(seen.begin(), seen.end(), key) != seen.end()) {
+      continue;
+    }
+    seen.push_back(key);
+    if (!bypassList.empty()) {
+      bypassList += L";";
+    }
+    bypassList += normalized;
+  }
+  if (hasLocal) {
+    if (!bypassList.empty()) {
+      bypassList += L";";
+    }
+    bypassList += L"<local>";
+  }
+  return bypassList;
+}
+
+inline constexpr wchar_t kSafeFallbackBypass[] =
+    L"localhost;*.local;127.*;10.*;172.16.*;192.168.*;[::1];<local>";
+
 // Points the system at 127.0.0.1:[port], remembering what was there first.
 inline bool Set(int port, const std::wstring &bypass) {
   const std::wstring ours = OurServer(port);
@@ -268,7 +350,12 @@ inline bool Set(int port, const std::wstring &bypass) {
   // WPAD answer route the browser around us. They are switched off only for
   // as long as we are on - Restore puts back whatever the user had.
   if (!ApplyDefault(PROXY_TYPE_DIRECT | PROXY_TYPE_PROXY, ours, bypass)) {
-    return false;
+    const DWORD err = GetLastError();
+    if (bypass.empty() || err != ERROR_INVALID_PARAMETER ||
+        !ApplyDefault(PROXY_TYPE_DIRECT | PROXY_TYPE_PROXY, ours,
+                      kSafeFallbackBypass)) {
+      return false;
+    }
   }
   // Persist immediately after LAN apply succeeds so a NotifyChanged failure or
   // crash still leaves a valid recovery record.

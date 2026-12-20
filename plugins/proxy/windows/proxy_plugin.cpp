@@ -37,15 +37,10 @@ std::wstring Utf8ToWide(const std::string& value)
   return result;
 }
 
-bool IsLocalToken(const std::wstring& value)
-{
-  return value.size() == 7 && CompareStringOrdinal(value.c_str(), -1, L"<local>", -1, TRUE) == CSTR_EQUAL;
-}
-
 std::wstring BuildBypassList(const flutter::EncodableList& bypassDomain)
 {
-  std::wstring bypassList;
-  bool hasLocal = false;
+  std::vector<std::wstring> entries;
+  entries.reserve(bypassDomain.size());
   for (const auto& domain : bypassDomain) {
     const auto* value = std::get_if<std::string>(&domain);
     if (value == nullptr || value->empty())
@@ -53,28 +48,12 @@ std::wstring BuildBypassList(const flutter::EncodableList& bypassDomain)
       continue;
     }
     const std::wstring wide = Utf8ToWide(*value);
-    if (wide.empty())
+    if (!wide.empty())
     {
-      continue;
+      entries.push_back(wide);
     }
-    if (IsLocalToken(wide))
-    {
-      hasLocal = true;
-      continue;
-    }
-    if (!bypassList.empty()) {
-       bypassList += L";";
-    }
-    bypassList += wide;
   }
-  if (hasLocal)
-  {
-    if (!bypassList.empty()) {
-      bypassList += L";";
-    }
-    bypassList += L"<local>";
-  }
-  return bypassList;
+  return system_proxy::BuildBypassListW(entries);
 }
 
 }  // namespace

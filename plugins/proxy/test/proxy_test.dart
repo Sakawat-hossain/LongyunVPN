@@ -455,6 +455,15 @@ org.gnome.system.proxy.http
       );
     });
   });
+
+  group('Windows IPv6 bypass compatibility', () {
+    test('normalizeBypassDomainsForPosix unbrackets IPv6 literals and deduplicates', () {
+      expect(
+        Proxy.normalizeBypassDomainsForPosix(['[::1]', '::1', '<local>']),
+        ['::1'],
+      );
+    });
+  });
 }
 
 /// Answers read-only queries from [answers] and records everything else as a
