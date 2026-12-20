@@ -4598,10 +4598,40 @@ abstract class AppLocalizations {
   /// **'Not now'**
   String get notNow;
 
+  /// No description provided for @proxyOnlyWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy only. WebRTC can expose your ISP address.'**
+  String get proxyOnlyWarning;
+
+  /// No description provided for @tunDnsWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'TUN is on without strict routing. DNS may reach your ISP.'**
+  String get tunDnsWarning;
+
+  /// No description provided for @enableStrictTun.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable TUN with strict routing'**
+  String get enableStrictTun;
+
+  /// No description provided for @proxyRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore the system proxy. Check your system proxy settings.'**
+  String get proxyRestoreFailed;
+
+  /// No description provided for @leakTestMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Different from the VPN exit. Check routing and split rules.'**
+  String get leakTestMismatch;
+
   /// No description provided for @desktopKillSwitchDesc.
   ///
   /// In en, this message translates to:
-  /// **'Block any traffic that would leak outside the VPN tunnel (strict routing; requires TUN mode).'**
+  /// **'Use strict routing while TUN is active. On Windows this also restricts DNS outside TUN. Protection ends when TUN stops.'**
   String get desktopKillSwitchDesc;
 
   /// No description provided for @leakTestTitle.
@@ -4643,7 +4673,7 @@ abstract class AppLocalizations {
   /// No description provided for @leakTestVerdictProtected.
   ///
   /// In en, this message translates to:
-  /// **'Protected — your real IP is hidden'**
+  /// **'No mismatch found in the completed checks'**
   String get leakTestVerdictProtected;
 
   /// No description provided for @leakTestVerdictLeak.
@@ -4673,7 +4703,7 @@ abstract class AppLocalizations {
   /// No description provided for @leakTestRowRealIp.
   ///
   /// In en, this message translates to:
-  /// **'Your real IP (direct)'**
+  /// **'IP without the HTTP proxy'**
   String get leakTestRowRealIp;
 
   /// No description provided for @leakTestRowIpv6.
@@ -4697,13 +4727,13 @@ abstract class AppLocalizations {
   /// No description provided for @leakTestDnsTunCaptured.
   ///
   /// In en, this message translates to:
-  /// **'Fake-IP active — system DNS is captured in-core'**
+  /// **'This lookup returned a Fake-IP address'**
   String get leakTestDnsTunCaptured;
 
   /// No description provided for @leakTestDnsMatchExit.
   ///
   /// In en, this message translates to:
-  /// **'Direct UDP:53 blocked or matches VPN exit'**
+  /// **'UDP DNS matched the VPN exit'**
   String get leakTestDnsMatchExit;
 
   /// No description provided for @leakTestDnsBypassWarn.
@@ -4745,13 +4775,13 @@ abstract class AppLocalizations {
   /// No description provided for @leakTestTunCapturesAll.
   ///
   /// In en, this message translates to:
-  /// **'TUN tunnel captures all traffic (including direct probes)'**
+  /// **'This probe matched the VPN exit'**
   String get leakTestTunCapturesAll;
 
   /// No description provided for @leakTestIpv6None.
   ///
   /// In en, this message translates to:
-  /// **'No public IPv6 exposed'**
+  /// **'No IPv6 result'**
   String get leakTestIpv6None;
 
   /// No description provided for @leakTestIpv6Exposed.

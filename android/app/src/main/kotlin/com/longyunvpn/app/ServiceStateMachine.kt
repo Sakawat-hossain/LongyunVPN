@@ -63,8 +63,14 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         }
     }
 
+    // Android can recreate this process while the bound service is alive.
+    // The first tile tap must respect that observed service as well as an
+    // in-flight request (e.g. a start still waiting for VPN consent).
+    private fun hasActiveOrRequestedService(): Boolean =
+        isRunningRequested() || (runState.value == RunState.STARTED && runTimeMillis != 0L)
+
     suspend fun handleToggleAction() {
-        if (isRunningRequested()) {
+        if (hasActiveOrRequestedService()) {
             handleStopAction()
         } else {
             handleStartAction()
@@ -95,7 +101,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     }
 
     suspend fun handleStartAction(forceVpn: Boolean = false) {
-        if (isRunningRequested()) {
+        if (hasActiveOrRequestedService()) {
             return
         }
         val tile = host.tile()
@@ -107,7 +113,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     }
 
     suspend fun handleStopAction() {
-        if (!isRunningRequested()) {
+        if (!hasActiveOrRequestedService()) {
             return
         }
         val tile = host.tile()
@@ -283,13 +289,25 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     }
 
     private suspend fun reconcileStopped() = transitionLock.withLock {
-        if (isRunningRequested() || runTimeMillis == 0L) {
+        if (isRunningRequested()) return@withLock
+        if (runTimeMillis == 0L) {
+            activeVpnOptions = null
+            publishRunState(RunState.STOPPED)
             return@withLock
         }
+        stopBoundService()
+    }
+
+    // Called with transitionLock held. A binder failure must not leave a
+    // permanently disabled STOPPING tile, even if the service kept running.
+    private suspend fun stopBoundService() {
         publishRunState(RunState.STOPPING)
         activeVpnOptions = null
-        host.stopService()
-        publishRunState(RunState.STOPPED)
+        try {
+            host.stopService()
+        } finally {
+            publishRunState(if (runTimeMillis == 0L) RunState.STOPPED else RunState.STARTED)
+        }
     }
 
     private suspend fun stop(request: RunRequest): Boolean = transitionLock.withLock {
@@ -301,11 +319,8 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             activeVpnOptions = null
             return@withLock true
         }
-        publishRunState(RunState.STOPPING)
-        activeVpnOptions = null
-        host.stopService()
-        publishRunState(RunState.STOPPED)
-        isCurrent(request)
+        stopBoundService()
+        isCurrent(request) && runTimeMillis == 0L
     }
 
     private suspend fun prepareVpn(options: VpnOptions): Boolean {

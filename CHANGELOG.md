@@ -1,3 +1,12 @@
+## v1.6.8
+
+- Added clearer Windows warnings for proxy-only WebRTC exposure and DNS routing, with a shortcut to enable TUN and strict routing. Existing routing preferences are preserved.
+- Improved IPv4, IPv6, DNS and WebRTC checks so missing or conflicting results prompt a review.
+- Fixed reconnection after a core crash and made pending retries cancellable. Delayed Wi-Fi and wake events no longer override newer connection state.
+- Fixed Android Quick Settings tile recovery after a failed VPN start or stop, and after the app rediscovers an active service.
+- Fixed subscription profile imports by validating temporary files inside the app's data directory and cleaning them up after use.
+- Prevented duplicate checkout submissions and stale login or payment responses after logout. Paid orders stay available for retry when subscription import fails.
+
 ## v1.6.7
 
 - Fixed Windows System Proxy failing with `ERROR_INVALID_PARAMETER (87)` when bypass domains contained unbracketed IPv6 literals (`::1` → `[::1]`), added safe WinINet fallback recovery, and unbracketed IPv6 literals for macOS/Linux compatibility

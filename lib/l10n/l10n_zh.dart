@@ -2340,7 +2340,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notNow => '暂不';
 
   @override
-  String get desktopKillSwitchDesc => '开启后阻止任何绕过 VPN 隧道的流量（严格路由，需开启 TUN 模式）。';
+  String get proxyOnlyWarning => '仅使用系统代理，WebRTC 可能暴露运营商分配的 IP。';
+
+  @override
+  String get tunDnsWarning => 'TUN 未启用严格路由，DNS 请求可能发往运营商。';
+
+  @override
+  String get enableStrictTun => '启用 TUN 和严格路由';
+
+  @override
+  String get proxyRestoreFailed => '无法还原系统代理，请检查系统代理设置。';
+
+  @override
+  String get leakTestMismatch => '与 VPN 出口不同，请检查路由和分流规则。';
+
+  @override
+  String get desktopKillSwitchDesc =>
+      '仅在 TUN 运行时启用严格路由。在 Windows 上还会限制隧道外的 DNS 请求。TUN 停止后保护即结束。';
 
   @override
   String get leakTestTitle => '泄漏检测';
@@ -2362,7 +2378,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get leakTestNotConnected => 'VPN 尚未连接。请先连接，然后再运行检测。';
 
   @override
-  String get leakTestVerdictProtected => '已保护 —— 你的真实 IP 已被隐藏';
+  String get leakTestVerdictProtected => '已完成的检测未发现地址不一致';
 
   @override
   String get leakTestVerdictLeak => '检测到泄漏 —— 你的流量没有经过 VPN';
@@ -2377,7 +2393,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get leakTestRowExitIp => '出口 IP（经 VPN）';
 
   @override
-  String get leakTestRowRealIp => '你的真实 IP（直连）';
+  String get leakTestRowRealIp => '不使用 HTTP 代理时的 IP';
 
   @override
   String get leakTestRowIpv6 => 'IPv6 暴露';
@@ -2389,10 +2405,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get leakTestRowStun => 'WebRTC / UDP STUN';
 
   @override
-  String get leakTestDnsTunCaptured => 'Fake-IP 已启用 —— 系统 DNS 由内核接管';
+  String get leakTestDnsTunCaptured => '本次查询返回了 Fake-IP 地址';
 
   @override
-  String get leakTestDnsMatchExit => '直连 UDP:53 已拦截或与 VPN 出口一致';
+  String get leakTestDnsMatchExit => 'UDP DNS 与 VPN 出口一致';
 
   @override
   String get leakTestDnsBypassWarn => 'UDP:53 绕过 HTTP 代理 —— 请开启 TUN 模式接管 DNS';
@@ -2413,10 +2429,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get leakTestDiffersFromReal => '与真实 IP 不同';
 
   @override
-  String get leakTestTunCapturesAll => 'TUN 隧道接管全部流量（包括直连探测）';
+  String get leakTestTunCapturesAll => '本次探测与 VPN 出口一致';
 
   @override
-  String get leakTestIpv6None => '未暴露公网 IPv6';
+  String get leakTestIpv6None => '未获得 IPv6 结果';
 
   @override
   String get leakTestIpv6Exposed => '可访问公网 IPv6 —— 可能绕过隧道';
@@ -5126,7 +5142,23 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get notNow => '暂不';
 
   @override
-  String get desktopKillSwitchDesc => '开启后阻止任何绕过 VPN 隧道的流量（严格路由，需开启 TUN 模式）。';
+  String get proxyOnlyWarning => '仅使用系统代理，WebRTC 可能暴露运营商分配的 IP。';
+
+  @override
+  String get tunDnsWarning => 'TUN 未启用严格路由，DNS 请求可能发往运营商。';
+
+  @override
+  String get enableStrictTun => '启用 TUN 和严格路由';
+
+  @override
+  String get proxyRestoreFailed => '无法还原系统代理，请检查系统代理设置。';
+
+  @override
+  String get leakTestMismatch => '与 VPN 出口不同，请检查路由和分流规则。';
+
+  @override
+  String get desktopKillSwitchDesc =>
+      '仅在 TUN 运行时启用严格路由。在 Windows 上还会限制隧道外的 DNS 请求。TUN 停止后保护即结束。';
 
   @override
   String get leakTestTitle => '泄漏检测';
@@ -5148,7 +5180,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get leakTestNotConnected => 'VPN 尚未连接。请先连接，然后再运行检测。';
 
   @override
-  String get leakTestVerdictProtected => '已保护 —— 你的真实 IP 已被隐藏';
+  String get leakTestVerdictProtected => '已完成的检测未发现地址不一致';
 
   @override
   String get leakTestVerdictLeak => '检测到泄漏 —— 你的流量没有经过 VPN';
@@ -5163,7 +5195,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get leakTestRowExitIp => '出口 IP（经 VPN）';
 
   @override
-  String get leakTestRowRealIp => '你的真实 IP（直连）';
+  String get leakTestRowRealIp => '不使用 HTTP 代理时的 IP';
 
   @override
   String get leakTestRowIpv6 => 'IPv6 暴露';
@@ -5175,10 +5207,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get leakTestRowStun => 'WebRTC / UDP STUN';
 
   @override
-  String get leakTestDnsTunCaptured => 'Fake-IP 已启用 —— 系统 DNS 由内核接管';
+  String get leakTestDnsTunCaptured => '本次查询返回了 Fake-IP 地址';
 
   @override
-  String get leakTestDnsMatchExit => '直连 UDP:53 已拦截或与 VPN 出口一致';
+  String get leakTestDnsMatchExit => 'UDP DNS 与 VPN 出口一致';
 
   @override
   String get leakTestDnsBypassWarn => 'UDP:53 绕过 HTTP 代理 —— 请开启 TUN 模式接管 DNS';
@@ -5199,10 +5231,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get leakTestDiffersFromReal => '与真实 IP 不同';
 
   @override
-  String get leakTestTunCapturesAll => 'TUN 隧道接管全部流量（包括直连探测）';
+  String get leakTestTunCapturesAll => '本次探测与 VPN 出口一致';
 
   @override
-  String get leakTestIpv6None => '未暴露公网 IPv6';
+  String get leakTestIpv6None => '未获得 IPv6 结果';
 
   @override
   String get leakTestIpv6Exposed => '可访问公网 IPv6 —— 可能绕过隧道';
@@ -7944,7 +7976,23 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get notNow => '稍後再說';
 
   @override
-  String get desktopKillSwitchDesc => '阻斷任何會繞過 VPN 通道的流量（嚴格路由，需開啟 TUN 模式）。';
+  String get proxyOnlyWarning => '僅使用系統代理，WebRTC 可能暴露電信業者分配的 IP。';
+
+  @override
+  String get tunDnsWarning => 'TUN 未啟用嚴格路由，DNS 請求可能傳至電信業者。';
+
+  @override
+  String get enableStrictTun => '啟用 TUN 和嚴格路由';
+
+  @override
+  String get proxyRestoreFailed => '無法還原系統代理，請檢查系統代理設定。';
+
+  @override
+  String get leakTestMismatch => '與 VPN 出口不同，請檢查路由和分流規則。';
+
+  @override
+  String get desktopKillSwitchDesc =>
+      '僅在 TUN 運作時啟用嚴格路由。在 Windows 上也會限制通道外的 DNS 請求。TUN 停止後保護即結束。';
 
   @override
   String get leakTestTitle => '洩漏檢測';
@@ -7966,7 +8014,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get leakTestNotConnected => 'VPN 尚未連線。請先連線後再執行檢測。';
 
   @override
-  String get leakTestVerdictProtected => '已受保護 — 您的真實 IP 已隱藏';
+  String get leakTestVerdictProtected => '已完成的檢測未發現位址不一致';
 
   @override
   String get leakTestVerdictLeak => '偵測到洩漏 — 您的流量未經過 VPN';
@@ -7981,7 +8029,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get leakTestRowExitIp => '出口 IP（經 VPN）';
 
   @override
-  String get leakTestRowRealIp => '您的真實 IP（直連）';
+  String get leakTestRowRealIp => '未使用 HTTP 代理時的 IP';
 
   @override
   String get leakTestRowIpv6 => 'IPv6 暴露';
@@ -7993,10 +8041,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get leakTestRowStun => 'WebRTC / UDP STUN';
 
   @override
-  String get leakTestDnsTunCaptured => 'Fake-IP 已啟用 — 系統 DNS 已由核心接管';
+  String get leakTestDnsTunCaptured => '本次查詢傳回 Fake-IP 位址';
 
   @override
-  String get leakTestDnsMatchExit => '直連 UDP:53 已阻擋或與 VPN 出口一致';
+  String get leakTestDnsMatchExit => 'UDP DNS 與 VPN 出口一致';
 
   @override
   String get leakTestDnsBypassWarn =>
@@ -8018,10 +8066,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get leakTestDiffersFromReal => '與您的真實 IP 不同';
 
   @override
-  String get leakTestTunCapturesAll => 'TUN 通道接管所有流量（含直連探測）';
+  String get leakTestTunCapturesAll => '本次探測與 VPN 出口一致';
 
   @override
-  String get leakTestIpv6None => '未暴露公開 IPv6';
+  String get leakTestIpv6None => '未取得 IPv6 結果';
 
   @override
   String get leakTestIpv6Exposed => '公開 IPv6 可連線 — 可能繞過 VPN 通道';

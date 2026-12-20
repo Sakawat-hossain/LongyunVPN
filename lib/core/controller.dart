@@ -35,6 +35,11 @@ class CoreController {
     _instance = null;
   }
 
+  @visibleForTesting
+  static void setTestInstance(CoreController? instance) {
+    _instance = instance;
+  }
+
   factory CoreController() {
     _instance ??= CoreController._internal();
     return _instance!;
@@ -175,12 +180,14 @@ class CoreController {
   }
 
   Future<String> validateConfigWithData(String data) async {
-    final path = await appPath.tempFilePath;
+    final path = await appPath.coreTempFilePath;
     final file = File(path);
-    await file.safeWriteAsString(data);
-    final res = await _interface.validateConfig(path);
-    await File(path).safeDelete();
-    return res;
+    try {
+      await file.safeWriteAsString(data);
+      return await _interface.validateConfig(path);
+    } finally {
+      await file.safeDelete();
+    }
   }
 
   Future<String> updateConfig(UpdateParams updateParams) async {
@@ -561,7 +568,7 @@ class CoreController {
   }
 }
 
-final coreController = CoreController();
+CoreController get coreController => CoreController();
 
 enum UnlockServiceStatus {
   unlocked,

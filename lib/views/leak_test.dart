@@ -4,11 +4,9 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
-import 'package:dio/io.dart';
 import 'package:longyunvpn/common/common.dart';
+import 'package:longyunvpn/common/leak_evidence.dart';
 import 'package:longyunvpn/l10n/l10n.dart';
-import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
@@ -17,8 +15,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 // ── Model ────────────────────────────────────────────────────────────────────
 
 enum _CheckState { pending, running, pass, warn, fail }
-
-enum _Verdict { none, protected, leak, warn, error, notConnected }
 
 class _CheckRow {
   final String title;
@@ -45,96 +41,71 @@ class LeakTestView extends ConsumerStatefulWidget {
 
 class _LeakTestViewState extends ConsumerState<LeakTestView> {
   bool _running = false;
-  _Verdict _verdict = _Verdict.none;
+  LeakVerdict _verdict = LeakVerdict.none;
   _CheckRow? _exitRow;
   _CheckRow? _realRow;
   _CheckRow? _ipv6Row;
   _CheckRow? _dnsRow;
   _CheckRow? _stunRow;
 
-  /// A Dio that always bypasses the proxy, so it reports the machine's real
-  /// (untunneled) address. Mirrors the DIRECT client the panel API uses.
-  Dio _directDio() {
-    final dio = Dio(
-      BaseOptions(
-        connectTimeout: const Duration(seconds: 8),
-        receiveTimeout: const Duration(seconds: 8),
-      ),
-    );
-    dio.httpClientAdapter = IOHttpClientAdapter(
-      createHttpClient: () {
-        final client = HttpClient();
-        client.findProxy = (_) => 'DIRECT';
-        return client;
-      },
-    );
-    return dio;
+  int _generation = 0;
+
+  // A result belongs to one connection and one routing configuration.
+  void _invalidate() {
+    if (!_running && _verdict == LeakVerdict.none) return;
+    setState(() {
+      _generation++;
+      _running = false;
+      _verdict = LeakVerdict.none;
+      _exitRow = _realRow = _ipv6Row = _dnsRow = _stunRow = null;
+    });
   }
 
-  Future<IpInfo?> _directIpv4() async {
-    final sources = <String, IpInfo Function(Map<String, dynamic>)>{
-      'https://api.ip.sb/geoip': IpInfo.fromIpSbJson,
-      'https://ipwho.is': IpInfo.fromIpWhoIsJson,
-    };
-    for (final entry in sources.entries) {
-      try {
-        final res = await _directDio()
-            .get<Map<String, dynamic>>(
-              entry.key,
-              options: Options(responseType: ResponseType.json),
-            )
-            .timeout(const Duration(seconds: 8));
-        final data = res.data;
-        if (data != null) return entry.value(data);
-      } catch (_) {
-        // Try the next source.
-      }
-    }
-    return null;
-  }
-
-  /// Attempts a request that can only succeed over IPv6. A non-null result means
-  /// the device has a publicly reachable IPv6 address that an IPv4-only tunnel
-  /// would not be covering — a potential leak.
-  Future<String?> _directIpv6() async {
+  // Pair each direct request with the same endpoint via the local mixed
+  // port. DIRECT bypasses the HTTP proxy only, so TUN can still capture it.
+  Future<String?> _probeHttp({required bool ipv6, int? viaPort}) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 6)
+      ..findProxy = (_) =>
+          viaPort == null ? 'DIRECT' : 'PROXY localhost:$viaPort';
     try {
-      final res = await _directDio()
-          .get<String>(
-            'https://api6.ipify.org',
-            options: Options(responseType: ResponseType.plain),
-          )
-          .timeout(const Duration(seconds: 6));
-      final ip = (res.data ?? '').trim();
-      if (ip.contains(':')) return ip;
+      final uri = Uri.https(ipv6 ? 'api6.ipify.org' : 'api.ipify.org', '/');
+      final response = await client
+          .getUrl(uri)
+          .then((req) => req.close())
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != HttpStatus.ok) return null;
+      final value = await utf8.decoder
+          .bind(response)
+          .join()
+          .timeout(const Duration(seconds: 4));
+      final address = InternetAddress.tryParse(value.trim());
+      final family = ipv6 ? InternetAddressType.IPv6 : InternetAddressType.IPv4;
+      return address?.type == family ? address?.address : null;
     } catch (_) {
-      // No IPv6 connectivity — that's the good outcome here.
+      return null;
+    } finally {
+      client.close(force: true);
     }
-    return null;
   }
 
   Future<void> _run() async {
     if (_running) return;
     final l = context.appLocalizations;
-    final isConnected = ref.read(isStartProvider);
-    if (!isConnected) {
-      setState(() {
-        _verdict = _Verdict.notConnected;
-        _exitRow = null;
-        _realRow = null;
-        _ipv6Row = null;
-        _dnsRow = null;
-        _stunRow = null;
-      });
+    if (!ref.read(isStartProvider) || ref.read(suspendProvider)) {
+      _invalidate();
+      setState(() => _verdict = LeakVerdict.notConnected);
       return;
     }
-
-    final tunActive = system.isAndroid
+    final generation = ++_generation;
+    final config = ref.read(patchClashConfigProvider);
+    final tun = system.isAndroid
         ? ref.read(vpnSettingProvider.select((s) => s.enable))
         : ref.read(realTunEnableProvider);
-
+    final needsStrict = system.isWindows && tun && !config.tun.strictRoute;
     setState(() {
       _running = true;
-      _verdict = _Verdict.none;
+      _verdict = LeakVerdict.none;
       _exitRow = _CheckRow(l.leakTestRowExitIp, state: _CheckState.running);
       _realRow = _CheckRow(l.leakTestRowRealIp, state: _CheckState.running);
       _ipv6Row = _CheckRow(l.leakTestRowIpv6, state: _CheckState.running);
@@ -142,161 +113,109 @@ class _LeakTestViewState extends ConsumerState<LeakTestView> {
       _stunRow = _CheckRow(l.leakTestRowStun, state: _CheckState.running);
     });
 
-    // Exit IP is fetched through the app's proxy-aware client; direct probes
-    // bypass the HTTP proxy (though OS TUN/Android VpnService captures them too).
-    final results = await Future.wait([
-      request.checkIp().then((r) => r.isError ? null : r.data),
-      _directIpv4(),
-      _directIpv6(),
-      _probeDnsLeak(),
-      _probeUdpStunIp(),
-    ]);
-    if (!mounted) return;
-
-    final exit = results[0] as IpInfo?;
-    final real = results[1] as IpInfo?;
-    final ipv6 = results[2] as String?;
-    final dnsProbe = results[3] as _DnsProbeResult;
-    final stunIp = results[4] as String?;
-
-    final exitRow = exit != null
-        ? _CheckRow(
-            l.leakTestRowExitIp,
-            state: _CheckState.pass,
-            value: _fmt(exit),
-          )
-        : _CheckRow(
-            l.leakTestRowExitIp,
-            state: _CheckState.fail,
-            value: l.leakTestCouldNotDetermine,
-          );
-
-    final matchesThroughTun =
-        tunActive && exit != null && real != null && exit.ip == real.ip;
-    final ipv4Leak =
-        !tunActive && exit != null && real != null && exit.ip == real.ip;
-    final realRow = real != null
-        ? _CheckRow(
-            l.leakTestRowRealIp,
-            state: ipv4Leak ? _CheckState.fail : _CheckState.pass,
-            value: _fmt(real),
-            detail: matchesThroughTun
-                ? l.leakTestTunCapturesAll
-                : (exit != null
-                      ? (ipv4Leak
-                            ? l.leakTestSameAsReal
-                            : l.leakTestDiffersFromReal)
-                      : null),
-          )
-        : _CheckRow(
-            l.leakTestRowRealIp,
-            state: _CheckState.warn,
-            value: l.leakTestCouldNotDetermine,
-          );
-
-    final ipv6Row = ipv6 != null
-        ? _CheckRow(
-            l.leakTestRowIpv6,
-            state: _CheckState.warn,
-            value: ipv6,
-            detail: l.leakTestIpv6Exposed,
-          )
-        : _CheckRow(
-            l.leakTestRowIpv6,
-            state: _CheckState.pass,
-            value: l.leakTestIpv6None,
-          );
-
-    final bool dnsLeak = !tunActive &&
-        !dnsProbe.fakeIpActive &&
-        dnsProbe.udp53ReflectIp != null &&
-        real != null &&
-        dnsProbe.udp53ReflectIp == real.ip &&
-        dnsProbe.udp53ReflectIp != exit?.ip;
-    final _CheckRow dnsRow;
-    if (dnsProbe.fakeIpActive) {
-      dnsRow = _CheckRow(
-        l.leakTestRowDns,
-        state: _CheckState.pass,
-        value: dnsProbe.systemLookupIp ?? '198.18.0.0/15',
-        detail: l.leakTestDnsTunCaptured,
+    try {
+      final (exit, direct, exit6, direct6, dns, stun) = await (
+        _probeHttp(ipv6: false, viaPort: config.mixedPort),
+        _probeHttp(ipv6: false),
+        _probeHttp(ipv6: true, viaPort: config.mixedPort),
+        _probeHttp(ipv6: true),
+        _probeDnsLeak(),
+        _probeUdpStunIp(),
+      ).wait;
+      if (!mounted || generation != _generation) return;
+      final evidence = LeakEvidence(
+        tun: tun,
+        exit: exit,
+        direct: direct,
+        exit6: exit6,
+        direct6: direct6,
+        dns: dns.udp53ReflectIp,
+        stun: stun,
+        strictRequired: needsStrict,
       );
-    } else if (dnsLeak) {
-      dnsRow = _CheckRow(
-        l.leakTestRowDns,
-        state: _CheckState.warn,
-        value: dnsProbe.udp53ReflectIp,
-        detail: l.leakTestDnsBypassWarn,
-      );
-    } else {
-      dnsRow = _CheckRow(
-        l.leakTestRowDns,
-        state: _CheckState.pass,
-        value: dnsProbe.udp53ReflectIp ?? l.leakTestUdp53Blocked,
-        detail: l.leakTestDnsMatchExit,
-      );
+      final unknown = l.leakTestCouldNotDetermine;
+      final httpMatch = evidence.http == ProbeResult.match;
+      final proxyBypass = !tun && httpMatch;
+      final httpOk = evidence.http != ProbeResult.unknown && tun == httpMatch;
+      final dnsOk = evidence.dnsResult == ProbeResult.match && !needsStrict;
+      final dnsDetail = [
+        if (needsStrict) l.tunDnsWarning,
+        if (dns.fakeIpActive) l.leakTestDnsTunCaptured,
+        if (evidence.dnsResult == ProbeResult.different) l.leakTestMismatch,
+        if (evidence.dnsResult == ProbeResult.match) l.leakTestDnsMatchExit,
+      ].join(' ');
+      setState(() {
+        _running = false;
+        _verdict = evidence.verdict;
+        _exitRow = _CheckRow(
+          l.leakTestRowExitIp,
+          state: exit == null ? _CheckState.fail : _CheckState.pass,
+          value: exit ?? unknown,
+        );
+        _realRow = _CheckRow(
+          l.leakTestRowRealIp,
+          state: proxyBypass
+              ? _CheckState.fail
+              : httpOk
+              ? _CheckState.pass
+              : _CheckState.warn,
+          value: direct ?? unknown,
+          detail: evidence.http == ProbeResult.unknown
+              ? unknown
+              : proxyBypass
+              ? l.leakTestSameAsReal
+              : httpMatch
+              ? l.leakTestTunCapturesAll
+              : tun
+              ? l.leakTestMismatch
+              : l.leakTestDiffersFromReal,
+        );
+        _ipv6Row = _CheckRow(
+          l.leakTestRowIpv6,
+          state: evidence.ipv6 == ProbeResult.match
+              ? _CheckState.pass
+              : _CheckState.warn,
+          value: direct6 ?? l.leakTestIpv6None,
+          detail: switch (evidence.ipv6) {
+            ProbeResult.match => l.leakTestTunCapturesAll,
+            ProbeResult.different => l.leakTestMismatch,
+            ProbeResult.unknown => unknown,
+          },
+        );
+        _dnsRow = _CheckRow(
+          l.leakTestRowDns,
+          state: dnsOk ? _CheckState.pass : _CheckState.warn,
+          value: dns.udp53ReflectIp ?? unknown,
+          detail: dnsDetail.isEmpty ? null : dnsDetail,
+        );
+        _stunRow = _CheckRow(
+          l.leakTestRowStun,
+          state: evidence.stunResult == ProbeResult.match
+              ? _CheckState.pass
+              : _CheckState.warn,
+          value: stun ?? unknown,
+          detail: switch (evidence.stunResult) {
+            ProbeResult.match => l.leakTestStunTunneled,
+            ProbeResult.different => l.leakTestMismatch,
+            ProbeResult.unknown => null,
+          },
+        );
+      });
+    } catch (_) {
+      if (!mounted || generation != _generation) return;
+      _invalidate();
+      setState(() => _verdict = LeakVerdict.error);
     }
-
-    final bool stunLeaking = !tunActive &&
-        stunIp != null &&
-        exit != null &&
-        stunIp != exit.ip &&
-        (real == null || stunIp == real.ip);
-    final _CheckRow stunRow;
-    if (stunIp == null) {
-      stunRow = _CheckRow(
-        l.leakTestRowStun,
-        state: _CheckState.pass,
-        value: l.leakTestUdpStunClosed,
-        detail: l.leakTestStunBlocked,
-      );
-    } else if (stunLeaking) {
-      stunRow = _CheckRow(
-        l.leakTestRowStun,
-        state: _CheckState.warn,
-        value: stunIp,
-        detail: l.leakTestStunLeak,
-      );
-    } else {
-      stunRow = _CheckRow(
-        l.leakTestRowStun,
-        state: _CheckState.pass,
-        value: stunIp,
-        detail: l.leakTestStunTunneled,
-      );
-    }
-
-    final _Verdict verdict;
-    if (exit == null && real == null) {
-      verdict = _Verdict.error;
-    } else if (ipv4Leak) {
-      verdict = _Verdict.leak;
-    } else if (exit == null || ipv6 != null || dnsLeak || stunLeaking) {
-      verdict = _Verdict.warn;
-    } else {
-      verdict = _Verdict.protected;
-    }
-
-    setState(() {
-      _running = false;
-      _verdict = verdict;
-      _exitRow = exitRow;
-      _realRow = realRow;
-      _ipv6Row = ipv6Row;
-      _dnsRow = dnsRow;
-      _stunRow = stunRow;
-    });
   }
 
   Future<_DnsProbeResult> _probeDnsLeak() async {
     var fakeIpActive = false;
-    String? systemIp;
     try {
-      final addrs = await InternetAddress.lookup('google.com')
-          .timeout(const Duration(seconds: 3));
+      final addrs = await InternetAddress.lookup(
+        'google.com',
+      ).timeout(const Duration(seconds: 3));
       if (addrs.isNotEmpty) {
         final first = addrs.first;
-        systemIp = first.address;
         final raw = first.rawAddress;
         if (first.type == InternetAddressType.IPv4 &&
             raw.length == 4 &&
@@ -308,11 +227,7 @@ class _LeakTestViewState extends ConsumerState<LeakTestView> {
     } catch (_) {}
 
     final udpIp = await _probeGoogleDnsTxtOverUdp();
-    return _DnsProbeResult(
-      fakeIpActive: fakeIpActive,
-      systemLookupIp: systemIp,
-      udp53ReflectIp: udpIp,
-    );
+    return _DnsProbeResult(fakeIpActive: fakeIpActive, udp53ReflectIp: udpIp);
   }
 
   Future<String?> _probeGoogleDnsTxtOverUdp() async {
@@ -322,14 +237,19 @@ class _LeakTestViewState extends ConsumerState<LeakTestView> {
       final query = buildDnsTxtQuery('o-o.myaddr.l.google.com', id: 0x4C59);
       socket.send(query, InternetAddress('8.8.8.8'), 53);
       final completer = Completer<String?>();
-      final sub = socket.listen((event) {
-        if (event == RawSocketEvent.read) {
-          final dg = socket?.receive();
-          if (dg != null && !completer.isCompleted) {
-            completer.complete(parseDnsTxtResponseIp(dg.data));
+      final sub = socket.listen(
+        (event) {
+          if (event == RawSocketEvent.read) {
+            final dg = socket?.receive();
+            if (dg != null && !completer.isCompleted) {
+              completer.complete(parseDnsTxtResponseIp(dg.data));
+            }
           }
-        }
-      });
+        },
+        onError: (Object _) {
+          if (!completer.isCompleted) completer.complete(null);
+        },
+      );
       try {
         return await completer.future.timeout(
           const Duration(seconds: 3),
@@ -361,14 +281,19 @@ class _LeakTestViewState extends ConsumerState<LeakTestView> {
       final req = buildStunBindingRequest(txnId);
       socket.send(req, addrs.first, 19302);
       final completer = Completer<String?>();
-      final sub = socket.listen((event) {
-        if (event == RawSocketEvent.read) {
-          final dg = socket?.receive();
-          if (dg != null && !completer.isCompleted) {
-            completer.complete(parseStunMappedIpv4(dg.data, txnId));
+      final sub = socket.listen(
+        (event) {
+          if (event == RawSocketEvent.read) {
+            final dg = socket?.receive();
+            if (dg != null && !completer.isCompleted) {
+              completer.complete(parseStunMappedIpv4(dg.data, txnId));
+            }
           }
-        }
-      });
+        },
+        onError: (Object _) {
+          if (!completer.isCompleted) completer.complete(null);
+        },
+      );
       try {
         return await completer.future.timeout(
           const Duration(seconds: 3),
@@ -384,13 +309,24 @@ class _LeakTestViewState extends ConsumerState<LeakTestView> {
     }
   }
 
-  String _fmt(IpInfo info) {
-    final cc = info.countryCode;
-    return cc.isNotEmpty ? '${info.ip}  ·  $cc' : info.ip;
-  }
-
   @override
   Widget build(BuildContext context) {
+    ref.listen(isStartProvider, (_, _) => _invalidate());
+    ref.listen(suspendProvider, (_, _) => _invalidate());
+    ref.listen(realTunEnableProvider, (_, _) => _invalidate());
+    ref.listen(selectedMapProvider, (_, _) => _invalidate());
+    ref.listen(
+      networkSettingProvider.select((s) => s.systemProxy),
+      (_, _) => _invalidate(),
+    );
+    ref.listen(
+      vpnSettingProvider.select((s) => s.enable),
+      (_, _) => _invalidate(),
+    );
+    ref.listen(
+      patchClashConfigProvider.select((s) => (s.mode, s.tun, s.mixedPort)),
+      (_, _) => _invalidate(),
+    );
     final l = context.appLocalizations;
     final theme = Theme.of(context);
     final rows = [
@@ -407,7 +343,8 @@ class _LeakTestViewState extends ConsumerState<LeakTestView> {
         children: [
           Text(l.leakTestIntro, style: theme.textTheme.bodyMedium),
           const SizedBox(height: 16),
-          if (_verdict != _Verdict.none) _VerdictBanner(verdict: _verdict, l: l),
+          if (_verdict != LeakVerdict.none)
+            _VerdictBanner(verdict: _verdict, l: l),
           if (rows.isNotEmpty) ...[
             const SizedBox(height: 8),
             Card(
@@ -452,7 +389,7 @@ class _LeakTestViewState extends ConsumerState<LeakTestView> {
 }
 
 class _VerdictBanner extends StatelessWidget {
-  final _Verdict verdict;
+  final LeakVerdict verdict;
   final AppLocalizations l;
 
   const _VerdictBanner({required this.verdict, required this.l});
@@ -461,32 +398,32 @@ class _VerdictBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final (Color color, IconData icon, String text) = switch (verdict) {
-      _Verdict.protected => (
-          Colors.green,
-          Icons.verified_user,
-          l.leakTestVerdictProtected,
-        ),
-      _Verdict.leak => (
-          theme.colorScheme.error,
-          Icons.error,
-          l.leakTestVerdictLeak,
-        ),
-      _Verdict.warn => (
-          Colors.orange,
-          Icons.warning_amber,
-          l.leakTestVerdictWarn,
-        ),
-      _Verdict.error => (
-          theme.colorScheme.error,
-          Icons.cloud_off,
-          l.leakTestVerdictError,
-        ),
-      _Verdict.notConnected => (
-          theme.colorScheme.onSurfaceVariant,
-          Icons.vpn_key_off,
-          l.leakTestNotConnected,
-        ),
-      _Verdict.none => (theme.colorScheme.onSurfaceVariant, Icons.info, ''),
+      LeakVerdict.protected => (
+        Colors.green,
+        Icons.verified_user,
+        l.leakTestVerdictProtected,
+      ),
+      LeakVerdict.leak => (
+        theme.colorScheme.error,
+        Icons.error,
+        l.leakTestVerdictLeak,
+      ),
+      LeakVerdict.warn => (
+        Colors.orange,
+        Icons.warning_amber,
+        l.leakTestVerdictWarn,
+      ),
+      LeakVerdict.error => (
+        theme.colorScheme.error,
+        Icons.cloud_off,
+        l.leakTestVerdictError,
+      ),
+      LeakVerdict.notConnected => (
+        theme.colorScheme.onSurfaceVariant,
+        Icons.vpn_key_off,
+        l.leakTestNotConnected,
+      ),
+      LeakVerdict.none => (theme.colorScheme.onSurfaceVariant, Icons.info, ''),
     };
     return Card(
       elevation: 0,
@@ -528,20 +465,20 @@ class _CheckRowTile extends StatelessWidget {
     final theme = Theme.of(context);
     final (Color color, Widget leading) = switch (row.state) {
       _CheckState.running => (
-          theme.colorScheme.onSurfaceVariant,
-          const SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
+        theme.colorScheme.onSurfaceVariant,
+        const SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
         ),
+      ),
       _CheckState.pass => (Colors.green, const Icon(Icons.check_circle)),
       _CheckState.warn => (Colors.orange, const Icon(Icons.warning_amber)),
       _CheckState.fail => (theme.colorScheme.error, const Icon(Icons.error)),
       _CheckState.pending => (
-          theme.colorScheme.onSurfaceVariant,
-          const Icon(Icons.circle_outlined),
-        ),
+        theme.colorScheme.onSurfaceVariant,
+        const Icon(Icons.circle_outlined),
+      ),
     };
     return ListTile(
       leading: IconTheme.merge(
@@ -566,14 +503,9 @@ class _CheckRowTile extends StatelessWidget {
 
 class _DnsProbeResult {
   final bool fakeIpActive;
-  final String? systemLookupIp;
   final String? udp53ReflectIp;
 
-  const _DnsProbeResult({
-    required this.fakeIpActive,
-    this.systemLookupIp,
-    this.udp53ReflectIp,
-  });
+  const _DnsProbeResult({required this.fakeIpActive, this.udp53ReflectIp});
 }
 
 Uint8List buildStunBindingRequest(Uint8List txnId) {
@@ -623,7 +555,8 @@ String? parseStunMappedIpv4(Uint8List packet, [Uint8List? expectedTxnId]) {
             '${packet[valStart + 7] ^ 0x42}';
       }
       if (attrType == 0x0001) {
-        mappedFallback ??= '${packet[valStart + 4]}.'
+        mappedFallback ??=
+            '${packet[valStart + 4]}.'
             '${packet[valStart + 5]}.'
             '${packet[valStart + 6]}.'
             '${packet[valStart + 7]}';

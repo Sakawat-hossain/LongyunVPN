@@ -89,7 +89,7 @@ void main() {
   });
 
   group('H-32 Kill switch tied to TUN enable', () {
-    test('SystemAction.setTun(false) clears tun.strictRoute', () {
+    test('TUN off suspends strict routing and preserves it for next use', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
@@ -103,7 +103,11 @@ void main() {
 
       container.read(systemActionProvider.notifier).setTun(false);
       expect(container.read(patchClashConfigProvider).tun.enable, isFalse);
-      expect(container.read(patchClashConfigProvider).tun.strictRoute, isFalse);
+      final saved = container.read(patchClashConfigProvider).tun;
+      expect(saved.strictRoute, isTrue);
+      expect(saved.forRuntime(false).strictRoute, isFalse);
+      container.read(systemActionProvider.notifier).setTun(true);
+      expect(container.read(patchClashConfigProvider).tun.strictRoute, isTrue);
     });
   });
 

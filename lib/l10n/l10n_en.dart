@@ -2441,8 +2441,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notNow => 'Not now';
 
   @override
+  String get proxyOnlyWarning =>
+      'Proxy only. WebRTC can expose your ISP address.';
+
+  @override
+  String get tunDnsWarning =>
+      'TUN is on without strict routing. DNS may reach your ISP.';
+
+  @override
+  String get enableStrictTun => 'Enable TUN with strict routing';
+
+  @override
+  String get proxyRestoreFailed =>
+      'Could not restore the system proxy. Check your system proxy settings.';
+
+  @override
+  String get leakTestMismatch =>
+      'Different from the VPN exit. Check routing and split rules.';
+
+  @override
   String get desktopKillSwitchDesc =>
-      'Block any traffic that would leak outside the VPN tunnel (strict routing; requires TUN mode).';
+      'Use strict routing while TUN is active. On Windows this also restricts DNS outside TUN. Protection ends when TUN stops.';
 
   @override
   String get leakTestTitle => 'Leak test';
@@ -2466,7 +2485,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'The VPN is not connected. Connect first, then run the test.';
 
   @override
-  String get leakTestVerdictProtected => 'Protected — your real IP is hidden';
+  String get leakTestVerdictProtected =>
+      'No mismatch found in the completed checks';
 
   @override
   String get leakTestVerdictLeak =>
@@ -2483,7 +2503,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get leakTestRowExitIp => 'Exit IP (through VPN)';
 
   @override
-  String get leakTestRowRealIp => 'Your real IP (direct)';
+  String get leakTestRowRealIp => 'IP without the HTTP proxy';
 
   @override
   String get leakTestRowIpv6 => 'IPv6 exposure';
@@ -2495,12 +2515,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get leakTestRowStun => 'WebRTC / UDP STUN';
 
   @override
-  String get leakTestDnsTunCaptured =>
-      'Fake-IP active — system DNS is captured in-core';
+  String get leakTestDnsTunCaptured => 'This lookup returned a Fake-IP address';
 
   @override
-  String get leakTestDnsMatchExit =>
-      'Direct UDP:53 blocked or matches VPN exit';
+  String get leakTestDnsMatchExit => 'UDP DNS matched the VPN exit';
 
   @override
   String get leakTestDnsBypassWarn =>
@@ -2523,11 +2541,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get leakTestDiffersFromReal => 'Different from your real IP';
 
   @override
-  String get leakTestTunCapturesAll =>
-      'TUN tunnel captures all traffic (including direct probes)';
+  String get leakTestTunCapturesAll => 'This probe matched the VPN exit';
 
   @override
-  String get leakTestIpv6None => 'No public IPv6 exposed';
+  String get leakTestIpv6None => 'No IPv6 result';
 
   @override
   String get leakTestIpv6Exposed =>

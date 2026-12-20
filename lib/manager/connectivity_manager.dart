@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:longyunvpn/common/common.dart';
-import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/providers/app.dart';
 import 'package:longyunvpn/providers/config.dart';
 import 'package:longyunvpn/state.dart';
@@ -23,63 +22,76 @@ class ConnectivityManager extends StatefulWidget {
   State<ConnectivityManager> createState() => _ConnectivityManagerState();
 }
 
-class _ConnectivityManagerState extends State<ConnectivityManager> {
-  late StreamSubscription subscription;
+/// A later connectivity event takes precedence over an older snapshot or
+/// SSID lookup. An excluded network must not suspend the next connection.
+class NetworkSnapshotTracker {
+  int _revision = 0;
 
-  void _refreshSsidForResults(List<ConnectivityResult> results) {
-    if (system.isAndroid && isPlayStoreDistribution) {
-      globalState.rootRef.read(currentSSIDProvider.notifier).value = null;
-      return;
+  void invalidate() => _revision++;
+
+  Future<void> refresh({
+    required Future<List<ConnectivityResult>> Function() results,
+    required bool Function() needsSsid,
+    required Future<String?> Function() readSsid,
+    required void Function(String?) publish,
+  }) async {
+    final revision = ++_revision;
+    try {
+      final networks = await results();
+      if (revision != _revision) return;
+      final ssid = networks.contains(ConnectivityResult.wifi) && needsSsid()
+          ? await readSsid()
+          : null;
+      if (revision == _revision) publish(ssid);
+    } catch (_) {
+      if (revision == _revision) publish(null);
     }
-    final hasExcludeSsids = globalState.rootRef
-        .read(excludeSSIDsProvider)
-        .isNotEmpty;
-    if (results.contains(ConnectivityResult.wifi) && hasExcludeSsids) {
-      WifiSsidManager.instance
-          .getSsid()
-          .then((ssid) {
-            if (!mounted) return;
+  }
+}
+
+class _ConnectivityManagerState extends State<ConnectivityManager>
+    with WidgetsBindingObserver {
+  final _tracker = NetworkSnapshotTracker();
+  late final StreamSubscription<List<ConnectivityResult>> subscription;
+
+  void _refresh([List<ConnectivityResult>? current]) {
+    unawaited(
+      _tracker.refresh(
+        results: () async =>
+            current ?? await Connectivity().checkConnectivity(),
+        needsSsid: () =>
+            !(system.isAndroid && isPlayStoreDistribution) &&
+            globalState.rootRef.read(excludeSSIDsProvider).isNotEmpty,
+        readSsid: () => WifiSsidManager.instance.getSsid(),
+        publish: (ssid) {
+          if (mounted) {
             globalState.rootRef.read(currentSSIDProvider.notifier).value = ssid;
-            commonPrint.log('Wi-fi SSID updated', logLevel: LogLevel.info);
-          })
-          .catchError((Object e) {
-            commonPrint.log(
-              'getSsid failed: $e',
-              logLevel: LogLevel.warning,
-            );
-          });
-    } else {
-      globalState.rootRef.read(currentSSIDProvider.notifier).value = null;
-    }
+          }
+        },
+      ),
+    );
   }
 
   @override
   void initState() {
     super.initState();
-    unawaited(
-      Connectivity()
-          .checkConnectivity()
-          .then((results) {
-            if (!mounted) return;
-            _refreshSsidForResults(results);
-          })
-          .catchError((Object e) {
-            commonPrint.log(
-              'initial checkConnectivity failed: $e',
-              logLevel: LogLevel.warning,
-            );
-          }),
-    );
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
     subscription = Connectivity().onConnectivityChanged.listen((results) {
-      _refreshSsidForResults(results);
-      if (widget.onConnectivityChanged != null) {
-        widget.onConnectivityChanged!(results);
-      }
+      _refresh(results);
+      widget.onConnectivityChanged?.call(results);
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _tracker.invalidate();
     subscription.cancel();
     super.dispose();
   }

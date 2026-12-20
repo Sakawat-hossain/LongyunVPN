@@ -21,6 +21,8 @@ class AppStateManager extends ConsumerStatefulWidget {
 
 class _AppStateManagerState extends ConsumerState<AppStateManager>
     with WidgetsBindingObserver {
+  int _resumeEpoch = 0;
+
   @override
   void initState() {
     super.initState();
@@ -78,12 +80,14 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
   Future<void> didChangeAppLifecycleState(AppLifecycleState state) async {
     commonPrint.log('$state');
     if (state == AppLifecycleState.resumed) {
+      final epoch = ++_resumeEpoch;
       permissions.check();
       render?.resume();
       // Reconcile native Android run state before resuming polling in case the
       // VPN was stopped via Quick Settings Tile or notification while backgrounded.
       if (system.isAndroid) {
         await ref.read(setupActionProvider.notifier).syncAndroidRunState();
+        if (!mounted || epoch != _resumeEpoch) return;
       }
       // Resume the per-second traffic/runtime polling paused while backgrounded.
       ref.read(setupActionProvider.notifier).resumePolling();
@@ -119,6 +123,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
         }
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || epoch != _resumeEpoch) return;
         final ref = globalState.rootRef;
         if (system.isAndroid || system.isDesktop) {
           ref.read(coreActionProvider.notifier).tryStartCore();
@@ -126,6 +131,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
       });
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      _resumeEpoch++;
       // Backgrounded: stop polling for stats nobody can see (saves battery).
       ref.read(setupActionProvider.notifier).pausePolling();
     }

@@ -105,6 +105,7 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
     var setupCalls = 0
     var startCalls = 0
     var stopCalls = 0
+    var stopError: Exception? = null
     var lastInitParams: String? = null
     var lastSetupParams: String? = null
 
@@ -148,6 +149,7 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
 
     override suspend fun stopService() {
         stopCalls++
+        stopError?.let { throw it }
         runTimeMillis = 0L
     }
 
@@ -645,5 +647,34 @@ class ServiceStateMachineTest {
         assertFalse(machine.requestStart().await())
         assertTrue(host.logs.any { it.contains("binder died") })
         assertFalse(machine.captureRequestToken().running)
+        assertEquals(RunState.STOPPED, machine.runState.value)
+    }
+
+    @Test
+    fun firstTileTapAfterRediscoveringRunningServiceStopsIt() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        host.runTimeMillis = host.startResult
+        machine.refresh()
+        machine.handleToggleAction()
+        assertEquals(1, host.stopCalls)
+        assertEquals(0, host.startCalls)
+        assertEquals(RunState.STOPPED, machine.runState.value)
+    }
+
+    @Test
+    fun failedStopLeavesTileUsableForRetry() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        assertTrue(machine.requestStart().await())
+        host.stopError = IllegalStateException("stop failed")
+        assertFalse(machine.requestStop().await())
+        assertEquals(RunState.STARTED, machine.runState.value)
+        host.stopError = null
+        machine.handleToggleAction()
+        assertEquals(2, host.stopCalls)
+        assertEquals(1, host.startCalls)
+        assertEquals(RunState.STOPPED, machine.runState.value)
     }
 }

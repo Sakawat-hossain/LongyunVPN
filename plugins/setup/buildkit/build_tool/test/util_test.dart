@@ -5,6 +5,12 @@ import 'package:build_tool/src/util.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('debug builds never stop helpers by executable name', () {
+    final source = File('lib/src/build_tool.dart').readAsStringSync();
+    expect(source.toLowerCase(), isNot(contains('taskkill')));
+    expect(source.toLowerCase(), isNot(contains('stop-process')));
+  });
+
   group('calcSha256', () {
     test('returns correct hash for known content', () async {
       final tmp =

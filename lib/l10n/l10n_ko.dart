@@ -2386,8 +2386,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get notNow => '나중에';
 
   @override
+  String get proxyOnlyWarning => '프록시만 사용 중입니다. WebRTC로 통신사 IP가 노출될 수 있습니다.';
+
+  @override
+  String get tunDnsWarning => 'TUN의 엄격한 라우팅이 꺼져 있어 DNS가 통신사로 전송될 수 있습니다.';
+
+  @override
+  String get enableStrictTun => 'TUN 및 엄격한 라우팅 켜기';
+
+  @override
+  String get proxyRestoreFailed => '시스템 프록시를 복원할 수 없습니다. 프록시 설정을 확인하세요.';
+
+  @override
+  String get leakTestMismatch => 'VPN 출구와 다릅니다. 라우팅 및 분할 규칙을 확인하세요.';
+
+  @override
   String get desktopKillSwitchDesc =>
-      'VPN 터널 외부로 유출될 수 있는 모든 트래픽을 차단합니다(엄격한 라우팅, TUN 모드 필요).';
+      'TUN이 켜져 있는 동안 엄격한 라우팅을 사용합니다. Windows에서는 TUN 외부의 DNS도 제한합니다. TUN이 중지되면 보호도 종료됩니다.';
 
   @override
   String get leakTestTitle => '유출 테스트';
@@ -2409,7 +2424,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get leakTestNotConnected => 'VPN이 연결되어 있지 않습니다. 먼저 연결한 후 테스트를 실행하세요.';
 
   @override
-  String get leakTestVerdictProtected => '보호됨 — 실제 IP가 숨겨져 있습니다';
+  String get leakTestVerdictProtected => '완료된 검사에서 불일치가 발견되지 않았습니다';
 
   @override
   String get leakTestVerdictLeak => '유출 감지됨 — 트래픽이 VPN을 통과하지 않고 있습니다';
@@ -2424,7 +2439,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get leakTestRowExitIp => '출구 IP (VPN 경유)';
 
   @override
-  String get leakTestRowRealIp => '실제 IP (직접 연결)';
+  String get leakTestRowRealIp => 'HTTP 프록시를 사용하지 않은 IP';
 
   @override
   String get leakTestRowIpv6 => 'IPv6 노출';
@@ -2436,10 +2451,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get leakTestRowStun => 'WebRTC / UDP STUN';
 
   @override
-  String get leakTestDnsTunCaptured => 'Fake-IP 활성 — 시스템 DNS가 코어 내부에서 캡처됨';
+  String get leakTestDnsTunCaptured => '이 조회에서 Fake-IP가 반환됐습니다';
 
   @override
-  String get leakTestDnsMatchExit => '직접 UDP:53 차단됨 또는 VPN 출구와 일치';
+  String get leakTestDnsMatchExit => 'UDP DNS가 VPN 출구와 일치합니다';
 
   @override
   String get leakTestDnsBypassWarn =>
@@ -2462,10 +2477,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get leakTestDiffersFromReal => '실제 IP와 다름';
 
   @override
-  String get leakTestTunCapturesAll => 'TUN 터널이 모든 트래픽(직접 프로브 포함)을 캡처함';
+  String get leakTestTunCapturesAll => '이 검사 결과가 VPN 출구와 일치합니다';
 
   @override
-  String get leakTestIpv6None => '공인 IPv6 노출 없음';
+  String get leakTestIpv6None => 'IPv6 결과 없음';
 
   @override
   String get leakTestIpv6Exposed => '공인 IPv6 연결 가능 — 터널을 우회할 수 있음';

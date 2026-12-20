@@ -141,16 +141,25 @@ func resolveConfinedPath(path string, allowMissingLeaf bool) (string, error) {
 		}
 	}
 	cleaned := filepath.Clean(constant.Path.Resolve(path))
-	if cleaned == homeDir || !isStrictSubpath(homeDir, cleaned) {
+	if !isStrictSubpath(homeDir, cleaned) && !isStrictSubpath(homeReal, cleaned) {
 		return "", fmt.Errorf("forbidden path")
 	}
-	parentDir := filepath.Dir(cleaned)
-	if parentReal, err := filepath.EvalSymlinks(parentDir); err == nil {
-		if parentReal != homeReal && !isStrictSubpath(homeReal, parentReal) {
+	for ancestor := filepath.Dir(cleaned); ; {
+		ancestorReal, err := filepath.EvalSymlinks(ancestor)
+		if err == nil {
+			if !isSameOrStrictSubpath(homeReal, ancestorReal) {
+				return "", fmt.Errorf("forbidden path")
+			}
+			break
+		}
+		if !os.IsNotExist(err) {
 			return "", fmt.Errorf("forbidden path")
 		}
-	} else if !os.IsNotExist(err) {
-		return "", fmt.Errorf("forbidden path")
+		next := filepath.Dir(ancestor)
+		if next == ancestor {
+			return "", fmt.Errorf("forbidden path")
+		}
+		ancestor = next
 	}
 	if !allowMissingLeaf {
 		if targetReal, err := filepath.EvalSymlinks(cleaned); err == nil {
@@ -718,6 +727,14 @@ func isStrictSubpath(baseDir string, target string) bool {
 		return false
 	}
 	return filepath.IsLocal(rel)
+}
+
+func isSameOrStrictSubpath(baseDir string, target string) bool {
+	rel, err := filepath.Rel(baseDir, target)
+	if err != nil || rel == ".." {
+		return false
+	}
+	return rel == "." || filepath.IsLocal(rel)
 }
 
 func handleSetupConfig(bytes []byte) string {

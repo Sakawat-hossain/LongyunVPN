@@ -18,34 +18,35 @@ class ProxyManager extends ConsumerStatefulWidget {
 
 class _ProxyManagerState extends ConsumerState<ProxyManager> {
   Future<void> _pendingUpdate = Future.value();
+  int _revision = 0;
 
-  Future<void> _updateProxy(ProxyState proxyState) async {
-    final isStart = proxyState.isStart;
-    final systemProxy = proxyState.systemProxy;
+  Future<void> _updateProxy(ProxyState proxyState, int revision) async {
+    if (!mounted || revision != _revision) return;
+    final enable = proxyState.isStart && proxyState.systemProxy;
     final port = proxyState.port;
-    bool? result;
-    if (isStart && systemProxy) {
-      result = await proxy?.startProxy(port, proxyState.bassDomain);
+    final failure = await applyProxyChange(
+      apply: () async => enable
+          ? await proxy?.startProxy(port, proxyState.bassDomain)
+          : await proxy?.stopProxy(port),
+      isCurrent: () => mounted && revision == _revision,
+      enable: enable,
+    );
+    if (failure == null || !mounted || revision != _revision) return;
+    commonPrint.log('update system proxy failed', logLevel: LogLevel.warning);
+    if (failure == ProxyFailure.enable) {
+      ref
+          .read(networkSettingProvider.notifier)
+          .update((state) => state.copyWith(systemProxy: false));
+      globalState.showNotifier(currentAppLocalizations.systemProxyFailed);
     } else {
-      // The port lets Windows recognise a proxy of ours even without the
-      // record it now keeps - one left by an older version, say - while still
-      // leaving anybody else's proxy alone.
-      result = await proxy?.stopProxy(port);
-    }
-    if (result == false) {
-      commonPrint.log('update system proxy failed', logLevel: LogLevel.warning);
-      if (isStart && systemProxy && mounted) {
-        ref
-            .read(networkSettingProvider.notifier)
-            .update((state) => state.copyWith(systemProxy: false));
-        globalState.showNotifier(currentAppLocalizations.systemProxyFailed);
-      }
+      globalState.showNotifier(currentAppLocalizations.proxyRestoreFailed);
     }
   }
 
   void _scheduleUpdateProxy(ProxyState proxyState) {
+    final revision = ++_revision;
     _pendingUpdate = _pendingUpdate
-        .then((_) => _updateProxy(proxyState))
+        .then((_) => _updateProxy(proxyState, revision))
         .catchError((Object error) {
           commonPrint.log(
             'update system proxy failed: $error',
@@ -68,4 +69,23 @@ class _ProxyManagerState extends ConsumerState<ProxyManager> {
   Widget build(BuildContext context) {
     return widget.child;
   }
+}
+
+enum ProxyFailure { enable, restore }
+
+/// Preserve the serialized platform calls. An old failure cannot undo a
+/// newer request, even if the native method throws instead of returning false.
+@visibleForTesting
+Future<ProxyFailure?> applyProxyChange({
+  required Future<bool?> Function() apply,
+  required bool Function() isCurrent,
+  required bool enable,
+}) async {
+  try {
+    if (await apply() != false) return null;
+  } catch (_) {
+    // Use the same recovery path as an explicit failure.
+  }
+  if (!isCurrent()) return null;
+  return enable ? ProxyFailure.enable : ProxyFailure.restore;
 }

@@ -164,11 +164,8 @@ class BuildWindowsCommand extends BuildCommand {
     _log.info('Build mode: ${debug ? 'debug' : 'release'}');
 
     if (debug) {
-      await Process.run('taskkill', [
-        '/F',
-        '/IM',
-        '${config.helperName}${targets.first.executableExtension}',
-      ]);
+      // Only write this build's helper. A name-based process kill also
+      // terminates helpers belonging to installed or unrelated copies.
       final rustBuilder = RustBuilder(rootDir: _rootDir, config: config);
       await rustBuilder.build(targets.first, '', release: false);
     } else {

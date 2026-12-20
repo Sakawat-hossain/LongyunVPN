@@ -6,12 +6,15 @@ class SetupAction extends _$SetupAction {
   DateTime? startTime;
   String? _lastRuleGroupName;
   int _statusOpId = 0;
+  int _runtimeQuery = 0;
   bool _desiredStart = false;
 
   bool get isStart => startTime != null && startTime!.isBeforeNow;
 
   @override
-  void build() {}
+  void build() {
+    ref.onDispose(() => _updateTimer?.cancel());
+  }
 
   SetupParams get _setupParams {
     final selectedMap = ref.read(selectedMapProvider);
@@ -148,11 +151,17 @@ class SetupAction extends _$SetupAction {
     _startPollingTimer();
   }
 
-  Future _updateStartTime() async {
-    startTime = await service?.getRunTime();
+  Future<void> _updateStartTime() async {
+    final query = ++_runtimeQuery;
+    final op = _statusOpId;
+    final started = await service?.getRunTime();
+    if (ref.mounted && op == _statusOpId && query == _runtimeQuery) {
+      startTime = started;
+    }
   }
 
   void clearRunStateOnCrash() {
+    _runtimeQuery++;
     startTime = null;
     _updateTimer?.cancel();
     _updateTimer = null;
@@ -162,6 +171,7 @@ class SetupAction extends _$SetupAction {
   Future<void> syncAndroidRunState() async {
     if (!system.isAndroid) return;
     await _updateStartTime();
+    if (!ref.mounted) return;
     ref.read(commonActionProvider.notifier).updateRunTime();
     if (!isStart) {
       pausePolling();
@@ -169,6 +179,7 @@ class SetupAction extends _$SetupAction {
   }
 
   Future handleStop() async {
+    _runtimeQuery++;
     final shouldFlushWindowsDns =
         Platform.isWindows &&
         (ref.read(realTunEnableProvider) ||
@@ -237,11 +248,9 @@ class SetupAction extends _$SetupAction {
             if (adminRes.isError || opId != _statusOpId) return;
             final nextRealTun = adminRes.data ?? false;
             if (nextRealTun != prevRealTun) {
+              final params = ref.read(updateParamsProvider);
               await coreController.updateConfig(
-                ref
-                    .read(updateParamsProvider)
-                    .copyWith
-                    .tun(enable: nextRealTun),
+                params.copyWith(tun: params.tun.forRuntime(nextRealTun)),
               );
               if (opId != _statusOpId) return;
             }
@@ -317,7 +326,7 @@ class SetupAction extends _$SetupAction {
       if (res.isError) return;
       final realTunEnable = res.data ?? false;
       final message = await coreController.updateConfig(
-        updateParams.copyWith.tun(enable: realTunEnable),
+        updateParams.copyWith(tun: updateParams.tun.forRuntime(realTunEnable)),
       );
       if (message.isNotEmpty) throw message;
       if (Platform.isWindows && wasTunEnabled && !realTunEnable) {
@@ -531,10 +540,7 @@ class SetupAction extends _$SetupAction {
             ref
                 .read(patchClashConfigProvider.notifier)
                 .update(
-                  (state) => state.copyWith.tun(
-                    enable: false,
-                    strictRoute: false,
-                  ),
+                  (state) => state.copyWith.tun(enable: false),
                 );
           }
           if (system.isDesktop &&
@@ -568,7 +574,9 @@ class SetupAction extends _$SetupAction {
     final res = await _resolveEffectiveTun(patchConfig.tun.enable);
     if (res.isError) return false;
     final realTunEnable = res.data ?? false;
-    final realPatchConfig = patchConfig.copyWith.tun(enable: realTunEnable);
+    final realPatchConfig = patchConfig.copyWith(
+      tun: patchConfig.tun.forRuntime(realTunEnable),
+    );
     final setupState = await ref.read(setupStateProvider(profile?.id).future);
     if (system.isAndroid) {
       globalState.lastVpnState = ref.read(vpnStateProvider);

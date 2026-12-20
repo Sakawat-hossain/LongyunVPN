@@ -2465,8 +2465,27 @@ class AppLocalizationsBn extends AppLocalizations {
   String get notNow => 'এখন নয়';
 
   @override
+  String get proxyOnlyWarning =>
+      'শুধু প্রক্সি চালু। WebRTC আপনার আইএসপির দেওয়া IP প্রকাশ করতে পারে।';
+
+  @override
+  String get tunDnsWarning =>
+      'TUN চালু থাকলেও কঠোর রাউটিং বন্ধ। DNS অনুরোধ আইএসপির কাছে যেতে পারে।';
+
+  @override
+  String get enableStrictTun => 'TUN ও কঠোর রাউটিং চালু করুন';
+
+  @override
+  String get proxyRestoreFailed =>
+      'সিস্টেম প্রক্সি পুনরুদ্ধার করা যায়নি। প্রক্সি সেটিংস দেখুন।';
+
+  @override
+  String get leakTestMismatch =>
+      'VPN-এর এক্সিট IP থেকে আলাদা। রাউটিং ও বিভাজনের নিয়ম দেখুন।';
+
+  @override
   String get desktopKillSwitchDesc =>
-      'VPN টানেলের বাইরে ফাঁস হতে পারে এমন যেকোনো ট্রাফিক ব্লক করুন (কঠোর রাউটিং; TUN মোড প্রয়োজন)।';
+      'TUN চালু থাকলে কঠোর রাউটিং ব্যবহার করুন। Windows-এ এটি TUN-এর বাইরে DNS-ও সীমিত করে। TUN বন্ধ হলে সুরক্ষা শেষ হয়।';
 
   @override
   String get leakTestTitle => 'ফাঁস পরীক্ষা';
@@ -2491,7 +2510,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get leakTestVerdictProtected =>
-      'সুরক্ষিত — আপনার প্রকৃত IP লুকানো আছে';
+      'সম্পন্ন পরীক্ষায় কোনো অমিল পাওয়া যায়নি';
 
   @override
   String get leakTestVerdictLeak =>
@@ -2509,7 +2528,7 @@ class AppLocalizationsBn extends AppLocalizations {
   String get leakTestRowExitIp => 'এক্সিট IP (VPN-এর মাধ্যমে)';
 
   @override
-  String get leakTestRowRealIp => 'আপনার প্রকৃত IP (সরাসরি)';
+  String get leakTestRowRealIp => 'HTTP প্রক্সি ছাড়া IP';
 
   @override
   String get leakTestRowIpv6 => 'IPv6 উন্মুক্ততা';
@@ -2521,12 +2540,10 @@ class AppLocalizationsBn extends AppLocalizations {
   String get leakTestRowStun => 'WebRTC / UDP STUN';
 
   @override
-  String get leakTestDnsTunCaptured =>
-      'Fake-IP সক্রিয় — সিস্টেম DNS কোরের ভেতরেই ধারণ করা হচ্ছে';
+  String get leakTestDnsTunCaptured => 'এই অনুরোধে Fake-IP ঠিকানা পাওয়া গেছে';
 
   @override
-  String get leakTestDnsMatchExit =>
-      'সরাসরি UDP:53 ব্লক করা হয়েছে অথবা VPN এক্সিটের সাথে মেলে';
+  String get leakTestDnsMatchExit => 'UDP DNS ও VPN-এর এক্সিট IP মিলেছে';
 
   @override
   String get leakTestDnsBypassWarn =>
@@ -2551,10 +2568,10 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get leakTestTunCapturesAll =>
-      'TUN টানেল সমস্ত ট্রাফিক ধারণ করে (সরাসরি পরীক্ষা সহ)';
+      'এই পরীক্ষার ফল VPN-এর এক্সিট IP-এর সঙ্গে মিলেছে';
 
   @override
-  String get leakTestIpv6None => 'কোনো পাবলিক IPv6 উন্মুক্ত নয়';
+  String get leakTestIpv6None => 'IPv6 ফলাফল পাওয়া যায়নি';
 
   @override
   String get leakTestIpv6Exposed =>

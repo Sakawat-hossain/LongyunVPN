@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:longyunvpn/common/common.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
@@ -27,6 +28,20 @@ class AppPath {
     getApplicationCacheDirectory().then((value) {
       cacheDir.complete(value);
     });
+  }
+
+  @visibleForTesting
+  AppPath.test({
+    required Directory dataDir,
+    required Directory tempDir,
+    Directory? downloadDir,
+    Directory? cacheDir,
+  }) {
+    appDirPath = dataDir.path;
+    this.dataDir.complete(dataDir);
+    this.tempDir.complete(tempDir);
+    this.downloadDir.complete(downloadDir ?? tempDir);
+    this.cacheDir.complete(cacheDir ?? tempDir);
   }
 
   factory AppPath() {
@@ -123,6 +138,14 @@ class AppPath {
     return join(mTempDir.path, 'temp${utils.id}');
   }
 
+  /// Temporary file path strictly inside [homeDirPath] for files that must
+  /// be validated or read by the core process (which confines file access
+  /// to HomeDir for security).
+  Future<String> get coreTempFilePath async {
+    final mHomeDirPath = await homeDirPath;
+    return join(mHomeDirPath, 'tmp', 'temp${utils.id}.yaml');
+  }
+
   Future<String> get lockFilePath async {
     final homeDirPath = await appPath.homeDirPath;
     return join(homeDirPath, 'LongyunVPN.lock');
@@ -192,4 +215,12 @@ class AppPath {
   }
 }
 
-final appPath = AppPath();
+AppPath? _testAppPath;
+AppPath? _defaultAppPath;
+
+AppPath get appPath => _testAppPath ?? (_defaultAppPath ??= AppPath());
+
+@visibleForTesting
+void setTestAppPath(AppPath? value) {
+  _testAppPath = value;
+}

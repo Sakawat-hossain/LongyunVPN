@@ -2355,8 +2355,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get notNow => '後で';
 
   @override
+  String get proxyOnlyWarning =>
+      'プロキシのみ使用中です。WebRTC で ISP の IP が公開される可能性があります。';
+
+  @override
+  String get tunDnsWarning => 'TUN の厳密なルーティングが無効です。DNS が ISP に届く可能性があります。';
+
+  @override
+  String get enableStrictTun => 'TUN と厳密なルーティングを有効にする';
+
+  @override
+  String get proxyRestoreFailed => 'システムプロキシを復元できません。プロキシ設定を確認してください。';
+
+  @override
+  String get leakTestMismatch => 'VPN の出口と異なります。ルーティングと振り分けルールを確認してください。';
+
+  @override
   String get desktopKillSwitchDesc =>
-      'VPN トンネルを迂回する通信を遮断します（厳格ルーティング、TUN モードが必要）。';
+      'TUN の動作中のみ厳密なルーティングを適用します。Windows では TUN 外の DNS も制限します。TUN 停止時に保護は終了します。';
 
   @override
   String get leakTestTitle => 'リークテスト';
@@ -2378,7 +2394,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get leakTestNotConnected => 'VPN が接続されていません。先に接続してからテストを実行してください。';
 
   @override
-  String get leakTestVerdictProtected => '保護されています —— 実際の IP は隠されています';
+  String get leakTestVerdictProtected => '完了したチェックで不一致はありません';
 
   @override
   String get leakTestVerdictLeak => 'リークを検出 —— 通信が VPN を経由していません';
@@ -2393,7 +2409,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get leakTestRowExitIp => '出口 IP（VPN 経由）';
 
   @override
-  String get leakTestRowRealIp => '実際の IP（直接）';
+  String get leakTestRowRealIp => 'HTTP プロキシを使わない場合の IP';
 
   @override
   String get leakTestRowIpv6 => 'IPv6 の露出';
@@ -2405,10 +2421,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get leakTestRowStun => 'WebRTC / UDP STUN';
 
   @override
-  String get leakTestDnsTunCaptured => 'Fake-IP 有効 — システム DNS はコアで処理中';
+  String get leakTestDnsTunCaptured => 'この検索で Fake-IP が返されました';
 
   @override
-  String get leakTestDnsMatchExit => '直接 UDP:53 は遮断または VPN 出口と一致';
+  String get leakTestDnsMatchExit => 'UDP DNS が VPN の出口と一致しました';
 
   @override
   String get leakTestDnsBypassWarn =>
@@ -2430,10 +2446,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get leakTestDiffersFromReal => '実際の IP と異なる';
 
   @override
-  String get leakTestTunCapturesAll => 'TUN トンネルがすべての通信（直接プローブを含む）を捕捉しています';
+  String get leakTestTunCapturesAll => 'この結果は VPN の出口と一致しました';
 
   @override
-  String get leakTestIpv6None => '公開 IPv6 の露出なし';
+  String get leakTestIpv6None => 'IPv6 の結果なし';
 
   @override
   String get leakTestIpv6Exposed => '公開 IPv6 に到達可能 —— トンネルを迂回する可能性';

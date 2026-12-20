@@ -109,11 +109,21 @@ class AuthNotifier extends Notifier<AuthState> {
   int _sessionEpoch = 0;
   bool _rememberSession = true;
   Future<void>? _logoutFuture;
+  Future<void> _pendingSessionWrites = Future.value();
+
+  // Finish previously accepted writes before clearing storage on logout.
+  // A secure-store error is still reported to the originating caller.
+  Future<T> _writeSession<T>(Future<T> Function() save) {
+    final operation = _pendingSessionWrites.then((_) => save());
+    _pendingSessionWrites = operation.then<void>((_) {}, onError: (Object _) {});
+    return operation;
+  }
 
   @override
   AuthState build() {
     xboardApi.onUnauthorized = _handleUnauthorized;
     ref.onDispose(() {
+      _sessionEpoch++;
       if (xboardApi.onUnauthorized == _handleUnauthorized) {
         xboardApi.onUnauthorized = null;
       }
@@ -153,11 +163,13 @@ class AuthNotifier extends Notifier<AuthState> {
     XboardSubscribeInfo subscribeInfo,
   ) async {
     final savedAtMs = DateTime.now().millisecondsSinceEpoch;
-    await (
-      preferences.setXboardUserSnapshot(userInfo),
-      preferences.setXboardSubscribeSnapshot(subscribeInfo),
-      preferences.setXboardSnapshotSavedAtMs(savedAtMs),
-    ).wait;
+    await _writeSession(() async {
+      await (
+        preferences.setXboardUserSnapshot(userInfo),
+        preferences.setXboardSubscribeSnapshot(subscribeInfo),
+        preferences.setXboardSnapshotSavedAtMs(savedAtMs),
+      ).wait;
+    });
     return savedAtMs;
   }
 
@@ -271,21 +283,20 @@ class AuthNotifier extends Notifier<AuthState> {
 
   /// Signs in. [remember] decides whether the session survives a restart.
   ///
-  /// The token is applied in memory by xboardApi.login itself, so this run
-  /// works either way; persisting it is what makes the next launch skip the
-  /// sign-in screen. Defaults to true, which is what the app has always done —
-  /// nobody who ignores the new checkbox sees a change.
+  /// Install credentials only while the originating login is still current.
+  /// A remembered account can restore its session on the next launch.
   Future<bool> login(
     String email,
     String password, {
     bool remember = true,
   }) async {
-    if (state.isLoading) return false;
+    if (_logoutFuture != null || state.isLoading) return false;
     final epoch = ++_sessionEpoch;
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final token = await xboardApi.login(email, password);
-      if (epoch != _sessionEpoch) return false;
+      final token = await xboardApi.authenticate(email, password);
+      if (!ref.mounted || epoch != _sessionEpoch) return false;
+      xboardApi.setToken(token);
       // Sequential here (not parallelized) so a failing panel call surfaces its
       // own XboardApiException message to the login UI rather than a wrapped
       // ParallelWaitError.
@@ -297,7 +308,8 @@ class AuthNotifier extends Notifier<AuthState> {
       _rememberSession = remember;
       int? savedAtMs;
       if (remember) {
-        await preferences.setXboardToken(token);
+        await _writeSession(() => preferences.setXboardToken(token));
+        if (!ref.mounted || epoch != _sessionEpoch) return false;
         savedAtMs = await _saveSessionSnapshots(userInfo, subscribeInfo);
       } else {
         // Clear rather than merely skip. Someone who was remembered before and
@@ -335,7 +347,8 @@ class AuthNotifier extends Notifier<AuthState> {
     String captchaField = 'recaptcha_data',
     String? captchaToken,
   }) async {
-    if (state.isLoading) return false;
+    if (_logoutFuture != null || state.isLoading) return false;
+    final epoch = ++_sessionEpoch;
     state = state.copyWith(isLoading: true, error: null);
     try {
       await xboardApi.register(
@@ -346,9 +359,11 @@ class AuthNotifier extends Notifier<AuthState> {
         captchaField: captchaField,
         captchaToken: captchaToken,
       );
+      if (!ref.mounted || epoch != _sessionEpoch) return false;
       state = state.copyWith(isLoading: false);
       return await login(email, password);
     } catch (e) {
+      if (!ref.mounted || epoch != _sessionEpoch) return false;
       state = state.copyWith(isLoading: false, error: e.toString());
       return false;
     }
@@ -371,10 +386,16 @@ class AuthNotifier extends Notifier<AuthState> {
     _sessionEpoch++;
     _rememberSession = true;
     final subscribeUrl = state.subscribeInfo?.subscribeUrl;
+    // Drop outstanding work before storage cleanup yields to network callbacks.
+    xboardApi.setToken(null);
+    if (ref.exists(coreActionProvider)) {
+      ref.read(coreActionProvider.notifier).cancelReconnect();
+    }
+    ref.invalidate(premiumProvider);
+    await _pendingSessionWrites;
     await preferences.clearXboardToken();
     await preferences.clearXboardSessionSnapshots();
     await preferences.clearSeenNoticeIds();
-    xboardApi.setToken(null);
 
     try {
       if (ref.read(isStartProvider) || ref.read(isConnectingProvider)) {

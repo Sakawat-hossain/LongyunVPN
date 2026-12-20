@@ -149,12 +149,9 @@ class _CoreContainerState extends ConsumerState<CoreManager>
     if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
       context.showNotifier(message);
     }
-    await coreController.shutdown(false);
-    // Unexpected drop (crash / core-process death): auto-reconnect with backoff
-    // if the user still intends to be connected.
-    ref
+    await ref
         .read(coreActionProvider.notifier)
-        .markCrashDropped(wasRunning: wasRunning);
+        .recoverFromCrash(wasRunning: wasRunning);
     super.onCrash(message);
   }
 

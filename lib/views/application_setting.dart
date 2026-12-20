@@ -318,9 +318,7 @@ class KillSwitchItem extends StatelessWidget {
   }
 }
 
-/// Desktop kill switch. Backed by the core's TUN `strict-route`, which blocks
-/// any traffic that would bypass the tunnel while connected. Core-managed, so it
-/// tears down when TUN stops — nothing can strand the user's network.
+/// Strict routing is tied to the lifetime of the TUN interface.
 class DesktopKillSwitchItem extends ConsumerWidget {
   const DesktopKillSwitchItem({super.key});
 
@@ -338,14 +336,7 @@ class DesktopKillSwitchItem extends ConsumerWidget {
       subtitle: Text(l.desktopKillSwitchDesc),
       delegate: SwitchDelegate(
         value: killSwitchActive,
-        onChanged: (bool value) {
-          ref
-              .read(patchClashConfigProvider.notifier)
-              .update((state) => state.copyWith.tun(strictRoute: value));
-          if (value && !ref.read(patchClashConfigProvider).tun.enable) {
-            ref.read(systemActionProvider.notifier).setTun(true);
-          }
-        },
+        onChanged: ref.read(systemActionProvider.notifier).setStrictRouting,
       ),
     );
   }

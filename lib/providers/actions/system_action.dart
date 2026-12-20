@@ -80,10 +80,15 @@ class SystemAction extends _$SystemAction {
   void setTun(bool enable) {
     ref
         .read(patchClashConfigProvider.notifier)
-        .update(
-          (state) => enable
-              ? state.copyWith.tun(enable: true)
-              : state.copyWith.tun(enable: false, strictRoute: false),
+        .update((state) => state.copyWith.tun(enable: enable));
+  }
+
+  void setStrictRouting(bool enable) {
+    ref.read(patchClashConfigProvider.notifier).update(
+          (state) => state.copyWith.tun(
+            enable: enable || state.tun.enable,
+            strictRoute: enable,
+          ),
         );
   }
 

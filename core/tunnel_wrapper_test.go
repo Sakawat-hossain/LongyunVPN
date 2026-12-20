@@ -214,6 +214,37 @@ func TestHomeDirLockAndPathConfinement(t *testing.T) {
 		t.Fatalf("resolveConfinedPath(inside) unexpected err: %v", err)
 	}
 
+	// Nested staged temp file inside homeA/tmp resolves and validates cleanly.
+	tmpDir := filepath.Join(homeA, "tmp")
+	if err := os.MkdirAll(tmpDir, 0o700); err != nil {
+		t.Fatalf("mkdir tmp dir: %v", err)
+	}
+	nested := filepath.Join(tmpDir, "temp123.yaml")
+	if err := os.WriteFile(nested, []byte("port: 7890\n"), 0o600); err != nil {
+		t.Fatalf("write nested file: %v", err)
+	}
+	if _, err := resolveConfinedPath(nested, false); err != nil {
+		t.Fatalf("resolveConfinedPath(nested) unexpected err: %v", err)
+	}
+	if msg := handleValidateConfig(nested); msg != "" {
+		t.Fatalf("handleValidateConfig(nested) = %q, want empty string", msg)
+	}
+
+	// Canonical EvalSymlinks path inside homeA also resolves cleanly.
+	homeAReal, err := filepath.EvalSymlinks(homeA)
+	if err != nil {
+		t.Fatalf("EvalSymlinks(homeA): %v", err)
+	}
+	canonicalNested := filepath.Join(homeAReal, "tmp", "temp123.yaml")
+	if _, err := resolveConfinedPath(canonicalNested, false); err != nil {
+		t.Fatalf("resolveConfinedPath(canonicalNested) unexpected err: %v", err)
+	}
+
+	// homeA itself must be rejected.
+	if _, err := resolveConfinedPath(homeA, false); err == nil {
+		t.Fatal("expected resolveConfinedPath to reject HomeDir itself")
+	}
+
 	// File outside homeA is rejected.
 	outside := filepath.Join(homeB, "secret.yaml")
 	if err := os.WriteFile(outside, []byte("port: 7890\n"), 0o600); err != nil {

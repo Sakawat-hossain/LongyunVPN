@@ -229,10 +229,8 @@ abstract class Tun with _$Tun {
     @JsonKey(name: 'route-exclude-address')
     @Default([])
     List<String> routeExcludeAddress,
-    // Kill switch: when true the core installs strict routing/firewall rules so
-    // no traffic can escape outside the tunnel while connected. Managed by the
-    // core, so it's torn down automatically when TUN stops — no external
-    // firewall state that could strand the user's network.
+    // Remember the user's choice even when TUN is temporarily disabled.
+    // The core only applies strict routing while the interface is active.
     @JsonKey(name: 'strict-route') @Default(false) bool strictRoute,
   }) = _Tun;
 
@@ -251,6 +249,10 @@ abstract class Tun with _$Tun {
 }
 
 extension TunExt on Tun {
+  // Apply the effective interface state after permission and startup checks.
+  Tun forRuntime(bool active) =>
+      copyWith(enable: active, strictRoute: active && strictRoute);
+
   Tun getRealTun(RouteMode routeMode) {
     final mRouteAddress = routeMode == RouteMode.bypassPrivate
         ? defaultBypassPrivateRouteAddress
@@ -258,6 +260,7 @@ extension TunExt on Tun {
     return switch (system.isDesktop) {
       true => copyWith(
         autoRoute: true,
+        strictRoute: enable && strictRoute,
         autoDetectInterface: true,
         device: system.isMacOS ? '' : device,
         routeAddress: [],

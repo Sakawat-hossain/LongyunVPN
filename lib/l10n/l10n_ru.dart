@@ -2480,8 +2480,27 @@ class AppLocalizationsRu extends AppLocalizations {
   String get notNow => 'Не сейчас';
 
   @override
+  String get proxyOnlyWarning =>
+      'Только прокси. WebRTC может раскрыть IP вашего провайдера.';
+
+  @override
+  String get tunDnsWarning =>
+      'Без строгой маршрутизации DNS может уходить к провайдеру даже при включённом TUN.';
+
+  @override
+  String get enableStrictTun => 'Включить TUN и строгую маршрутизацию';
+
+  @override
+  String get proxyRestoreFailed =>
+      'Не удалось восстановить системный прокси. Проверьте его настройки.';
+
+  @override
+  String get leakTestMismatch =>
+      'Адрес отличается от выходного IP VPN. Проверьте маршрутизацию и правила.';
+
+  @override
   String get desktopKillSwitchDesc =>
-      'Блокирует трафик в обход VPN-туннеля (строгая маршрутизация; нужен режим TUN).';
+      'Строгая маршрутизация действует, пока работает TUN. В Windows она также ограничивает DNS вне TUN. При остановке TUN защита отключается.';
 
   @override
   String get leakTestTitle => 'Тест на утечки';
@@ -2505,7 +2524,8 @@ class AppLocalizationsRu extends AppLocalizations {
       'VPN не подключён. Сначала подключитесь, затем запустите тест.';
 
   @override
-  String get leakTestVerdictProtected => 'Защищено — ваш реальный IP скрыт';
+  String get leakTestVerdictProtected =>
+      'В завершённых проверках расхождений нет';
 
   @override
   String get leakTestVerdictLeak =>
@@ -2521,7 +2541,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get leakTestRowExitIp => 'Выходной IP (через VPN)';
 
   @override
-  String get leakTestRowRealIp => 'Ваш реальный IP (напрямую)';
+  String get leakTestRowRealIp => 'IP без HTTP-прокси';
 
   @override
   String get leakTestRowIpv6 => 'Раскрытие IPv6';
@@ -2533,12 +2553,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get leakTestRowStun => 'WebRTC / UDP STUN';
 
   @override
-  String get leakTestDnsTunCaptured =>
-      'Fake-IP активен — системный DNS перехвачен ядром';
+  String get leakTestDnsTunCaptured => 'Запрос вернул адрес Fake-IP';
 
   @override
-  String get leakTestDnsMatchExit =>
-      'Прямой UDP:53 заблокирован или совпадает с VPN';
+  String get leakTestDnsMatchExit => 'DNS по UDP совпадает с выходным IP VPN';
 
   @override
   String get leakTestDnsBypassWarn =>
@@ -2562,11 +2580,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get leakTestDiffersFromReal => 'Отличается от вашего реального IP';
 
   @override
-  String get leakTestTunCapturesAll =>
-      'TUN-туннель перехватывает весь трафик (включая прямые проверки)';
+  String get leakTestTunCapturesAll => 'Адрес совпадает с выходным IP VPN';
 
   @override
-  String get leakTestIpv6None => 'Публичный IPv6 не раскрыт';
+  String get leakTestIpv6None => 'Нет результата IPv6';
 
   @override
   String get leakTestIpv6Exposed =>

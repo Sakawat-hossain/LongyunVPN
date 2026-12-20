@@ -297,7 +297,12 @@ abstract class Config with _$Config {
 
   factory Config.realFromJson(Map<String, Object?>? json) {
     if (json == null) {
-      return const Config(themeProps: defaultThemeProps);
+      // A clean Windows install starts with strict routing ready for TUN.
+      // Never reinterpret a previously saved opt-out or turn on TUN here.
+      const config = Config(themeProps: defaultThemeProps);
+      return system.isWindows
+          ? config.copyWith.patchClashConfig.tun(strictRoute: true)
+          : config;
     }
     return _$ConfigFromJson(json);
   }

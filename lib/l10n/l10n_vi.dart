@@ -2452,8 +2452,27 @@ class AppLocalizationsVi extends AppLocalizations {
   String get notNow => 'Để sau';
 
   @override
+  String get proxyOnlyWarning =>
+      'Chỉ dùng proxy. WebRTC có thể để lộ IP của nhà mạng.';
+
+  @override
+  String get tunDnsWarning =>
+      'TUN chưa bật định tuyến nghiêm ngặt. DNS có thể đến nhà mạng.';
+
+  @override
+  String get enableStrictTun => 'Bật TUN và định tuyến nghiêm ngặt';
+
+  @override
+  String get proxyRestoreFailed =>
+      'Không thể khôi phục proxy hệ thống. Hãy kiểm tra cài đặt proxy.';
+
+  @override
+  String get leakTestMismatch =>
+      'Khác với IP đầu ra VPN. Hãy kiểm tra định tuyến và quy tắc phân luồng.';
+
+  @override
   String get desktopKillSwitchDesc =>
-      'Chặn mọi lưu lượng có thể bị rò rỉ ra ngoài đường hầm VPN (định tuyến nghiêm ngặt; yêu cầu chế độ TUN).';
+      'Dùng định tuyến nghiêm ngặt khi TUN hoạt động. Trên Windows, chế độ này cũng hạn chế DNS bên ngoài TUN. Bảo vệ kết thúc khi TUN dừng.';
 
   @override
   String get leakTestTitle => 'Kiểm tra rò rỉ';
@@ -2478,7 +2497,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get leakTestVerdictProtected =>
-      'Được bảo vệ — IP thực của bạn đã được ẩn';
+      'Không thấy sai lệch trong các kiểm tra đã hoàn tất';
 
   @override
   String get leakTestVerdictLeak =>
@@ -2495,7 +2514,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get leakTestRowExitIp => 'IP đầu ra (qua VPN)';
 
   @override
-  String get leakTestRowRealIp => 'IP thực của bạn (trực tiếp)';
+  String get leakTestRowRealIp => 'IP khi không dùng proxy HTTP';
 
   @override
   String get leakTestRowIpv6 => 'Lộ IPv6';
@@ -2507,12 +2526,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get leakTestRowStun => 'WebRTC / UDP STUN';
 
   @override
-  String get leakTestDnsTunCaptured =>
-      'Fake-IP đang bật — DNS hệ thống được thu nhận trong lõi';
+  String get leakTestDnsTunCaptured => 'Truy vấn này trả về địa chỉ Fake-IP';
 
   @override
-  String get leakTestDnsMatchExit =>
-      'UDP:53 trực tiếp bị chặn hoặc khớp với đầu ra VPN';
+  String get leakTestDnsMatchExit => 'DNS qua UDP khớp với IP đầu ra VPN';
 
   @override
   String get leakTestDnsBypassWarn =>
@@ -2537,11 +2554,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get leakTestDiffersFromReal => 'Khác với IP thực của bạn';
 
   @override
-  String get leakTestTunCapturesAll =>
-      'Đường hầm TUN thu nhận toàn bộ lưu lượng (bao gồm các phép đo trực tiếp)';
+  String get leakTestTunCapturesAll => 'Kết quả này khớp với IP đầu ra VPN';
 
   @override
-  String get leakTestIpv6None => 'Không lộ IPv6 công khai';
+  String get leakTestIpv6None => 'Không có kết quả IPv6';
 
   @override
   String get leakTestIpv6Exposed =>

@@ -1314,6 +1314,14 @@ class XboardApi {
   }
 
   Future<String> login(String email, String password) async {
+    final token = await authenticate(email, password);
+    setToken(token);
+    return token;
+  }
+
+  /// The caller can validate that the login still belongs to this session
+  /// before installing the result as the active account token.
+  Future<String> authenticate(String email, String password) async {
     try {
       final response = await _execute(
         '/passport/auth/login',
@@ -1334,7 +1342,6 @@ class XboardApi {
       if (authData == null || authData.isEmpty) {
         throw XboardApiException('Login response did not include auth_data.');
       }
-      _token = authData;
       return authData;
     } catch (e) {
       if (e is XboardApiException) rethrow;

@@ -25,7 +25,7 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
   @override
   void initState() {
     super.initState();
-    _isActive = ref.read(isStartProvider) || ref.read(isConnectingProvider);
+    _isActive = _hasConnectionIntent;
     _toggleController = AnimationController(
       vsync: this,
       value: _isActive ? 1.0 : 0.0,
@@ -40,11 +40,17 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
     }
     ref.listenManual(isStartProvider, (prev, next) => _refreshActive());
     ref.listenManual(isConnectingProvider, (prev, next) => _refreshActive());
+    ref.listenManual(reconnectAttemptProvider, (_, _) => _refreshActive());
   }
 
+  bool get _hasConnectionIntent =>
+      ref.read(isStartProvider) ||
+      ref.read(isConnectingProvider) ||
+      (ref.read(reconnectAttemptProvider) > 0 &&
+          ref.read(coreActionProvider.notifier).restoringTunnel);
+
   void _refreshActive() {
-    final nextActive =
-        ref.read(isStartProvider) || ref.read(isConnectingProvider);
+    final nextActive = _hasConnectionIntent;
     if (nextActive != _isActive) {
       setState(() => _isActive = nextActive);
       _syncAnimations();
@@ -76,12 +82,7 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
   }
 
   void _handleToggle() {
-    if (ref.read(isConnectingProvider)) {
-      ref.read(setupActionProvider.notifier).updateStatus(false);
-      return;
-    }
-    final currentlyStarted = ref.read(isStartProvider);
-    if (currentlyStarted) {
+    if (_hasConnectionIntent) {
       ref.read(setupActionProvider.notifier).updateStatus(false, isInit: false);
       return;
     }
