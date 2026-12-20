@@ -300,7 +300,7 @@ fn verify_peer_credentials(stream: &LocalSocketStream) -> bool {
             return false;
         }
         let my_uid = unsafe { libc::geteuid() };
-        return ucred.uid == my_uid || ucred.uid == 0;
+        ucred.uid == my_uid || ucred.uid == 0
     }
     #[cfg(target_os = "macos")]
     {
@@ -312,7 +312,7 @@ fn verify_peer_credentials(stream: &LocalSocketStream) -> bool {
             return false;
         }
         let my_uid = unsafe { libc::geteuid() };
-        return euid == my_uid || euid == 0;
+        euid == my_uid || euid == 0
     }
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     {

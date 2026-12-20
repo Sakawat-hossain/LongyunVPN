@@ -9,6 +9,7 @@ import 'package:longyunvpn/enum/enum.dart';
 class SingleInstanceLock {
   static SingleInstanceLock? _instance;
   RandomAccessFile? _accessFile;
+  String? _lockFilePath;
   ServerSocket? _wakeupServer;
   String? _wakeupFilePath;
   String? _wakeupToken;
@@ -122,6 +123,12 @@ class SingleInstanceLock {
   }) async {
     final lockFilePath = lockFilePathOverride ?? await appPath.lockFilePath;
     final wakeupFilePath = _wakeupPathForLock(lockFilePath);
+    if (await _tryWakeExistingInstance(wakeupFilePath)) {
+      return false;
+    }
+    if (_accessFile != null && _lockFilePath == lockFilePath) {
+      return false;
+    }
     final deadline = DateTime.now().add(const Duration(seconds: 6));
     var attempt = 0;
     while (true) {
@@ -129,14 +136,15 @@ class SingleInstanceLock {
       try {
         final lockFile = File(lockFilePath);
         await lockFile.create(recursive: true);
-        candidateFile = await lockFile.open(mode: FileMode.write);
+        candidateFile = await lockFile.open(mode: FileMode.append);
         await candidateFile.lock();
         _accessFile = candidateFile;
+        _lockFilePath = lockFilePath;
         await _startWakeupServer(wakeupFilePath, onWakeup);
         return true;
       } catch (e) {
         await candidateFile?.close().catchError((_) {});
-        if (attempt == 0 && await _tryWakeExistingInstance(wakeupFilePath)) {
+        if (await _tryWakeExistingInstance(wakeupFilePath)) {
           return false;
         }
         if (DateTime.now().isAfter(deadline)) {
@@ -166,6 +174,7 @@ class SingleInstanceLock {
     }
     final file = _accessFile;
     _accessFile = null;
+    _lockFilePath = null;
     if (file == null) return;
     await file.unlock().catchError((_) => file);
     await file.close().catchError((_) {});
