@@ -126,7 +126,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             "getPackages" -> {
                 scope.launch(Dispatchers.IO) {
                     val json = runCatching {
-                        gson.toJson(packageResolver.installedPackages)
+                        gson.toJson(packageResolver.getInstalledPackages())
                     }.getOrElse { error ->
                         GlobalState.log("getPackages failed: $error")
                         "[]"
@@ -181,8 +181,16 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 result.success(getAbi())
             }
 
+            "getSupportedAbis" -> {
+                result.success(getSupportedAbis())
+            }
+
             "installApk" -> {
                 result.success(installApk(call.argument<String>("path")))
+            }
+
+            "installApkStatus" -> {
+                result.success(installApkStatus(call.argument<String>("path")))
             }
 
             "getLastExitInfo" -> {
@@ -299,6 +307,8 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     private fun getAbi(): String = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
 
+    private fun getSupportedAbis(): List<String> = Build.SUPPORTED_ABIS.toList()
+
     /**
      * Hands a downloaded APK to the system installer.
      *
@@ -310,13 +320,16 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
      * Nothing is installed from here. Android shows its own confirmation screen
      * and the user approves there.
      */
-    private fun installApk(path: String?): Boolean {
-        if (BuildConfig.IS_PLAY_STORE) return false
-        if (path.isNullOrEmpty()) return false
+    private fun installApk(path: String?): Boolean =
+        installApkStatus(path) == "launched"
+
+    private fun installApkStatus(path: String?): String {
+        if (BuildConfig.IS_PLAY_STORE) return "error"
+        if (path.isNullOrEmpty()) return "error"
         val file = java.io.File(path)
         if (!file.exists()) {
             GlobalState.log("installApk: file missing at $path")
-            return false
+            return "error"
         }
         val context = activity ?: GlobalState.application
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -329,10 +342,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                     "package:${GlobalState.application.packageName}".toUri(),
                 ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
                 context.startActivity(intent)
-                false
+                "permissionRequired"
             } catch (e: Exception) {
                 GlobalState.log("installApk: cannot open unknown-sources settings: $e")
-                false
+                "error"
             }
         }
         return try {
@@ -346,10 +359,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
-            true
+            "launched"
         } catch (e: Exception) {
             GlobalState.log("installApk failed: $e")
-            false
+            "error"
         }
     }
 
@@ -380,20 +393,38 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             if (isRequestingNotificationPermission) {
                 return@onMainThread
             }
+            val currentActivity = activity
+            if (currentActivity == null || currentActivity.isFinishing || currentActivity.isDestroyed) {
+                invokeRequestNotificationCallback(true)
+                return@onMainThread
+            }
             isRequestingNotificationPermission = true
-            activity?.let {
+            mainHandler.removeCallbacks(notificationPermissionTimeout)
+            mainHandler.postDelayed(notificationPermissionTimeout, NOTIFICATION_PERMISSION_TIMEOUT_MILLIS)
+            runCatching {
                 ActivityCompat.requestPermissions(
-                    it,
+                    currentActivity,
                     arrayOf(Manifest.permission.POST_NOTIFICATIONS),
                     NOTIFICATION_PERMISSION_REQUEST_CODE,
                 )
-            } ?: invokeRequestNotificationCallback(true)
+            }.onFailure { error ->
+                GlobalState.log("requestNotificationPermission failed: $error")
+                invokeRequestNotificationCallback(true)
+            }
             return@onMainThread
         }
         invokeRequestNotificationCallback(true)
     }
 
+    private val notificationPermissionTimeout = Runnable {
+        if (isRequestingNotificationPermission) {
+            GlobalState.log("Notification permission prompt timed out; proceeding without blocking start")
+            invokeRequestNotificationCallback(true)
+        }
+    }
+
     private fun invokeRequestNotificationCallback(shouldStart: Boolean) {
+        mainHandler.removeCallbacks(notificationPermissionTimeout)
         isRequestingNotificationPermission = false
         requestNotificationCallback.resolve(shouldStart)
     }
@@ -406,12 +437,17 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         }
         val intent = VpnService.prepare(GlobalState.application)
         if (intent != null) {
-            val activity = activity
-            if (activity == null) {
+            val currentActivity = activity
+            if (currentActivity == null || currentActivity.isFinishing || currentActivity.isDestroyed) {
                 invokeVpnPrepareCallback(false)
             } else {
-                @Suppress("DEPRECATION")
-                activity.startActivityForResult(intent, VPN_PERMISSION_REQUEST_CODE)
+                runCatching {
+                    @Suppress("DEPRECATION")
+                    currentActivity.startActivityForResult(intent, VPN_PERMISSION_REQUEST_CODE)
+                }.onFailure { error ->
+                    GlobalState.log("prepareVpn failed: $error")
+                    invokeVpnPrepareCallback(false)
+                }
             }
             return@onMainThread
         }
@@ -467,6 +503,8 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     override fun onDetachedFromActivityForConfigChanges() {
         detachFromActivity()
+        invokeVpnPrepareCallback(false)
+        invokeRequestNotificationCallback(true)
     }
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
@@ -503,6 +541,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     private companion object {
         const val VPN_PERMISSION_REQUEST_CODE = 1001
-        const val NOTIFICATION_PERMISSION_REQUEST_CODE = 1002
+        private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 1002
+        const val NOTIFICATION_PERMISSION_TIMEOUT_MILLIS = 20_000L
     }
 }

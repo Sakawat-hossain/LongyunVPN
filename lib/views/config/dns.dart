@@ -65,18 +65,23 @@ class ListenItem extends ConsumerWidget {
         title: appLocalizations.listen,
         value: listen,
         validator: (value) {
-          if (value == null || value.isEmpty) {
+          final trimmed = value?.trim() ?? '';
+          if (trimmed.isEmpty) {
             return appLocalizations.emptyTip(appLocalizations.listen);
+          }
+          if (!isValidHostPort(trimmed)) {
+            return appLocalizations.invalidFormatTip;
           }
           return null;
         },
         onChanged: (String? value) {
-          if (value == null) {
+          final trimmed = value?.trim();
+          if (trimmed == null || trimmed.isEmpty) {
             return;
           }
           ref
               .read(patchClashConfigProvider.notifier)
-              .update((state) => state.copyWith.dns(listen: value));
+              .update((state) => state.copyWith.dns(listen: trimmed));
         },
       ),
     );
@@ -199,18 +204,23 @@ class FakeIpRangeItem extends ConsumerWidget {
         title: appLocalizations.fakeipRange,
         value: fakeIpRange,
         validator: (value) {
-          if (value == null || value.isEmpty) {
+          final trimmed = value?.trim() ?? '';
+          if (trimmed.isEmpty) {
             return appLocalizations.emptyTip(appLocalizations.fakeipRange);
+          }
+          if (!isValidCidr(trimmed)) {
+            return appLocalizations.invalidFormatTip;
           }
           return null;
         },
         onChanged: (String? value) {
-          if (value == null) {
+          final trimmed = value?.trim();
+          if (trimmed == null || trimmed.isEmpty) {
             return;
           }
           ref
               .read(patchClashConfigProvider.notifier)
-              .update((state) => state.copyWith.dns(fakeIpRange: value));
+              .update((state) => state.copyWith.dns(fakeIpRange: trimmed));
         },
       ),
     );
@@ -265,6 +275,10 @@ class DefaultNameserverItem extends ConsumerWidget {
           title: appLocalizations.defaultNameserver,
           items: defaultNameserver,
           titleBuilder: (item) => Text(item),
+          validator: (value) =>
+              value != null && isValidDnsServer(value)
+              ? null
+              : appLocalizations.invalidFormatTip,
         ),
         onChanged: (items) {
           ref
@@ -297,6 +311,10 @@ class NameserverItem extends ConsumerWidget {
           title: appLocalizations.nameserver,
           items: nameserver,
           titleBuilder: (item) => Text(item),
+          validator: (value) =>
+              value != null && isValidDnsServer(value)
+              ? null
+              : appLocalizations.invalidFormatTip,
         ),
         onChanged: (items) {
           ref
@@ -375,6 +393,27 @@ class NameserverPolicyItem extends ConsumerWidget {
           map: nameserverPolicy,
           titleBuilder: (item) => Text(item.key),
           subtitleBuilder: (item) => Text(item.value),
+          keyValidator: (value) {
+            final trimmed = value?.trim() ?? '';
+            if (trimmed.isEmpty || RegExp(r'\s').hasMatch(trimmed)) {
+              return appLocalizations.invalidFormatTip;
+            }
+            return null;
+          },
+          valueValidator: (value) {
+            final trimmed = value?.trim() ?? '';
+            if (trimmed.isEmpty) {
+              return appLocalizations.emptyTip(appLocalizations.value);
+            }
+            final servers = trimmed
+                .split(RegExp(r'[,;]'))
+                .map((e) => e.trim())
+                .where((e) => e.isNotEmpty);
+            if (servers.isEmpty || servers.any((s) => !isValidDnsServer(s))) {
+              return appLocalizations.invalidFormatTip;
+            }
+            return null;
+          },
         ),
         onChanged: (value) {
           ref
@@ -406,6 +445,10 @@ class ProxyServerNameserverItem extends ConsumerWidget {
           title: appLocalizations.proxyNameserver,
           items: proxyServerNameserver,
           titleBuilder: (item) => Text(item),
+          validator: (value) =>
+              value != null && isValidDnsServer(value)
+              ? null
+              : appLocalizations.invalidFormatTip,
         ),
         onChanged: (items) {
           ref
@@ -438,6 +481,10 @@ class FallbackItem extends ConsumerWidget {
           title: appLocalizations.fallback,
           items: fallback,
           titleBuilder: (item) => Text(item),
+          validator: (value) =>
+              value != null && isValidDnsServer(value)
+              ? null
+              : appLocalizations.invalidFormatTip,
         ),
         onChanged: (items) {
           ref
@@ -495,19 +542,24 @@ class GeoipCodeItem extends ConsumerWidget {
         title: appLocalizations.geoipCode,
         value: geoipCode,
         validator: (value) {
-          if (value == null || value.isEmpty) {
+          final trimmed = value?.trim() ?? '';
+          if (trimmed.isEmpty) {
             return appLocalizations.emptyTip(appLocalizations.geoipCode);
+          }
+          if (!RegExp(r'^[A-Za-z]{2}$').hasMatch(trimmed)) {
+            return appLocalizations.invalidFormatTip;
           }
           return null;
         },
         onChanged: (String? value) {
-          if (value == null) {
+          final trimmed = value?.trim().toUpperCase();
+          if (trimmed == null || trimmed.isEmpty) {
             return;
           }
           ref
               .read(patchClashConfigProvider.notifier)
               .update(
-                (state) => state.copyWith.dns.fallbackFilter(geoipCode: value),
+                (state) => state.copyWith.dns.fallbackFilter(geoipCode: trimmed),
               );
         },
       ),
@@ -567,6 +619,10 @@ class IpcidrItem extends ConsumerWidget {
           title: appLocalizations.ipcidr,
           items: ipcidr,
           titleBuilder: (item) => Text(item),
+          validator: (value) =>
+              value != null && isValidCidr(value)
+              ? null
+              : appLocalizations.invalidFormatTip,
         ),
         onChanged: (items) {
           ref

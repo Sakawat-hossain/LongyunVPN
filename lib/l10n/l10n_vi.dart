@@ -1115,7 +1115,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String portTip(Object label) {
-    return '$label phải nằm trong khoảng từ 1024 đến 49151';
+    return '$label phải nằm trong khoảng từ 1024 đến 65535';
   }
 
   @override
@@ -2911,4 +2911,24 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get countdownMinutes => 'PHÚT';
+
+  @override
+  String get countdownSeconds => 'GIÂY';
+
+  @override
+  String get vpnDisclosureBodyDesktop =>
+      'LongyunVPN tạo đường hầm proxy hoặc TUN được mã hóa trên máy tính của bạn để kết nối internet riêng tư và an toàn. Chúng tôi không ghi lại lịch sử duyệt web hoặc chuyển hướng lưu lượng cho quảng cáo.';
+
+  @override
+  String get systemProxyDescDesktop =>
+      'Cấu hình proxy hệ thống OS để định tuyến lưu lượng qua LongyunVPN';
+
+  @override
+  String get systemProxyFailed => 'Không thể bật proxy hệ thống';
+
+  @override
+  String get invalidFormatTip => 'Định dạng không hợp lệ';
+
+  @override
+  String get loopbackToolMissing => 'Không tìm thấy công cụ loopback';
 }

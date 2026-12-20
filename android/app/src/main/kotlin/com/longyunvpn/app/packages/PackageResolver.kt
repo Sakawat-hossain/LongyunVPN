@@ -11,11 +11,9 @@ internal class PackageResolver(
     private val packageManager: PackageManager,
     private val appPackageName: String,
 ) {
-    val installedPackages: List<InstalledPackage> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        loadPackages()
-    }
+    fun getInstalledPackages(): List<InstalledPackage> = loadPackages()
 
-    fun getChinaPackageNames(): List<String> = installedPackages
+    fun getChinaPackageNames(): List<String> = getInstalledPackages()
         .map { it.packageName }
         .filter(::isChinaPackage)
 

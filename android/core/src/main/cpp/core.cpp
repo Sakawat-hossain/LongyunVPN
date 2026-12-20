@@ -114,15 +114,18 @@ static void free_string_impl(char *str) {
     free(str);
 }
 
-static void call_tun_interface_protect_impl(void *tun_interface, const int fd) {
+static int call_tun_interface_protect_impl(void *tun_interface, const int fd) {
     if (tun_interface == nullptr) {
-        return;
+        return 0;
     }
     ATTACH_JNI();
-    env->CallVoidMethod(static_cast<jobject>(tun_interface),
-                        m_tun_interface_protect,
-                        fd);
-    jni_clear_exception(env);
+    const jboolean ok = env->CallBooleanMethod(static_cast<jobject>(tun_interface),
+                                               m_tun_interface_protect,
+                                               fd);
+    if (jni_clear_exception(env)) {
+        return 0;
+    }
+    return ok == JNI_TRUE ? 1 : 0;
 }
 
 static char *
@@ -194,7 +197,7 @@ JNI_OnLoad(JavaVM *vm, void *) {
         return JNI_ERR;
     }
 
-    m_tun_interface_protect = find_method(c_tun_interface, "protect", "(I)V");
+    m_tun_interface_protect = find_method(c_tun_interface, "protect", "(I)Z");
     if (m_tun_interface_protect == nullptr || jni_clear_exception(env)) {
         return JNI_ERR;
     }

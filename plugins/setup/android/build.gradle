@@ -23,7 +23,6 @@ apply plugin: 'com.android.library'
 android {
     namespace 'com.longyunvpn.app.setup'
     compileSdk 36
-    ndkVersion android.ndkVersion
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

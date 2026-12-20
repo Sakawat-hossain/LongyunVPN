@@ -1,3 +1,4 @@
+import 'package:longyunvpn/common/constant.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/views/views.dart';
@@ -19,7 +20,11 @@ class Navigation {
             const DashboardView(key: GlobalObjectKey(PageLabel.dashboard)),
       ),
       NavigationItem(
-        icon: const Icon(Icons.shopping_cart_outlined),
+        icon: Icon(
+          isPlayStoreDistribution
+              ? Icons.workspace_premium_outlined
+              : Icons.shopping_cart_outlined,
+        ),
         label: PageLabel.premium,
         builder: (_) =>
             const PremiumView(key: GlobalObjectKey(PageLabel.premium)),

@@ -4,6 +4,7 @@ import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:tray_manager/tray_manager.dart';
 
@@ -44,9 +45,6 @@ class Tray {
     required bool isStart,
     required bool tunEnable,
   }) async {
-    if (Platform.isLinux) {
-      await trayManager.destroy();
-    }
     await trayManager.setIcon(
       getTryIcon(isStart: isStart, tunEnable: tunEnable),
       isTemplate: system.isMacOS,
@@ -63,12 +61,10 @@ class Tray {
     if (system.isAndroid) {
       return;
     }
-    if (!system.isLinux) {
-      await _updateSystemTray(
-        isStart: trayState.isStart,
-        tunEnable: trayState.tunEnable,
-      );
-    }
+    await _updateSystemTray(
+      isStart: trayState.isStart,
+      tunEnable: trayState.tunEnable,
+    );
     final List<MenuItem> menuItems = [];
     final ref = globalState.rootRef;
     final commonAction = ref.read(commonActionProvider.notifier);
@@ -82,12 +78,11 @@ class Tray {
       },
     );
     menuItems.add(showMenuItem);
-    final startMenuItem = MenuItem.checkbox(
+    final startMenuItem = MenuItem(
       label: trayState.isStart ? appLocalizations.stop : appLocalizations.start,
       onClick: (_) async {
         commonAction.updateStart();
       },
-      checked: false,
     );
     menuItems.add(startMenuItem);
     if (system.isMacOS) {
@@ -144,27 +139,25 @@ class Tray {
         menuItems.add(MenuItem.separator());
       }
     }
-    if (trayState.isStart) {
-      menuItems.add(
-        MenuItem.checkbox(
-          label: appLocalizations.tun,
-          onClick: (_) {
-            systemAction.updateTun();
-          },
-          checked: trayState.tunEnable,
-        ),
-      );
-      menuItems.add(
-        MenuItem.checkbox(
-          label: appLocalizations.systemProxy,
-          onClick: (_) {
-            systemAction.updateSystemProxy();
-          },
-          checked: trayState.systemProxy,
-        ),
-      );
-      menuItems.add(MenuItem.separator());
-    }
+    menuItems.add(
+      MenuItem.checkbox(
+        label: appLocalizations.tun,
+        onClick: (_) {
+          systemAction.updateTun();
+        },
+        checked: trayState.tunEnable,
+      ),
+    );
+    menuItems.add(
+      MenuItem.checkbox(
+        label: appLocalizations.systemProxy,
+        onClick: (_) {
+          systemAction.updateSystemProxy();
+        },
+        checked: trayState.systemProxy,
+      ),
+    );
+    menuItems.add(MenuItem.separator());
     final autoStartMenuItem = MenuItem.checkbox(
       label: appLocalizations.autoLaunch,
       onClick: (_) async {
@@ -190,12 +183,6 @@ class Tray {
     menuItems.add(exitMenuItem);
     final menu = Menu(items: menuItems);
     await trayManager.setContextMenu(menu);
-    if (system.isLinux) {
-      await _updateSystemTray(
-        isStart: trayState.isStart,
-        tunEnable: trayState.tunEnable,
-      );
-    }
     updateTrayTitle(showTrayTitle: trayState.showTrayTitle, traffic: traffic);
   }
 
@@ -213,14 +200,19 @@ class Tray {
     }
   }
 
-  Future<void> _copyEnv(int port) async {
+  @visibleForTesting
+  static String buildCopyEnvCommand(int port, {required bool isWindows}) {
     final url = 'http://127.0.0.1:$port';
+    if (isWindows) {
+      return '\$env:http_proxy="$url"; \$env:https_proxy="$url"; \$env:all_proxy="$url"';
+    }
+    return 'export http_proxy=$url https_proxy=$url all_proxy=$url';
+  }
 
-    final cmdline = system.isWindows
-        ? 'set \$env:all_proxy=$url'
-        : 'export all_proxy=$url';
-
-    await Clipboard.setData(ClipboardData(text: cmdline));
+  Future<void> _copyEnv(int port) async {
+    await Clipboard.setData(
+      ClipboardData(text: buildCopyEnvCommand(port, isWindows: system.isWindows)),
+    );
   }
 }
 

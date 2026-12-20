@@ -21,7 +21,7 @@ class LinkManager {
     destroy();
     subscription = _appLinks.uriLinkStream.listen(
       (uri) {
-        commonPrint.log('onAppLink: $uri');
+        commonPrint.log('onAppLink: ${uri.scheme}://${uri.host}${uri.path}');
         if (uri.host == 'install-config') {
           final parameters = uri.queryParameters;
           final url = parameters['url'];

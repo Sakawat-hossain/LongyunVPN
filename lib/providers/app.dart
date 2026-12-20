@@ -63,6 +63,10 @@ class Requests extends _$Requests with AutoDisposeNotifierMixin {
   void addRequest(TrackerInfo value) {
     this.value = state.copyWith()..add(value);
   }
+
+  void clear() {
+    value = state.copyWith()..clear();
+  }
 }
 
 @Riverpod(keepAlive: true)
@@ -287,10 +291,9 @@ class DelayDataSource extends _$DelayDataSource with AutoDisposeNotifierMixin {
   void setDelay(Delay delay) {
     if (state[delay.url]?[delay.name] != delay.value) {
       final DelayMap newDelayMap = Map.from(state);
-      if (newDelayMap[delay.url] == null) {
-        newDelayMap[delay.url] = {};
-      }
-      newDelayMap[delay.url]![delay.name] = delay.value;
+      final inner = Map<String, int?>.from(newDelayMap[delay.url] ?? const {});
+      inner[delay.name] = delay.value;
+      newDelayMap[delay.url] = inner;
       value = newDelayMap;
     }
   }

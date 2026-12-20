@@ -224,6 +224,7 @@ class ListInputPage extends ConsumerStatefulWidget {
   final Widget Function(String item)? subtitleBuilder;
   final Widget Function(String item)? leadingBuilder;
   final String? valueLabel;
+  final FormFieldValidator<String>? validator;
 
   const ListInputPage({
     super.key,
@@ -233,6 +234,7 @@ class ListInputPage extends ConsumerStatefulWidget {
     this.leadingBuilder,
     this.valueLabel,
     this.subtitleBuilder,
+    this.validator,
   });
 
   @override
@@ -276,14 +278,15 @@ class _ListInputPageState extends ConsumerState<ListInputPage> {
   Future<void> _handleAddOrEdit([String? item]) async {
     final appLocalizations = context.appLocalizations;
     String? uniqueValidator(String? value) {
+      final trimmed = value?.trim() ?? '';
       final index = _items.indexWhere((entry) {
-        return entry == value;
+        return entry == trimmed;
       });
-      final current = item == value;
+      final current = item == trimmed;
       if (index != -1 && !current) {
         return appLocalizations.existsTip(appLocalizations.value);
       }
-      return null;
+      return widget.validator?.call(trimmed);
     }
 
     final value = await globalState.showCommonDialog<String>(
@@ -298,14 +301,15 @@ class _ListInputPageState extends ConsumerState<ListInputPage> {
     );
 
     if (value == null) return;
+    final trimmed = value.trim();
     final index = _items.indexWhere((entry) {
       return entry == item;
     });
     final nextItems = List<String>.from(_items);
     if (item != null) {
-      nextItems[index] = value;
+      nextItems[index] = trimmed;
     } else {
-      nextItems.add(value);
+      nextItems.add(trimmed);
     }
     _items = nextItems;
     setState(() {});
@@ -464,6 +468,8 @@ class MapInputPage extends ConsumerStatefulWidget {
   final Widget Function(MapEntry<String, String> item)? leadingBuilder;
   final String? keyLabel;
   final String? valueLabel;
+  final FormFieldValidator<String>? keyValidator;
+  final FormFieldValidator<String>? valueValidator;
 
   const MapInputPage({
     super.key,
@@ -474,6 +480,8 @@ class MapInputPage extends ConsumerStatefulWidget {
     this.keyLabel,
     this.valueLabel,
     this.subtitleBuilder,
+    this.keyValidator,
+    this.valueValidator,
   });
 
   @override
@@ -517,14 +525,15 @@ class _MapInputPageState extends ConsumerState<MapInputPage> {
   Future<void> _handleAddOrEdit([MapEntry<String, String>? item]) async {
     final appLocalizations = context.appLocalizations;
     String? uniqueValidator(String? value) {
+      final trimmed = value?.trim() ?? '';
       final index = _items.indexWhere((entry) {
-        return entry.key == value;
+        return entry.key == trimmed;
       });
-      final current = item?.key == value;
+      final current = item?.key == trimmed;
       if (index != -1 && !current) {
         return appLocalizations.existsTip(appLocalizations.key);
       }
-      return null;
+      return widget.keyValidator?.call(trimmed);
     }
 
     final keyField = Field(
@@ -536,6 +545,7 @@ class _MapInputPageState extends ConsumerState<MapInputPage> {
     final valueField = Field(
       label: widget.valueLabel ?? appLocalizations.value,
       value: item == null ? '' : item.value,
+      validator: widget.valueValidator,
     );
 
     final value = await globalState.showCommonDialog<MapEntry<String, String>>(

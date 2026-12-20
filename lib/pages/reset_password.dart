@@ -99,6 +99,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   }
 
   Future<void> _handleSendCode() async {
+    if (_isSendingCode || _cooldownSeconds > 0) return;
     final emailError = _validateEmail(_emailController.text);
     if (emailError != null) {
       setState(() => _sendCodeError = emailError);
@@ -159,6 +160,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   }
 
   Future<void> _handleSubmit() async {
+    if (_isSubmitting) return;
     setState(() => _submitError = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
     String? captchaToken;

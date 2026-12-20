@@ -16,31 +16,42 @@ var (
 )
 
 var blockQuicEnabled atomic.Bool
+var ipv6Enabled atomic.Bool
 
 func setBlockQuic(enabled bool) {
 	blockQuicEnabled.Store(enabled)
 }
 
+func setIPv6Enabled(enabled bool) {
+	ipv6Enabled.Store(enabled)
+}
+
 type quicFilterTunnel struct {
-	inner     constant.Tunnel
-	modeFn    func() tunnel.TunnelMode
-	enabledFn func() bool
+	inner         constant.Tunnel
+	modeFn        func() tunnel.TunnelMode
+	enabledFn     func() bool
+	ipv6EnabledFn func() bool
 }
 
 func newQuicFilterTunnel(inner constant.Tunnel) constant.Tunnel {
 	return &quicFilterTunnel{
-		inner:     inner,
-		modeFn:    tunnel.Mode,
-		enabledFn: blockQuicEnabled.Load,
+		inner:         inner,
+		modeFn:        tunnel.Mode,
+		enabledFn:     blockQuicEnabled.Load,
+		ipv6EnabledFn: ipv6Enabled.Load,
 	}
 }
 
 func (q *quicFilterTunnel) HandleTCPConn(conn net.Conn, metadata *constant.Metadata) {
+	if q.shouldBlockIPv6(metadata) {
+		_ = conn.Close()
+		return
+	}
 	q.inner.HandleTCPConn(conn, metadata)
 }
 
 func (q *quicFilterTunnel) HandleUDPPacket(packet constant.UDPPacket, metadata *constant.Metadata) {
-	if q.shouldBlockQuic(metadata) {
+	if q.shouldBlockIPv6(metadata) || q.shouldBlockQuic(metadata) {
 		packet.Drop()
 		return
 	}
@@ -77,6 +88,22 @@ func (q *quicFilterTunnel) RuleUpdateCallback() *utils.Callback[cp.RuleProvider]
 		return pt.RuleUpdateCallback()
 	}
 	return tunnel.Tunnel.RuleUpdateCallback()
+}
+
+func (q *quicFilterTunnel) shouldBlockIPv6(metadata *constant.Metadata) bool {
+	if metadata == nil || q.ipv6EnabledFn == nil || q.ipv6EnabledFn() {
+		return false
+	}
+	if !metadata.DstIP.IsValid() || !metadata.DstIP.Is6() || metadata.DstIP.Is4In6() {
+		return false
+	}
+	if metadata.DstPort == 53 {
+		return false
+	}
+	return !metadata.DstIP.IsPrivate() &&
+		!metadata.DstIP.IsLoopback() &&
+		!metadata.DstIP.IsLinkLocalUnicast() &&
+		!metadata.DstIP.IsMulticast()
 }
 
 func (q *quicFilterTunnel) shouldBlockQuic(metadata *constant.Metadata) bool {

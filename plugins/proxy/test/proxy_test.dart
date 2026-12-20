@@ -118,6 +118,15 @@ void main() {
       expect(commands.map((command) => command.executable).toSet(), {
         'kwriteconfig6',
       });
+      // Mihomo mixed-port serves plain HTTP CONNECT for both http and https.
+      String kdeValueFor(String key) {
+        final cmd = commands.singleWhere((c) => c.args.contains(key));
+        return cmd.args.last;
+      }
+
+      expect(kdeValueFor('httpProxy'), 'http://127.0.0.1:7890');
+      expect(kdeValueFor('httpsProxy'), 'http://127.0.0.1:7890');
+      expect(kdeValueFor('socksProxy'), 'socks://127.0.0.1:7890');
       // ProxyType=1 must be written last.
       expect(commands.last.args.sublist(commands.last.args.length - 2), [
         'ProxyType',
@@ -192,6 +201,20 @@ USB 10/100/1000 LAN
       );
 
       expect(command.args, ['-setproxybypassdomains', 'Wi-Fi', 'Empty']);
+    });
+
+    test('sets bypass domains before enabling proxy states on macOS', () {
+      final commands = Proxy.buildMacosStartCommandsForTest(
+        'Wi-Fi',
+        7890,
+        const ['localhost', '127.0.0.0/8'],
+      );
+
+      expect(commands.first.args.first, '-setproxybypassdomains');
+      final firstEnableIndex = commands.indexWhere(
+        (c) => c.args.last == 'on' && c.args.first.endsWith('state'),
+      );
+      expect(firstEnableIndex, greaterThan(0));
     });
   });
 
@@ -352,11 +375,12 @@ Authenticated Proxy Enabled: 0
 
       final mine = _FakeSystem(
         kde('1\n', 'http://127.0.0.1:7890\n'),
-        executables: {'kwriteconfig6'},
+        executables: {'kwriteconfig6', 'dbus-send'},
       );
       await mine.proxy.stopLinuxProxy(7890, desktop: 'KDE', homeDir: '/home/u');
       expect(mine.writes, [
         'kwriteconfig6 --file $file --group Proxy Settings --key ProxyType 0',
+        'dbus-send --type=signal /KIO/Scheduler org.kde.KIO.Scheduler.reparseSlaveConfiguration string:',
       ]);
 
       final theirs = _FakeSystem(
@@ -385,6 +409,52 @@ Authenticated Proxy Enabled: 0
       expect(Proxy.isOurKdeProxyForTest(null, {7890}), isFalse);
     });
   });
+
+  group('Wave 4 Linux proxy hardening', () {
+    test('KDE start commands set ReversedException=false before ProxyType=1', () {
+      final commands = Proxy.buildLinuxStartCommandsForTest(
+        port: 7890,
+        bypassDomain: ['localhost'],
+        desktop: 'KDE',
+        homeDir: '/home/user',
+        availableExecutables: {'kwriteconfig6'},
+      );
+      final reversedIdx = commands.indexWhere(
+        (c) => c.args.contains('ReversedException') && c.args.last == 'false',
+      );
+      expect(reversedIdx, greaterThanOrEqualTo(0));
+      expect(reversedIdx, lessThan(commands.length - 1));
+    });
+
+    test('gsettings ignore-hosts escapes backslashes before single quotes', () {
+      final commands = Proxy.buildLinuxStartCommandsForTest(
+        port: 7890,
+        bypassDomain: [r"a\b'c"],
+        desktop: 'GNOME',
+        homeDir: '/home/user',
+      );
+      final ignoreCmd = commands.singleWhere(
+        (c) => c.args.contains('ignore-hosts'),
+      );
+      expect(ignoreCmd.args.last, r"['a\\b\'c']");
+    });
+
+    test('hasGSettingsSchemaForTest matches exact schema lines', () {
+      const output = '''
+org.gnome.desktop.interface
+org.gnome.system.proxy
+org.gnome.system.proxy.http
+''';
+      expect(
+        Proxy.hasGSettingsSchemaForTest(output, 'org.gnome.system.proxy'),
+        isTrue,
+      );
+      expect(
+        Proxy.hasGSettingsSchemaForTest(output, 'org.mate.system.proxy'),
+        isFalse,
+      );
+    });
+  });
 }
 
 /// Answers read-only queries from [answers] and records everything else as a
@@ -403,8 +473,17 @@ class _FakeSystem {
           if (answer != null) return ProcessResult(0, 0, answer, '');
           final isQuery = args.any((a) => a.startsWith('-get')) ||
               args.contains('-listallnetworkservices') ||
-              (exe == 'gsettings' && args.first == 'get') ||
+              (exe == 'gsettings' &&
+                  (args.first == 'get' || args.first == 'list-schemas')) ||
               exe.startsWith('kreadconfig');
+          if (isQuery && exe == 'gsettings' && args.first == 'list-schemas') {
+            return ProcessResult(
+              0,
+              0,
+              'org.gnome.system.proxy\norg.mate.system.proxy\n',
+              '',
+            );
+          }
           if (isQuery) return ProcessResult(0, 1, '', 'not answered');
           writes.add(line);
           return ProcessResult(0, 0, '', '');

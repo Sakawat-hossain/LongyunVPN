@@ -12,7 +12,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:longyunvpn/views/dashboard/subscription_status.dart';
 import 'package:longyunvpn/views/in_app_browser.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Filters the catalog for PremiumView: sellable plans, plus the user's current
 /// plan whenever it still allows renewal or traffic reset (even if `sell` is
@@ -42,6 +41,7 @@ class PremiumView extends ConsumerStatefulWidget {
 class _PremiumViewState extends ConsumerState<PremiumView> {
   // planId -> selected period key
   final Map<int, String> _selectedPeriod = {};
+  bool _actionInProgress = false;
 
   /// Which half of the page is showing. Orders used to sit under the plans, at
   /// the bottom of a long scroll with nothing above it to say so — findable
@@ -53,7 +53,9 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
     super.initState();
     Future(() {
       if (!mounted) return;
-      ref.read(premiumProvider.notifier).loadPlans();
+      if (!isPlayStoreDistribution) {
+        ref.read(premiumProvider.notifier).loadPlans();
+      }
       ref.read(premiumProvider.notifier).loadOrders();
     });
   }
@@ -67,68 +69,74 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
   }
 
   Future<void> _onBuy(XboardPlan plan, String period) async {
-    final l = context.appLocalizations;
-    final authBefore = ref.read(authProvider);
-    final isPlanSwitch =
-        period != xboardResetPeriod &&
-        authBefore.hasPaidPlan &&
-        authBefore.userInfo?.planId != null &&
-        authBefore.userInfo?.planId != plan.id;
-    if (isPlanSwitch) {
-      final confirmed = await globalState.showMessage(
-        title: l.renewUpgrade,
-        message: TextSpan(text: l.planSwitchConfirm),
-      );
-      if (confirmed != true || !mounted) return;
-    }
-
-    final methods = await _safe(
-      () => ref.read(premiumProvider.notifier).loadPaymentMethods(),
-    );
-    if (methods == null || !mounted) return;
-    if (methods.isEmpty) {
-      globalState.showNotifier(l.noPaymentMethods);
-      return;
-    }
-
-    final result = await showModalBottomSheet<_CheckoutResult>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _CheckoutSheet(
-        methods: methods,
-        planId: plan.id,
-        period: period,
-        orderAmountCents: period == xboardResetPeriod
-            ? plan.resetPrice
-            : plan.periodPrices[period],
-        formatPrice: _formatPrice,
-      ),
-    );
-    if (result == null || !mounted) return;
-
-    final checkout = await _safe(
-      () => ref
-          .read(premiumProvider.notifier)
-          .purchase(
-            planId: plan.id,
-            period: period,
-            methodId: result.method.id,
-            couponCode: result.coupon,
-          ),
-    );
-    if (!mounted) return;
-    // _safe returns null on error; distinguish from a legitimately-null URL by
-    // checking the notifier's error.
-    final premiumState = ref.read(premiumProvider);
-    final error = premiumState.error;
-    if (error != null || checkout == null) {
-      if (premiumState.pendingTradeNo != null) {
-        unawaited(ref.read(premiumProvider.notifier).loadOrders());
+    if (_actionInProgress || ref.read(premiumProvider).isPurchasing) return;
+    _actionInProgress = true;
+    try {
+      final l = context.appLocalizations;
+      final authBefore = ref.read(authProvider);
+      final isPlanSwitch =
+          period != xboardResetPeriod &&
+          authBefore.hasPaidPlan &&
+          authBefore.userInfo?.planId != null &&
+          authBefore.userInfo?.planId != plan.id;
+      if (isPlanSwitch) {
+        final confirmed = await globalState.showMessage(
+          title: l.renewUpgrade,
+          message: TextSpan(text: l.planSwitchConfirm),
+        );
+        if (confirmed != true || !mounted) return;
       }
-      return;
-    }
 
-    await _handleCheckoutFlow(checkout);
+      final methods = await _safe(
+        () => ref.read(premiumProvider.notifier).loadPaymentMethods(),
+      );
+      if (methods == null || !mounted) return;
+      if (methods.isEmpty) {
+        globalState.showNotifier(l.noPaymentMethods);
+        return;
+      }
+
+      final result = await showModalBottomSheet<_CheckoutResult>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => _CheckoutSheet(
+          methods: methods,
+          planId: plan.id,
+          period: period,
+          orderAmountCents: period == xboardResetPeriod
+              ? plan.resetPrice
+              : plan.periodPrices[period],
+          formatPrice: _formatPrice,
+        ),
+      );
+      if (result == null || !mounted) return;
+
+      final checkout = await _safe(
+        () => ref
+            .read(premiumProvider.notifier)
+            .purchase(
+              planId: plan.id,
+              period: period,
+              methodId: result.method.id,
+              couponCode: result.coupon,
+            ),
+      );
+      if (!mounted) return;
+      // _safe returns null on error; distinguish from a legitimately-null URL by
+      // checking the notifier's error.
+      final premiumState = ref.read(premiumProvider);
+      final error = premiumState.error;
+      if (error != null || checkout == null) {
+        if (premiumState.pendingTradeNo != null) {
+          unawaited(ref.read(premiumProvider.notifier).loadOrders());
+        }
+        return;
+      }
+
+      await _handleCheckoutFlow(checkout);
+    } finally {
+      _actionInProgress = false;
+    }
   }
 
   Future<void> _handleCheckoutFlow(XboardCheckoutResult checkout) async {
@@ -571,54 +579,66 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
   );
 
   Future<void> _onPayTradeNo(String tradeNo, {int? orderAmountCents}) async {
-    final l = context.appLocalizations;
-    final methods = await _safe(
-      () => ref.read(premiumProvider.notifier).loadPaymentMethods(),
-    );
-    if (methods == null || !mounted) return;
-    if (methods.isEmpty) {
-      globalState.showNotifier(l.noPaymentMethods);
-      return;
-    }
-    final result = await showModalBottomSheet<_CheckoutResult>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _CheckoutSheet(
-        methods: methods,
-        showCoupon: false,
-        orderAmountCents: orderAmountCents,
-        formatPrice: _formatPrice,
-      ),
-    );
-    if (result == null || !mounted) return;
+    if (_actionInProgress || ref.read(premiumProvider).isPurchasing) return;
+    _actionInProgress = true;
+    try {
+      final l = context.appLocalizations;
+      final methods = await _safe(
+        () => ref.read(premiumProvider.notifier).loadPaymentMethods(),
+      );
+      if (methods == null || !mounted) return;
+      if (methods.isEmpty) {
+        globalState.showNotifier(l.noPaymentMethods);
+        return;
+      }
+      final result = await showModalBottomSheet<_CheckoutResult>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => _CheckoutSheet(
+          methods: methods,
+          showCoupon: false,
+          orderAmountCents: orderAmountCents,
+          formatPrice: _formatPrice,
+        ),
+      );
+      if (result == null || !mounted) return;
 
-    final checkout = await _safe(
-      () => ref
-          .read(premiumProvider.notifier)
-          .checkoutExisting(tradeNo: tradeNo, methodId: result.method.id),
-    );
-    if (!mounted || checkout == null) return;
-    await _handleCheckoutFlow(checkout);
+      final checkout = await _safe(
+        () => ref
+            .read(premiumProvider.notifier)
+            .checkoutExisting(tradeNo: tradeNo, methodId: result.method.id),
+      );
+      if (!mounted || checkout == null) return;
+      await _handleCheckoutFlow(checkout);
+    } finally {
+      _actionInProgress = false;
+    }
   }
 
   Future<void> _onCancelOrder(XboardOrder order) =>
       _onCancelTradeNo(order.tradeNo);
 
   Future<void> _onCancelTradeNo(String tradeNo) async {
-    final l = context.appLocalizations;
-    final confirmed = await globalState.showMessage(
-      title: l.cancelOrder,
-      message: TextSpan(text: tradeNo),
-    );
-    if (confirmed != true || !mounted) return;
-    // _safe reports failure as null, which a void result cannot express, so the
-    // call returns a value of its own.
-    final done = await _safe(() async {
-      await ref.read(premiumProvider.notifier).cancelOrder(tradeNo);
-      return true;
-    });
-    if (!mounted || done != true) return;
-    globalState.showNotifier(l.orderCancelled_success);
+    if (_actionInProgress || ref.read(premiumProvider).isPurchasing) return;
+    _actionInProgress = true;
+    try {
+      final l = context.appLocalizations;
+      final confirmed = await globalState.showMessage(
+        title: l.cancelOrder,
+        message: TextSpan(text: tradeNo),
+      );
+      if (confirmed != true || !mounted) return;
+      // _safe reports failure as null, which a void result cannot express, so the
+      // call returns a value of its own.
+      final done = await _safe(() async {
+        await ref.read(premiumProvider.notifier).cancelOrder(tradeNo);
+        return true;
+      });
+      if (!mounted || done != true) return;
+      globalState.showNotifier(l.orderCancelled_success);
+    } finally {
+      _actionInProgress = false;
+    }
   }
 }
 
@@ -831,8 +851,10 @@ class _StatusBanner extends StatelessWidget {
             : l.expiresDate(DateFormat.yMMMd().format(date));
       }
     } else {
-      title = l.noSubscription;
-      subtitle = l.noActivePlanChoose;
+      title = auth.isExpired ? l.statusExpired : l.noSubscription;
+      subtitle = isPlayStoreDistribution
+          ? l.playStorePlanManagementHint
+          : l.noActivePlanChoose;
     }
     final statusColor = healthy ? const Color(0xFF16A34A) : colors.error;
     final cardBg = isLight ? Colors.white : colors.surfaceContainerLow;
@@ -1204,21 +1226,28 @@ class _PlanCard extends StatelessWidget {
                   ),
               ],
             ),
-            if (plan.transferEnable != null || plan.speedLimit != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                [
-                  if (plan.transferEnable != null)
-                    '${plan.transferEnable!.toStringAsFixed(0)} GB',
-                  if (plan.speedLimit != null)
-                    '${plan.speedLimit!.toStringAsFixed(0)} Mbps',
-                ].join(' · '),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  fontWeight: FontWeight.w500,
+            () {
+              final l = context.appLocalizations;
+              final specs = <String>[
+                if (plan.transferEnable != null)
+                  plan.transferEnable! > 0
+                      ? '${plan.transferEnable!.toStringAsFixed(0)} GB'
+                      : l.unlimited,
+                if (plan.speedLimit != null && plan.speedLimit! > 0)
+                  '${plan.speedLimit!.toStringAsFixed(0)} Mbps',
+              ];
+              if (specs.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  specs.join(' · '),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
-            ],
+              );
+            }(),
             if (plan.features.isNotEmpty) ...[
               const SizedBox(height: 12),
               for (final f in plan.features)
@@ -1363,16 +1392,27 @@ class _QrPaymentDialog extends StatefulWidget {
 }
 
 class _QrPaymentDialogState extends State<_QrPaymentDialog> {
+  static const _maxPollDuration = Duration(minutes: 15);
   Timer? _pollTimer;
+  DateTime? _pollStartedAt;
   bool _checking = false;
+  bool _pollTimedOut = false;
 
   @override
   void initState() {
     super.initState();
     final tradeNo = widget.tradeNo;
     if (tradeNo != null && tradeNo.isNotEmpty) {
+      _pollStartedAt = DateTime.now();
       _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
         if (!mounted || _checking) return;
+        if (_pollStartedAt != null &&
+            DateTime.now().difference(_pollStartedAt!) >= _maxPollDuration) {
+          _pollTimer?.cancel();
+          _pollTimer = null;
+          setState(() => _pollTimedOut = true);
+          return;
+        }
         _checking = true;
         try {
           final status = await xboardApi.getOrderStatus(tradeNo);
@@ -1400,15 +1440,19 @@ class _QrPaymentDialogState extends State<_QrPaymentDialog> {
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final uri = Uri.tryParse(widget.payload);
+    final scheme = uri?.scheme.toLowerCase() ?? '';
     final canLaunchExternal =
-        uri != null && uri.scheme.isNotEmpty && uri.scheme != 'about';
+        uri != null &&
+        (scheme == 'http' ||
+            scheme == 'https' ||
+            isAllowedExternalPaymentScheme(scheme));
     return CommonDialog(
       title: l.checkout,
       actions: [
         if (canLaunchExternal)
           TextButton(
             onPressed: () {
-              launchUrl(uri, mode: LaunchMode.externalApplication);
+              launchExternalPaymentUri(uri, allowHttp: true);
             },
             child: Text(l.continueToPayment),
           ),
@@ -1429,7 +1473,7 @@ class _QrPaymentDialogState extends State<_QrPaymentDialog> {
             const SizedBox(height: 12),
             QrCodeView(data: widget.payload),
             const SizedBox(height: 12),
-            if (widget.tradeNo != null)
+            if (widget.tradeNo != null && !_pollTimedOut)
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

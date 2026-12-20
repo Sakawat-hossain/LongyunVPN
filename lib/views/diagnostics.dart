@@ -449,7 +449,9 @@ class _DiagnosticsViewState extends ConsumerState<DiagnosticsView> {
         });
         return;
       }
-      _profileLabel = profile.label.isNotEmpty ? profile.label : profile.url;
+      _profileLabel = profile.label.isNotEmpty
+          ? profile.label
+          : 'Profile #${profile.id}';
       final path = await appPath.getProfilePath('${profile.id}');
       final file = File(path);
       if (!await file.exists()) {

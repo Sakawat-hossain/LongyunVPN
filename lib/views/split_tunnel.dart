@@ -2,11 +2,69 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:longyunvpn/common/common.dart';
+import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+class _AddProcessDialog extends StatefulWidget {
+  const _AddProcessDialog();
+
+  @override
+  State<_AddProcessDialog> createState() => _AddProcessDialogState();
+}
+
+class _AddProcessDialogState extends State<_AddProcessDialog> {
+  final _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _controller.text.trim();
+    if (!isValidProcessName(name)) {
+      setState(() => _error = context.appLocalizations.invalidFormatTip);
+      return;
+    }
+    Navigator.of(context).pop(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    return AlertDialog(
+      title: Text(l.splitTunnelAddTitle),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        decoration: InputDecoration(
+          hintText: l.splitTunnelAddHint,
+          errorText: _error,
+        ),
+        onChanged: (_) {
+          if (_error != null) setState(() => _error = null);
+        },
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l.cancel),
+        ),
+        TextButton(
+          onPressed: _submit,
+          child: Text(l.add),
+        ),
+      ],
+    );
+  }
+}
 
 // ── View ─────────────────────────────────────────────────────────────────────
 
@@ -17,6 +75,29 @@ class SplitTunnelView extends ConsumerWidget {
     ref
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith.splitTunnel(mode: mode));
+    if (mode == SplitTunnelMode.include) {
+      final config = ref.read(patchClashConfigProvider);
+      if (config.mode == Mode.global) {
+        final groups = ref.read(groupsProvider);
+        final globalGroup = groups.getGroup(GroupName.GLOBAL.name);
+        if (globalGroup != null && globalGroup.now == 'DIRECT') {
+          final fallback = groups
+              .where(
+                (g) =>
+                    g.name != GroupName.GLOBAL.name &&
+                    g.type == GroupType.Selector,
+              )
+              .firstOrNull;
+          if (fallback != null) {
+            ref.read(proxiesActionProvider.notifier).changeProxy(
+                  groupName: GroupName.GLOBAL.name,
+                  proxyName: fallback.name,
+                );
+          }
+        }
+      }
+    }
+    ref.read(setupActionProvider.notifier).applyProfileDebounce(silence: true);
   }
 
   void _setList(WidgetRef ref, List<String> list) {
@@ -30,33 +111,10 @@ class SplitTunnelView extends ConsumerWidget {
     WidgetRef ref,
     List<String> current,
   ) async {
-    final l = context.appLocalizations;
-    final controller = TextEditingController();
     final value = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l.splitTunnelAddTitle),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: l.splitTunnelAddHint),
-          onSubmitted: (v) => Navigator.of(context).pop(v),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(l.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: Text(l.add),
-          ),
-        ],
-      ),
+      builder: (_) => const _AddProcessDialog(),
     );
-    // The dialog owns this controller and nothing else references it once the
-    // route is gone, so release it here rather than leaking one per open.
-    controller.dispose();
     final name = value?.trim() ?? '';
     if (name.isEmpty || current.contains(name)) return;
     _setList(ref, [...current, name]);

@@ -11,21 +11,23 @@ extension FutureExt<T> on Future<T> {
     FutureOr<T> Function()? onTimeout,
   }) {
     final realTimeout = timeout ?? const Duration(minutes: 3);
-    Timer(realTimeout + commonDuration, () {
+    final timer = Timer(realTimeout + commonDuration, () {
       if (onLast != null) {
         onLast();
       }
     });
-    return this.timeout(
-      realTimeout,
-      onTimeout: () async {
-        if (onTimeout != null) {
-          return onTimeout();
-        } else {
-          throw TimeoutException('${tag ?? runtimeType} timeout');
-        }
-      },
-    );
+    return this
+        .timeout(
+          realTimeout,
+          onTimeout: () async {
+            if (onTimeout != null) {
+              return onTimeout();
+            } else {
+              throw TimeoutException('${tag ?? runtimeType} timeout');
+            }
+          },
+        )
+        .whenComplete(timer.cancel);
   }
 }
 

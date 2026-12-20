@@ -29,16 +29,37 @@ jobs:
     name: create release
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout (tag only)
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/checkout@v5
+
+      - name: Verify tag matches pubspec.yaml version
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          tag_ver="${GITHUB_REF_NAME#v}"
+          tag_ver="${tag_ver%%+*}"
+          pubspec_ver="$(grep -E '^version:' pubspec.yaml | head -n1 | sed -E 's/^version:[[:space:]]*//' | tr -d '\r' | cut -d+ -f1)"
+          if [ -z "$pubspec_ver" ] || [ "$pubspec_ver" != "$tag_ver" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} (${tag_ver}) does not match pubspec.yaml version (${pubspec_ver})."
+            exit 1
+          fi
+          echo "OK: tag ${GITHUB_REF_NAME} matches pubspec.yaml version ${pubspec_ver}"
+
       - name: Create release (tag only)
         if: ${{ startsWith(github.ref, 'refs/tags/') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if ! gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            extra_flags=()
+            if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+              extra_flags+=(--prerelease)
+            fi
             gh release create "${GITHUB_REF_NAME}" \
               --repo "${GITHUB_REPOSITORY}" \
               --title "${GITHUB_REF_NAME}" \
-              --generate-notes
+              --draft \
+              "${extra_flags[@]}"
           fi
 
   windows:
@@ -155,7 +176,8 @@ jobs:
         with:
           name: ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
-          generate_release_notes: true
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             dist/**/*.exe
             dist/**/*.zip
@@ -361,7 +383,8 @@ jobs:
         with:
           name: ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
-          generate_release_notes: true
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             dist/**/*.apk
         env:
@@ -480,6 +503,10 @@ jobs:
 
       # setup.dart installs appdmg (npm) if missing and drives the Go core build
       # through the podspec hook. Produces LongyunVPN-<ver>-macos-<arch>.dmg.
+      # Note: Developer ID signing and notarization require Apple Developer
+      # secrets (MACOS_CERT_P12_BASE64, MACOS_CERT_PASSWORD, APPLE_ID,
+      # APPLE_TEAM_ID, APPLE_APP_PASSWORD); wire codesign + xcrun notarytool
+      # here once those secrets are provisioned.
       - name: Build DMG
         run: dart setup.dart macos --env stable -v
 
@@ -490,7 +517,8 @@ jobs:
         with:
           name: ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
-          generate_release_notes: true
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             dist/**/*.dmg
         env:
@@ -549,7 +577,8 @@ jobs:
         with:
           name: ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
-          generate_release_notes: true
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             dist/**/*.deb
             dist/**/*.AppImage
@@ -596,15 +625,26 @@ jobs:
           gh release upload "${GITHUB_REF_NAME}" SHA256SUMS --repo "${GITHUB_REPOSITORY}" --clobber
 
       # Runs after every platform has uploaded, so the download table is built
-      # from the assets that actually exist. Replaces the auto-generated notes
-      # each platform job wrote as a fallback.
-      - name: Write release notes
+      # from the assets that actually exist, then publishes the draft atomically.
+      - name: Write release notes and publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if [ ! -f "${RUNNER_TEMP}/release-assets/SHA256SUMS" ]; then
+            echo "::warning::Skipping publish because no SHA256SUMS file was generated (release remains draft)."
+            exit 0
+          fi
           bash .github/scripts/build_release_body.sh \
             "${GITHUB_REF_NAME}" "${RUNNER_TEMP}/release-assets" CHANGELOG.md > release_body.md
           echo "----- release body -----"; cat release_body.md
+          extra_flags=()
+          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+            extra_flags+=(--prerelease --latest=false)
+          else
+            extra_flags+=(--latest)
+          fi
           gh release edit "${GITHUB_REF_NAME}" \
             --repo "${GITHUB_REPOSITORY}" \
-            --notes-file release_body.md
+            --notes-file release_body.md \
+            --draft=false \
+            "${extra_flags[@]}"

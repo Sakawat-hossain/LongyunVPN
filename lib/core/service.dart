@@ -2,10 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/core/core.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/core.dart';
+import 'package:longyunvpn/state.dart';
+import 'package:path/path.dart' as p;
 
 import 'interface.dart';
 import 'transport.dart';
@@ -19,6 +23,9 @@ class CoreService extends CoreHandlerInterface {
 
   final Map<String, Completer> _callbackCompleterMap = {};
 
+  late final Future<void> _serverReady;
+  bool _shuttingDown = false;
+
   Process? _process;
 
   factory CoreService() {
@@ -30,11 +37,11 @@ class CoreService extends CoreHandlerInterface {
     _transport = IPCCoreTransport(
       address: system.isWindows ? windowsPipeName : unixSocketPath,
     );
-    _initServer();
+    _serverReady = _initServer();
   }
 
   Future<void> handleResult(ActionResult result) async {
-    final completer = _callbackCompleterMap[result.id];
+    final completer = _callbackCompleterMap.remove(result.id);
     final data = await parasResult(result);
     if (result.id?.isEmpty == true) {
       coreEventManager.sendEvent(CoreEvent.fromJson(result.data));
@@ -49,7 +56,9 @@ class CoreService extends CoreHandlerInterface {
     await _transport.init();
 
     _transport.onDisconnect = () {
-      _handleInvokeCrashEvent();
+      if (!_shuttingDown) {
+        _handleInvokeCrashEvent();
+      }
       if (!_shutdownCompleter.isCompleted) {
         _shutdownCompleter.complete(true);
       }
@@ -91,30 +100,102 @@ class CoreService extends CoreHandlerInterface {
   /// rather than leaving preload awaiting a completer forever.
   static const _connectTimeout = Duration(seconds: 15);
 
+  Future<bool> _verifyCoreBinaryIntegrity(String corePath) async {
+    if (kDebugMode) return true;
+    try {
+      final file = File(corePath);
+      if (!file.existsSync()) return false;
+      if (globalState.coreSHA256.isNotEmpty) {
+        final digest = await sha256.bind(file.openRead()).first;
+        if (digest.toString().toLowerCase() !=
+            globalState.coreSHA256.toLowerCase()) {
+          commonPrint.log(
+            'core SHA-256 mismatch for $corePath',
+            logLevel: LogLevel.error,
+          );
+          return false;
+        }
+      }
+      if (Platform.isMacOS) {
+        final resolvedCore = file.resolveSymbolicLinksSync();
+        final resolvedBinDir = Directory(
+          appPath.executableDirPath,
+        ).resolveSymbolicLinksSync();
+        final rel = p.relative(resolvedCore, from: resolvedBinDir);
+        if (rel.startsWith('..') || p.isAbsolute(rel)) {
+          commonPrint.log(
+            'core path escapes app bundle: $resolvedCore',
+            logLevel: LogLevel.error,
+          );
+          return false;
+        }
+        final selfSign = await Process.run('codesign', [
+          '--verify',
+          Platform.resolvedExecutable,
+        ]);
+        if (selfSign.exitCode == 0) {
+          final coreSign = await Process.run('codesign', [
+            '--verify',
+            '--strict',
+            resolvedCore,
+          ]);
+          if (coreSign.exitCode != 0) {
+            commonPrint.log(
+              'core codesign verification failed',
+              logLevel: LogLevel.error,
+            );
+            return false;
+          }
+        }
+      }
+      return true;
+    } catch (e) {
+      commonPrint.log(
+        'core integrity check error: $e',
+        logLevel: LogLevel.error,
+      );
+      return false;
+    }
+  }
+
   /// Starts the core process and waits for it to connect.
   ///
   /// Returns an empty string on success and a human-readable reason on failure,
   /// which is the contract [preload] and `connectCore` already work to.
   Future<String> start() async {
+    await _serverReady;
     if (_process != null) {
       await shutdown(false);
     }
+    _shuttingDown = false;
+    if (Platform.isLinux) {
+      await system.ensureStagedLinuxCore();
+    }
     if (system.isWindows && await system.checkIsAdmin()) {
-      final isSuccess = await request.startCoreByHelper(_transport.address);
-      if (isSuccess) {
+      final helperResp = await request.startCoreByHelperResult(
+        _transport.address,
+      );
+      if (helperResp != null && helperResp.ok && helperResp.data.isEmpty) {
         return _awaitConnection();
       }
+      if (helperResp != null &&
+          !helperResp.ok &&
+          helperResp.error.toLowerCase().contains('digest')) {
+        const message = 'core binary digest verification failed';
+        commonPrint.log(message, logLevel: LogLevel.error);
+        _handleInvokeCrashEvent();
+        return message;
+      }
+    }
+    if (!await _verifyCoreBinaryIntegrity(appPath.corePath)) {
+      const message = 'core binary integrity verification failed';
+      commonPrint.log(message, logLevel: LogLevel.error);
+      _handleInvokeCrashEvent();
+      return message;
     }
     try {
       _process = await Process.start(appPath.corePath, [_transport.address]);
     } catch (e) {
-      // Reported now, not only logged. This used to return normally and preload
-      // answered '' regardless — which every caller reads as success — so a core
-      // that never started left the app displaying "connected" over nothing:
-      // every later call timed out, the proxy list came back empty, and the
-      // Servers page said "No Nodes Available" with no error anywhere to explain
-      // it. The desktop path had the same hole that was already closed for
-      // Android in CoreLib.preload.
       final message = 'core process failed to start: $e';
       commonPrint.log(message, logLevel: LogLevel.error);
       _handleInvokeCrashEvent();
@@ -128,13 +209,6 @@ class CoreService extends CoreHandlerInterface {
         commonPrint.log(error, logLevel: LogLevel.warning);
       }
     });
-    // Why the core went away is otherwise unrecoverable, and it is the one fact
-    // that separates three very different problems that all look identical from
-    // the UI (an empty server list): the core crashing, the core exiting
-    // cleanly, and the OS killing it — a macOS code-signing or quarantine
-    // refusal shows up here as a SIGKILL. shutdown() clears _process before the
-    // exit code lands, so a deliberate stop stays quiet and only an unexpected
-    // death is reported.
     unawaited(
       process.exitCode.then((code) {
         if (!identical(_process, process)) return;
@@ -144,17 +218,32 @@ class CoreService extends CoreHandlerInterface {
         );
       }),
     );
-    return _awaitConnection();
+    return _awaitConnection(process);
   }
 
-  /// Waits for the core to connect back, bounded by [_connectTimeout]. A core
-  /// that spawns but is killed before it can dial in — a signed-binary or
-  /// quarantine refusal on macOS looks exactly like this — is a failure, not
-  /// something to wait on indefinitely.
-  Future<String> _awaitConnection() async {
+  Future<String> _awaitConnection([Process? process]) async {
+    final connectFuture = _transport.connectionCompleter.future.then<String?>(
+      (_) => '',
+    );
+    final futures = <Future<String?>>[connectFuture];
+    if (process != null) {
+      futures.add(
+        process.exitCode.then<String?>((code) {
+          if (_transport.connectionCompleter.isCompleted) {
+            return '';
+          }
+          return 'core process exited before connecting (code $code)';
+        }),
+      );
+    }
     try {
-      await _transport.connectionCompleter.future.timeout(_connectTimeout);
-      return '';
+      final outcome = await Future.any(futures).timeout(_connectTimeout);
+      if (outcome == null || outcome.isEmpty) {
+        return '';
+      }
+      commonPrint.log(outcome, logLevel: LogLevel.error);
+      _handleInvokeCrashEvent();
+      return outcome;
     } on TimeoutException {
       const message = 'core started but never connected';
       commonPrint.log(message, logLevel: LogLevel.error);
@@ -177,6 +266,7 @@ class CoreService extends CoreHandlerInterface {
 
   @override
   Future<bool> shutdown(bool isUser) async {
+    _shuttingDown = true;
     _shutdownCompleter = Completer();
     if (_transport.connectionCompleter.isCompleted) {
       try {
@@ -217,6 +307,7 @@ class CoreService extends CoreHandlerInterface {
     for (final completer in _callbackCompleterMap.values) {
       completer.safeCompleter(null);
     }
+    _callbackCompleterMap.clear();
   }
 
   @override

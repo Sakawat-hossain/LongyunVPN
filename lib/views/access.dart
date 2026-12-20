@@ -163,18 +163,12 @@ class _AccessViewState extends ConsumerState<AccessView> {
     if (packages.isEmpty) {
       return accessControl;
     }
-    final viewPackageNames = packages
-        .getViewList(
-          pinedList: [],
-          sortType: accessControl.sort,
-          isFilterSystemApp: accessControl.isFilterSystemApp,
-          isFilterNonInternetApp: accessControl.isFilterNonInternetApp,
-        )
+    final installedPackageNames = packages
         .map((item) => item.packageName)
         .toSet();
     return accessControl.copyWithNewList(
       accessControl.currentList
-          .where((item) => viewPackageNames.contains(item))
+          .where((item) => installedPackageNames.contains(item))
           .toList()
         ..sort(),
     );
@@ -399,11 +393,11 @@ class _AccessViewState extends ConsumerState<AccessView> {
           isFilterNonInternetApp: accessControl.isFilterNonInternetApp,
           isFilterSystemApp: accessControl.isFilterSystemApp,
         )
-        .where(
-          (package) =>
-              package.label.toLowerCase().contains(query) ||
-              package.packageName.contains(query),
-        )
+        .where((package) {
+          final lowQuery = query.toLowerCase();
+          return package.label.toLowerCase().contains(lowQuery) ||
+              package.packageName.toLowerCase().contains(lowQuery);
+        })
         .toList();
     final mode = accessControl.mode;
     final currentList = accessControl.currentList;

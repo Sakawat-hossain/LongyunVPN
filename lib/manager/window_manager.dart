@@ -84,8 +84,17 @@ class _WindowContainerState extends ConsumerState<WindowManager>
       next,
     ) {
       if (prev != next) {
-        debouncer.call(FunctionTag.autoLaunch, () {
-          autoLaunch?.updateStatus(next);
+        debouncer.call(FunctionTag.autoLaunch, () async {
+          if (system.isTranslocated) return;
+          final ok = await autoLaunch?.updateStatus(next);
+          if (ok == false && mounted) {
+            ref
+                .read(appSettingProvider.notifier)
+                .update((state) => state.copyWith(autoLaunch: !next));
+            globalState.showNotifier(
+              '${currentAppLocalizations.autoLaunch}: ${currentAppLocalizations.unknownNetworkError}',
+            );
+          }
         });
       }
     });
@@ -113,19 +122,28 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   }
 
   @override
-  void onWindowMoved() {
+  void onWindowMoved() async {
     super.onWindowMoved();
-    windowManager.getPosition().then((offset) {
-      ref
-          .read(windowSettingProvider.notifier)
-          .update((state) => state.copyWith(top: offset.dy, left: offset.dx));
-    });
+    if (await windowManager.isMinimized() ||
+        await windowManager.isMaximized()) {
+      return;
+    }
+    final offset = await windowManager.getPosition();
+    if (!mounted) return;
+    ref
+        .read(windowSettingProvider.notifier)
+        .update((state) => state.copyWith(top: offset.dy, left: offset.dx));
   }
 
   @override
   Future<void> onWindowResized() async {
     super.onWindowResized();
+    if (await windowManager.isMinimized() ||
+        await windowManager.isMaximized()) {
+      return;
+    }
     final size = await windowManager.getSize();
+    if (!mounted) return;
     ref
         .read(windowSettingProvider.notifier)
         .update(
@@ -149,7 +167,7 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   }
 
   @override
-  Future<void> dispose() async {
+  void dispose() {
     windowManager.removeListener(this);
     windowExtManager.removeListener(this);
     super.dispose();

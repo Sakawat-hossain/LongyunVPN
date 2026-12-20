@@ -132,7 +132,7 @@ class _CommonPopupBoxState extends State<CommonPopupBox> {
           ),
         )
         .then((_) {
-          _isOpen = false;
+          if (mounted) _isOpen = false;
         });
   }
 
@@ -154,13 +154,19 @@ class _CommonPopupBoxState extends State<CommonPopupBox> {
     return LayoutBuilder(
       builder: (_, _) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (_isOpen) {
+          if (mounted && _isOpen) {
             _updateOffset();
           }
         });
         return widget.targetBuilder(_open);
       },
     );
+  }
+
+  @override
+  void dispose() {
+    _targetOffsetValueNotifier.dispose();
+    super.dispose();
   }
 }
 

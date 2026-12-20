@@ -419,7 +419,28 @@ class CoreController {
 
   Future<Delay> getDelay(String url, String proxyName) async {
     final data = await _interface.asyncTestDelay(url, proxyName);
-    return Delay.fromJson(json.decode(data));
+    if (data.isEmpty) {
+      return Delay(
+        url: url,
+        name: proxyName,
+        value: -1,
+        message: 'empty delay response',
+      );
+    }
+    try {
+      return Delay.fromJson(json.decode(data));
+    } catch (e) {
+      commonPrint.log(
+        'getDelay invalid JSON for $proxyName: $e',
+        logLevel: LogLevel.warning,
+      );
+      return Delay(
+        url: url,
+        name: proxyName,
+        value: -1,
+        message: 'invalid delay response',
+      );
+    }
   }
 
   Future<Map<String, dynamic>> getConfig(int id) async {

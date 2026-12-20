@@ -42,6 +42,8 @@ var (
 	logMu               sync.Mutex
 	logEnabled          atomic.Bool
 	requestsNotify      atomic.Bool
+	homeDirLocked       atomic.Bool
+	lockedHomeDir       string
 )
 
 func handleInitClash(paramsString string) bool {
@@ -52,8 +54,21 @@ func handleInitClash(paramsString string) bool {
 	if err != nil {
 		return false
 	}
-	version = params.Version
-	constant.SetHomeDir(params.HomeDir)
+	if params.HomeDir == "" {
+		return false
+	}
+	cleaned := filepath.Clean(params.HomeDir)
+	if !filepath.IsAbs(cleaned) {
+		return false
+	}
+	if homeDirLocked.Load() && cleaned != lockedHomeDir {
+		log.Warnln("[APP] refusing to change locked home dir from %s to %s", lockedHomeDir, cleaned)
+		return false
+	}
+	version.Store(int32(params.Version))
+	lockedHomeDir = cleaned
+	homeDirLocked.Store(true)
+	constant.SetHomeDir(cleaned)
 	isInit.Store(true)
 	return isInit.Load()
 }
@@ -63,6 +78,14 @@ func handleStartListener() bool {
 	defer runLock.Unlock()
 	isRunning.Store(true)
 	updateListeners()
+	if currentConfig != nil && currentConfig.General.MixedPort > 0 {
+		ports := listener.GetPorts()
+		if ports == nil || ports.MixedPort == 0 {
+			logError("failed to bind mixed-port %d", currentConfig.General.MixedPort)
+			isRunning.Store(false)
+			return false
+		}
+	}
 	resolver.ResetConnection()
 	return true
 }
@@ -90,17 +113,66 @@ func handleForceGC() {
 }
 
 func handleShutdown() bool {
+	runLock.Lock()
+	defer runLock.Unlock()
+	isRunning.Store(false)
 	requestsNotify.Store(false)
 	handleStopLog()
+	updater.CancelGeoUpdater()
 	stopListeners()
 	executor.Shutdown()
+	currentConfig = nil
 	handleForceGC()
 	isInit.Store(false)
 	return true
 }
 
+func resolveConfinedPath(path string, allowMissingLeaf bool) (string, error) {
+	homeDir := filepath.Clean(constant.Path.HomeDir())
+	if homeDir == "" || homeDir == "." {
+		return "", fmt.Errorf("forbidden path")
+	}
+	homeReal, err := filepath.EvalSymlinks(homeDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			homeReal = homeDir
+		} else {
+			return "", fmt.Errorf("forbidden path")
+		}
+	}
+	cleaned := filepath.Clean(constant.Path.Resolve(path))
+	if cleaned == homeDir || !isStrictSubpath(homeDir, cleaned) {
+		return "", fmt.Errorf("forbidden path")
+	}
+	parentDir := filepath.Dir(cleaned)
+	if parentReal, err := filepath.EvalSymlinks(parentDir); err == nil {
+		if parentReal != homeReal && !isStrictSubpath(homeReal, parentReal) {
+			return "", fmt.Errorf("forbidden path")
+		}
+	} else if !os.IsNotExist(err) {
+		return "", fmt.Errorf("forbidden path")
+	}
+	if !allowMissingLeaf {
+		if targetReal, err := filepath.EvalSymlinks(cleaned); err == nil {
+			if !isStrictSubpath(homeReal, targetReal) {
+				return "", fmt.Errorf("forbidden path")
+			}
+		} else if !os.IsNotExist(err) {
+			return "", fmt.Errorf("forbidden path")
+		}
+	}
+	return cleaned, nil
+}
+
 func handleValidateConfig(path string) string {
-	buf, err := readFile(path)
+	resolved, err := resolveConfinedPath(path, false)
+	if err != nil {
+		return err.Error()
+	}
+	buf, err := readFile(resolved)
+	if err != nil {
+		return err.Error()
+	}
 	_, err = config.UnmarshalRawConfig(buf)
 	if err != nil {
 		return err.Error()
@@ -148,52 +220,45 @@ func handleGetProxies() ProxiesData {
 	}
 }
 
-func handleChangeProxy(data string, fn func(string string)) {
+func changeProxyLocked(data string) string {
 	runLock.Lock()
-	safeGoWithCleanup("changeProxy", func() {
-		fn("internal panic")
-	}, func() {
-		defer runLock.Unlock()
-		var params = &ChangeProxyParams{}
-		err := json.Unmarshal([]byte(data), params)
-		if err != nil {
-			fn(err.Error())
-			return
-		}
-		if params.GroupName == nil || params.ProxyName == nil {
-			fn("missing group-name or proxy-name")
-			return
-		}
-		groupName := *params.GroupName
-		proxyName := *params.ProxyName
-		proxies := tunnel.AllProxies()
-		group, ok := proxies[groupName]
-		if !ok {
-			fn("Not found group")
-			return
-		}
-		adapterProxy, ok := group.(*adapter.Proxy)
-		if !ok {
-			fn("Invalid proxy group")
-			return
-		}
-		selector, ok := adapterProxy.ProxyAdapter.(outboundgroup.SelectAble)
-		if !ok {
-			fn("Group is not selectable")
-			return
-		}
-		if proxyName == "" {
-			selector.ForceSet(proxyName)
-		} else {
-			err = selector.Set(proxyName)
-		}
-		if err != nil {
-			fn(err.Error())
-			return
-		}
+	defer runLock.Unlock()
+	var params = &ChangeProxyParams{}
+	err := json.Unmarshal([]byte(data), params)
+	if err != nil {
+		return err.Error()
+	}
+	if params.GroupName == nil || params.ProxyName == nil {
+		return "missing group-name or proxy-name"
+	}
+	groupName := *params.GroupName
+	proxyName := *params.ProxyName
+	proxies := tunnel.AllProxies()
+	group, ok := proxies[groupName]
+	if !ok {
+		return "Not found group"
+	}
+	adapterProxy, ok := group.(*adapter.Proxy)
+	if !ok {
+		return "Invalid proxy group"
+	}
+	selector, ok := adapterProxy.ProxyAdapter.(outboundgroup.SelectAble)
+	if !ok {
+		return "Group is not selectable"
+	}
+	if proxyName == "" {
+		selector.ForceSet(proxyName)
+	} else {
+		err = selector.Set(proxyName)
+	}
+	if err != nil {
+		return err.Error()
+	}
+	return ""
+}
 
-		fn("")
-	})
+func handleChangeProxy(data string, fn func(string string)) {
+	fn(changeProxyLocked(data))
 }
 
 func handleGetTraffic(onlyStatisticsProxy bool) string {
@@ -245,33 +310,47 @@ func handleGetNodeTraffic() string {
 	return string(data)
 }
 
+func marshalDelayError(name, message string) string {
+	data, err := json.Marshal(&Delay{
+		Name:    name,
+		Value:   -1,
+		Message: message,
+	})
+	if err != nil {
+		return `{"value":-1,"message":"delay error"}`
+	}
+	return string(data)
+}
+
 func handleAsyncTestDelay(paramsString string, fn func(string)) {
-	mBatch.Go(paramsString, func() (bool, error) {
-		// handleAction recovers panics, but recover() only covers the goroutine
-		// it runs in and mBatch.Go starts a new one — so a panic in here is not
-		// caught by anything above and takes the process down. On Android that
-		// is the :remote process, which means the tunnel dies because a delay
-		// test went wrong. Recover here, report the node as unreachable, and
-		// let the rest of the batch finish.
+	safeGoWithCleanup("asyncTestDelay", func() {
+		fn(marshalDelayError("", "internal panic"))
+	}, func() {
+		if err := delaySem.Acquire(context.Background(), 1); err != nil {
+			fn(marshalDelayError("", err.Error()))
+			return
+		}
+		defer delaySem.Release(1)
+
+		var params = &TestDelayParams{}
+		err := json.Unmarshal([]byte(paramsString), params)
+		if err != nil {
+			fn(marshalDelayError("", err.Error()))
+			return
+		}
 		defer func() {
 			if r := recover(); r != nil {
 				buf := make([]byte, 4096)
 				n := runtime.Stack(buf, false)
 				logError("panic in delay test: %v\n%s", r, buf[:n])
-				fn("")
+				fn(marshalDelayError(params.ProxyName, fmt.Sprintf("internal panic: %v", r)))
 			}
 		}()
-		var params = &TestDelayParams{}
-		err := json.Unmarshal([]byte(paramsString), params)
-		if err != nil {
-			fn("")
-			return false, nil
-		}
 
 		expectedStatus, err := utils.NewUnsignedRanges[uint16]("")
 		if err != nil {
-			fn("")
-			return false, nil
+			fn(marshalDelayError(params.ProxyName, err.Error()))
+			return
 		}
 
 		proxies := tunnel.AllProxies()
@@ -286,7 +365,7 @@ func handleAsyncTestDelay(paramsString string, fn func(string)) {
 			delayData.Message = "proxy not found"
 			data, _ := json.Marshal(delayData)
 			fn(string(data))
-			return false, nil
+			return
 		}
 
 		testUrl := constant.DefaultTestURL
@@ -316,13 +395,12 @@ func handleAsyncTestDelay(paramsString string, fn func(string)) {
 			}
 			data, _ := json.Marshal(delayData)
 			fn(string(data))
-			return false, nil
+			return
 		}
 
 		delayData.Value = int32(delay)
 		data, _ := json.Marshal(delayData)
 		fn(string(data))
-		return false, nil
 	})
 }
 
@@ -421,32 +499,30 @@ func handleUpdateGeoData(geoType string, geoName string, fn func(value string)) 
 	safeGoWithCleanup("updateGeoData", func() {
 		fn("internal panic")
 	}, func() {
-		path := constant.Path.Resolve(geoName)
+		safeName := filepath.Base(geoName)
+		if safeName == "" || safeName == "." || safeName == ".." {
+			fn("invalid geo file name")
+			return
+		}
+		geoMu.Lock()
+		prevGeoipName := constant.GeoipName
+		path := constant.Path.Resolve(safeName)
+		var err error
 		switch geoType {
 		case "MMDB":
-			err := updater.UpdateMMDBWithPath(path)
-			if err != nil {
-				fn(err.Error())
-				return
-			}
+			err = updater.UpdateMMDBWithPath(path)
 		case "ASN":
-			err := updater.UpdateASNWithPath(path)
-			if err != nil {
-				fn(err.Error())
-				return
-			}
+			err = updater.UpdateASNWithPath(path)
 		case "GEOIP":
-			err := updater.UpdateGeoIpWithPath(path)
-			if err != nil {
-				fn(err.Error())
-				return
-			}
+			err = updater.UpdateGeoIpWithPath(path)
 		case "GEOSITE":
-			err := updater.UpdateGeoSiteWithPath(path)
-			if err != nil {
-				fn(err.Error())
-				return
-			}
+			err = updater.UpdateGeoSiteWithPath(path)
+		}
+		constant.GeoipName = prevGeoipName
+		geoMu.Unlock()
+		if err != nil {
+			fn(err.Error())
+			return
 		}
 		fn("")
 	})
@@ -539,18 +615,34 @@ func handleStopLog() {
 	}
 }
 
+func lookupCountryCodeSafe(ip string) string {
+	parsedIP := net.ParseIP(ip)
+	if parsedIP == nil {
+		return ""
+	}
+	geoMu.Lock()
+	defer geoMu.Unlock()
+	prevGeoipName := constant.GeoipName
+	defer func() {
+		constant.GeoipName = prevGeoipName
+	}()
+	mmdbPath := constant.Path.MMDB()
+	info, err := os.Stat(mmdbPath)
+	if err != nil || info.Size() == 0 || !mmdb.Verify(mmdbPath) {
+		return ""
+	}
+	codes := mmdb.IPInstance().LookupCode(parsedIP)
+	if len(codes) == 0 {
+		return ""
+	}
+	return codes[0]
+}
+
 func handleGetCountryCode(ip string, fn func(value string)) {
 	safeGoWithCleanup("getCountryCode", func() {
 		fn("")
 	}, func() {
-		runLock.Lock()
-		defer runLock.Unlock()
-		codes := mmdb.IPInstance().LookupCode(net.ParseIP(ip))
-		if len(codes) == 0 {
-			fn("")
-			return
-		}
-		fn(codes[0])
+		fn(lookupCountryCodeSafe(ip))
 	})
 }
 
@@ -563,7 +655,11 @@ func handleGetMemory(fn func(value string)) {
 }
 
 func handleGetConfig(path string) (*config.RawConfig, error) {
-	bytes, err := readFile(path)
+	resolved, err := resolveConfinedPath(path, false)
+	if err != nil {
+		return nil, err
+	}
+	bytes, err := readFile(resolved)
 	if err != nil {
 		return nil, err
 	}
@@ -588,15 +684,12 @@ func handleDelFile(path string, result ActionResult) {
 	safeGoWithCleanup("deleteFile", func() {
 		result.error("internal panic")
 	}, func() {
-		homeDir := filepath.Clean(constant.Path.HomeDir())
-		cleaned := filepath.Clean(constant.Path.Resolve(path))
-		// Strictly confine deletion inside the core's configured home directory
-		// and refuse deleting the home directory root itself.
-		if homeDir == "" || homeDir == "." || cleaned == homeDir || !isStrictSubpath(homeDir, cleaned) {
+		cleaned, err := resolveConfinedPath(path, true)
+		if err != nil {
 			result.success("forbidden path")
 			return
 		}
-		fileInfo, err := os.Stat(cleaned)
+		fileInfo, err := os.Lstat(cleaned)
 		if err != nil {
 			if !os.IsNotExist(err) {
 				result.success(err.Error())
@@ -605,18 +698,15 @@ func handleDelFile(path string, result ActionResult) {
 			result.success("")
 			return
 		}
-		if fileInfo.IsDir() {
-			err = os.RemoveAll(cleaned)
-			if err != nil {
-				result.success(err.Error())
-				return
-			}
-		} else {
+		// Never follow a leaf symlink into an external directory.
+		if fileInfo.Mode()&os.ModeSymlink != 0 || !fileInfo.IsDir() {
 			err = os.Remove(cleaned)
-			if err != nil {
-				result.success(err.Error())
-				return
-			}
+		} else {
+			err = os.RemoveAll(cleaned)
+		}
+		if err != nil {
+			result.success(err.Error())
+			return
 		}
 		result.success("")
 	})

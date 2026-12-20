@@ -709,13 +709,20 @@ SharedState sharedState(Ref ref) {
   final routeAddress = routeMode == RouteMode.bypassPrivate
       ? defaultBypassPrivateRouteAddress
       : clashConfigVM3.c;
+  final blockQuic = ref.watch(
+    patchClashConfigProvider.select((state) => state.blockQuic),
+  );
   return SharedState(
     currentProfileName: currentProfileName,
     onlyStatisticsProxy: onlyStatisticsProxy,
     stopText: currentAppLocalizations.stop,
     stopTip: currentAppLocalizations.stopVpn,
     startTip: currentAppLocalizations.startVpn,
-    setupParams: SetupParams(selectedMap: selectedMap, testUrl: testUrl),
+    setupParams: SetupParams(
+      selectedMap: selectedMap,
+      testUrl: testUrl,
+      blockQuic: blockQuic,
+    ),
     vpnOptions: VpnOptions(
       enable: vpnSetting.enable,
       stack: stack,

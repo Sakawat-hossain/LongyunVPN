@@ -355,7 +355,7 @@
   "socksPort": "Socks 連接埠",
   "redirPort": "Redir 連接埠",
   "tproxyPort": "Tproxy 連接埠",
-  "portTip": "{label} 必須介於 1024 到 49151 之間",
+  "portTip": "{label} 必須介於 1024 到 65535 之間",
   "portConflictTip": "請輸入不同的連接埠",
   "import": "匯入",
   "importFile": "從檔案匯入",
@@ -985,5 +985,11 @@
   "subscriptionCountdown": "訂閱倒數計時",
   "countdownDays": "天",
   "countdownHours": "小時",
-  "countdownMinutes": "分鐘"
+  "countdownMinutes": "分鐘",
+  "countdownSeconds": "秒",
+  "vpnDisclosureBodyDesktop": "LongyunVPN 在您的電腦上建立加密代理或 TUN 隧道，以提供私密安全的網路連線。我們不會記錄您的瀏覽活動或將流量用於廣告重新導向。帳戶電子郵件與訂閱中繼資料僅用於身分驗證和提供服務。",
+  "systemProxyDescDesktop": "設定系統代理以透過 LongyunVPN 轉發流量",
+  "systemProxyFailed": "啟用系統代理失敗",
+  "invalidFormatTip": "格式無效",
+  "loopbackToolMissing": "找不到迴圈工具"
 }

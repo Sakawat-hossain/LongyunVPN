@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
+import 'package:longyunvpn/models/models.dart';
+import 'package:longyunvpn/plugins/service.dart';
 import 'package:longyunvpn/providers/providers.dart';
 
 /// Floating horizontal mode/TUN pill bar matching the desktop redesign.
@@ -20,12 +24,11 @@ class HeroModeBar extends ConsumerWidget {
     final mode = ref.watch(
       patchClashConfigProvider.select((state) => state.mode),
     );
-    final showTunToggle = !system.isAndroid;
-    final tunEnabled = showTunToggle
-        ? ref.watch(
+    final tunEnabled = system.isAndroid
+        ? ref.watch(vpnSettingProvider.select((state) => state.enable))
+        : ref.watch(
             patchClashConfigProvider.select((state) => state.tun.enable),
-          )
-        : false;
+          );
 
     final primary = theme.colorScheme.primary;
     return LayoutBuilder(
@@ -134,7 +137,26 @@ class HeroModeBar extends ConsumerWidget {
                     activeTrackColor: primary,
                     value: tunEnabled,
                     onChanged: (value) {
-                      ref.read(systemActionProvider.notifier).setTun(value);
+                      if (system.isAndroid) {
+                        ref
+                            .read(vpnSettingProvider.notifier)
+                            .update((state) => state.copyWith(enable: value));
+                        if (ref.read(isStartProvider)) {
+                          final sharedState = ref.read(sharedStateProvider);
+                          final setupAction = ref.read(
+                            setupActionProvider.notifier,
+                          );
+                          unawaited(() async {
+                            await service?.syncState(
+                              sharedState.needSyncSharedState,
+                            );
+                            await setupAction.handleStop();
+                            await setupAction.updateStatus(true);
+                          }());
+                        }
+                      } else {
+                        ref.read(systemActionProvider.notifier).setTun(value);
+                      }
                     },
                   ),
                 ),
@@ -149,10 +171,8 @@ class HeroModeBar extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               modeCapsule,
-              if (showTunToggle) ...[
-                SizedBox(width: compact ? 8 : 10),
-                tunCapsule,
-              ],
+              SizedBox(width: compact ? 8 : 10),
+              tunCapsule,
             ],
           ),
         );

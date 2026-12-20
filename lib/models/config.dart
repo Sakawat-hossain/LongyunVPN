@@ -32,9 +32,9 @@ const defaultBypassDomain = [
   '172.31.*',
   '192.168.*',
   '::1',
-  '<local>',
   'admin.jsssbd.com',
   'api.jsssbd.com',
+  '<local>',
 ];
 
 const defaultAppSettingProps = AppSettingProps();

@@ -34,6 +34,16 @@ class ProxyService : Service(), ManagedService {
 
     override fun onBind(intent: Intent): IBinder = binder
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Satisfy Android 12–16's synchronous startForeground() contract when
+        // launched via ContextCompat.startForegroundService().
+        runCatching { modules.ensureForeground() }.onFailure {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
+
     override fun start() {
         try {
             modules.ensureForeground()

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:longyunvpn/common/common.dart';
 import 'package:flutter/material.dart';
@@ -32,11 +34,19 @@ class _UpdateProgressDialogState extends State<UpdateProgressDialog> {
   int _received = 0;
   int _total = 0;
   bool _done = false;
+  bool _cancelling = false;
+  Timer? _cancelFallbackTimer;
 
   @override
   void initState() {
     super.initState();
     _start();
+  }
+
+  @override
+  void dispose() {
+    _cancelFallbackTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _start() async {
@@ -53,7 +63,21 @@ class _UpdateProgressDialogState extends State<UpdateProgressDialog> {
       },
     );
     _done = true;
+    _cancelFallbackTimer?.cancel();
     if (mounted) Navigator.of(context).pop(ok);
+  }
+
+  void _onCancel() {
+    if (_cancelling || _done) return;
+    setState(() => _cancelling = true);
+    widget.cancelToken.cancel();
+    // Wait briefly for downloadFile to close the file handle before popping;
+    // fall back to popping after 3s if the underlying stream stalls.
+    _cancelFallbackTimer = Timer(const Duration(seconds: 3), () {
+      if (_done || !mounted) return;
+      _done = true;
+      Navigator.of(context).pop(false);
+    });
   }
 
   static String _mb(int bytes) => '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
@@ -88,10 +112,7 @@ class _UpdateProgressDialogState extends State<UpdateProgressDialog> {
         ),
         actions: [
           TextButton(
-            onPressed: () {
-              widget.cancelToken.cancel();
-              Navigator.of(context).pop(false);
-            },
+            onPressed: _cancelling ? null : _onCancel,
             child: Text(l.cancel),
           ),
         ],

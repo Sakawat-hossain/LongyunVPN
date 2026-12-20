@@ -46,6 +46,7 @@ export 'text.dart';
 export 'traffic_rate.dart';
 export 'tray.dart';
 export 'utils.dart';
+export 'validators.dart';
 export 'window.dart';
 export 'xboard.dart';
 export 'yaml.dart';

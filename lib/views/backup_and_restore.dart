@@ -56,6 +56,12 @@ class _BackupAndRestoreState extends ConsumerState<BackupAndRestore>
     super.initState();
   }
 
+  @override
+  void dispose() {
+    _isCompleter.dispose();
+    super.dispose();
+  }
+
   Future<void> _showAddWebDAV(DAVProps? dav) async {
     await globalState.showCommonDialog<String>(
       child: WebDAVFormDialog(dav: dav?.copyWith()),

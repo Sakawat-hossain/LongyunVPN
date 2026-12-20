@@ -33,24 +33,38 @@ String stripNoticeHtml(String raw) {
       .trim();
 }
 
-Future<void> showNoticesSheet(BuildContext context) async {
+Future<void> showNoticesSheet(
+  BuildContext context, {
+  VoidCallback? onNoticesRead,
+}) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => const _NoticesBottomSheet(),
+    builder: (_) => _NoticesBottomSheet(onNoticesRead: onNoticesRead),
   );
 }
 
 class _NoticesBottomSheet extends StatefulWidget {
-  const _NoticesBottomSheet();
+  final VoidCallback? onNoticesRead;
+
+  const _NoticesBottomSheet({this.onNoticesRead});
 
   @override
   State<_NoticesBottomSheet> createState() => _NoticesBottomSheetState();
 }
 
 class _NoticesBottomSheetState extends State<_NoticesBottomSheet> {
-  late Future<List<XboardNotice>> _future = xboardApi.getNotices();
+  late Future<List<XboardNotice>> _future = _fetchAndMarkSeen();
+
+  Future<List<XboardNotice>> _fetchAndMarkSeen() async {
+    final notices = await xboardApi.getNotices();
+    if (notices.isNotEmpty) {
+      await preferences.markNoticesSeen(notices.map((n) => n.id));
+    }
+    widget.onNoticesRead?.call();
+    return notices;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -95,7 +109,7 @@ class _NoticesBottomSheetState extends State<_NoticesBottomSheet> {
                           const SizedBox(height: 12),
                           FilledButton.tonal(
                             onPressed: () => setState(() {
-                              _future = xboardApi.getNotices();
+                              _future = _fetchAndMarkSeen();
                             }),
                             child: Text(context.appLocalizations.retry),
                           ),
@@ -362,15 +376,37 @@ class _GiftCardViewState extends ConsumerState<GiftCardView> {
   }
 
   Future<void> _redeem() async {
+    if (_redeeming) return;
     final code = _codeController.text.trim();
     if (code.isEmpty) return;
     setState(() {
       _redeeming = true;
       _error = null;
     });
+    final beforeUrl = ref.read(authProvider).subscribeInfo?.subscribeUrl;
     try {
       final msg = await xboardApi.redeemGiftCard(code);
       await ref.read(authProvider.notifier).refresh();
+      if (!mounted) return;
+      final afterAuth = ref.read(authProvider);
+      final afterUrl = afterAuth.subscribeInfo?.subscribeUrl;
+      if (afterAuth.hasActiveSubscription &&
+          afterUrl != null &&
+          afterUrl.isNotEmpty) {
+        final profilesAction = ref.read(profilesActionProvider.notifier);
+        final existing = ref
+            .read(profilesProvider)
+            .where((p) => p.url == afterUrl)
+            .firstOrNull;
+        if (existing == null || afterUrl != beforeUrl) {
+          await profilesAction.adoptAccountProfile(
+            afterUrl,
+            replacedUrl: beforeUrl,
+          );
+        } else {
+          await profilesAction.updateProfile(existing, showLoading: true);
+        }
+      }
       if (!mounted) return;
       globalState.showNotifier(msg);
       _codeController.clear();
@@ -531,6 +567,7 @@ class ActiveSessionsView extends StatefulWidget {
 
 class _ActiveSessionsViewState extends State<ActiveSessionsView> {
   List<XboardActiveSession> _sessions = const [];
+  final Set<String> _revokingIds = {};
   bool _loading = true;
   String? _error;
 
@@ -562,6 +599,8 @@ class _ActiveSessionsViewState extends State<ActiveSessionsView> {
   }
 
   Future<void> _revoke(XboardActiveSession session) async {
+    if (_revokingIds.contains(session.id)) return;
+    setState(() => _revokingIds.add(session.id));
     try {
       await xboardApi.removeActiveSession(session.id);
       if (!mounted) return;
@@ -569,6 +608,8 @@ class _ActiveSessionsViewState extends State<ActiveSessionsView> {
       await _load();
     } catch (e) {
       if (mounted) globalState.showNotifier(e.toString());
+    } finally {
+      if (mounted) setState(() => _revokingIds.remove(session.id));
     }
   }
 
@@ -602,11 +643,18 @@ class _ActiveSessionsViewState extends State<ActiveSessionsView> {
                   subtitle: Text(meta.isEmpty ? s.name : meta),
                   trailing: IconButton(
                     tooltip: 'Revoke session',
-                    icon: Icon(
-                      Icons.logout,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                    onPressed: () => _revoke(s),
+                    icon: _revokingIds.contains(s.id)
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            Icons.logout,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                    onPressed: _revokingIds.contains(s.id)
+                        ? null
+                        : () => _revoke(s),
                   ),
                 );
               },
@@ -695,6 +743,7 @@ class _TicketsViewState extends ConsumerState<TicketsView> {
   };
 
   Future<void> _submit() async {
+    if (_sending) return;
     final subject = _subjectController.text.trim();
     final msg = _messageController.text.trim();
     if (subject.isEmpty || msg.isEmpty) {
@@ -1476,6 +1525,8 @@ class _InviteHubViewState extends ConsumerState<InviteHubView> {
   XboardInviteSummary? _summary;
   List<XboardCommissionLog> _logs = const [];
   bool _loading = true;
+  bool _generating = false;
+  bool _transferring = false;
   String? _error;
 
   @override
@@ -1510,6 +1561,8 @@ class _InviteHubViewState extends ConsumerState<InviteHubView> {
   }
 
   Future<void> _generateCode() async {
+    if (_generating) return;
+    setState(() => _generating = true);
     try {
       await xboardApi.createInviteCode();
       await _load();
@@ -1518,48 +1571,33 @@ class _InviteHubViewState extends ConsumerState<InviteHubView> {
         await _load();
       }
       if (mounted) globalState.showNotifier(e.toString());
+    } finally {
+      if (mounted) setState(() => _generating = false);
     }
   }
 
   Future<void> _transferToBalance() async {
+    if (_transferring) return;
     final available = _summary?.availableCommissionFen ?? 0;
     if (available <= 0) {
       globalState.showNotifier('No commission balance available to transfer.');
       return;
     }
-    final controller = TextEditingController(
-      text: (available / 100).toStringAsFixed(2),
-    );
     final amountYuan = await globalState.showCommonDialog<double>(
-      child: CommonDialog(
-        title: 'Transfer Commission to Balance',
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
-            child: Text(context.appLocalizations.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(
-              context,
-              rootNavigator: true,
-            ).pop(double.tryParse(controller.text.trim())),
-            child: Text(context.appLocalizations.confirm),
-          ),
-        ],
-        child: TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
-            labelText: 'Amount (CNY, max ${_formatCurrencyFen(available)})',
-            border: const OutlineInputBorder(),
-            isDense: true,
-          ),
-        ),
-      ),
+      child: _TransferCommissionDialog(availableFen: available),
     );
-    controller.dispose();
-    if (amountYuan == null || amountYuan <= 0 || !mounted) return;
+    if (amountYuan == null ||
+        !amountYuan.isFinite ||
+        amountYuan <= 0 ||
+        !mounted) {
+      return;
+    }
     final fen = (amountYuan * 100).round();
+    if (fen <= 0 || fen > available) {
+      globalState.showNotifier('Enter a valid amount within available balance.');
+      return;
+    }
+    setState(() => _transferring = true);
     try {
       await xboardApi.transferCommission(fen);
       await ref.read(authProvider.notifier).refresh();
@@ -1571,6 +1609,8 @@ class _InviteHubViewState extends ConsumerState<InviteHubView> {
         await _load();
       }
       if (mounted) globalState.showNotifier(e.toString());
+    } finally {
+      if (mounted) setState(() => _transferring = false);
     }
   }
 
@@ -1624,15 +1664,31 @@ class _InviteHubViewState extends ConsumerState<InviteHubView> {
                           runSpacing: 8,
                           children: [
                             FilledButton.tonalIcon(
-                              onPressed: _generateCode,
-                              icon: const Icon(Icons.add_link),
+                              onPressed: _generating ? null : _generateCode,
+                              icon: _generating
+                                  ? const SizedBox.square(
+                                      dimension: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.add_link),
                               label: const Text('Generate Invite Code'),
                             ),
                             OutlinedButton.icon(
-                              onPressed: summary.availableCommissionFen > 0
+                              onPressed:
+                                  !_transferring &&
+                                      summary.availableCommissionFen > 0
                                   ? _transferToBalance
                                   : null,
-                              icon: const Icon(Icons.swap_horiz),
+                              icon: _transferring
+                                  ? const SizedBox.square(
+                                      dimension: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.swap_horiz),
                               label: const Text('Transfer to Balance'),
                             ),
                           ],
@@ -1682,6 +1738,79 @@ class _InviteHubViewState extends ConsumerState<InviteHubView> {
                     ),
               ],
             ),
+    );
+  }
+}
+
+class _TransferCommissionDialog extends StatefulWidget {
+  final int availableFen;
+
+  const _TransferCommissionDialog({required this.availableFen});
+
+  @override
+  State<_TransferCommissionDialog> createState() =>
+      _TransferCommissionDialogState();
+}
+
+class _TransferCommissionDialogState extends State<_TransferCommissionDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: (widget.availableFen / 100).toStringAsFixed(2),
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    final parsed = double.tryParse(_controller.text.trim());
+    if (parsed == null || !parsed.isFinite || parsed <= 0) {
+      setState(() => _error = 'Enter a valid amount greater than 0.');
+      return;
+    }
+    final fen = (parsed * 100).round();
+    if (fen <= 0 || fen > widget.availableFen) {
+      setState(
+        () => _error =
+            'Amount cannot exceed ${_formatCurrencyFen(widget.availableFen)}.',
+      );
+      return;
+    }
+    Navigator.of(context, rootNavigator: true).pop(parsed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    return CommonDialog(
+      title: 'Transfer Commission to Balance',
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
+          child: Text(l.cancel),
+        ),
+        FilledButton(
+          onPressed: _confirm,
+          child: Text(l.confirm),
+        ),
+      ],
+      child: TextField(
+        controller: _controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        onChanged: (_) {
+          if (_error != null) setState(() => _error = null);
+        },
+        onSubmitted: (_) => _confirm(),
+        decoration: InputDecoration(
+          labelText:
+              'Amount (CNY, max ${_formatCurrencyFen(widget.availableFen)})',
+          errorText: _error,
+          border: const OutlineInputBorder(),
+          isDense: true,
+        ),
+      ),
     );
   }
 }

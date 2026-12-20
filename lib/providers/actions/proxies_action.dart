@@ -2,21 +2,32 @@ part of '../action.dart';
 
 @Riverpod(keepAlive: true)
 class ProxiesAction extends _$ProxiesAction {
+  final Map<String, Timer> _changeProxyTimers = {};
+
   @override
-  void build() {}
+  void build() {
+    ref.onDispose(() {
+      for (final timer in _changeProxyTimers.values) {
+        timer.cancel();
+      }
+      _changeProxyTimers.clear();
+    });
+  }
 
   void updateGroupsDebounce([Duration? duration]) {
     debouncer.call(FunctionTag.updateGroups, updateGroups, duration: duration);
   }
 
   void changeProxyDebounce(String groupName, String proxyName) {
-    debouncer.call(FunctionTag.changeProxy, (
-      String groupName,
-      String proxyName,
-    ) async {
-      await changeProxy(groupName: groupName, proxyName: proxyName);
-      updateGroupsDebounce();
-    }, args: [groupName, proxyName]);
+    _changeProxyTimers[groupName]?.cancel();
+    _changeProxyTimers[groupName] = Timer(
+      const Duration(milliseconds: 300),
+      () async {
+        _changeProxyTimers.remove(groupName);
+        await changeProxy(groupName: groupName, proxyName: proxyName);
+        updateGroupsDebounce();
+      },
+    );
   }
 
   Future<void> updateGroups() async {
@@ -109,9 +120,18 @@ class ProxiesAction extends _$ProxiesAction {
     required String groupName,
     required String proxyName,
   }) async {
-    await coreController.changeProxy(
+    final err = await coreController.changeProxy(
       ChangeProxyParams(groupName: groupName, proxyName: proxyName),
     );
+    if (err.isNotEmpty) {
+      commonPrint.log(
+        'changeProxy($groupName -> $proxyName) failed: $err',
+        logLevel: LogLevel.warning,
+      );
+      globalState.showNotifier(err);
+      unawaited(updateGroups());
+      return;
+    }
     if (groupName != GroupName.GLOBAL.name &&
         proxyName.isNotEmpty &&
         !isBuiltInProxyName(proxyName) &&
@@ -122,15 +142,7 @@ class ProxiesAction extends _$ProxiesAction {
           globalGroup.all.any((p) => p.name == proxyName)) {
         final selectedMap = ref.read(selectedMapProvider);
         final currentGlobal = selectedMap[GroupName.GLOBAL.name]?.trim() ?? '';
-        final globalUnset =
-            currentGlobal.isEmpty ||
-            isBuiltInProxyName(currentGlobal) ||
-            !isRealServerNode(currentGlobal);
-        final splitIncludeActive =
-            system.isDesktop &&
-            ref.read(patchClashConfigProvider).splitTunnel.mode ==
-                SplitTunnelMode.include;
-        if (globalUnset || splitIncludeActive) {
+        if (currentGlobal != proxyName) {
           ref
               .read(profilesActionProvider.notifier)
               .updateCurrentSelectedMap(GroupName.GLOBAL.name, proxyName);
@@ -148,7 +160,6 @@ class ProxiesAction extends _$ProxiesAction {
     } else {
       await coreController.resetConnections();
     }
-    ref.read(checkIpNumProvider.notifier).add();
   }
 
   Future<String> updateProvider(

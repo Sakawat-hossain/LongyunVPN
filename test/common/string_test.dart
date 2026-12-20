@@ -11,8 +11,8 @@ void main() {
       expect('https://example.com/path?q=1'.isUrl, isTrue);
     });
 
-    test('valid ftp URL', () {
-      expect('ftp://files.example.com'.isUrl, isTrue);
+    test('rejects ftp URL', () {
+      expect('ftp://files.example.com'.isUrl, isFalse);
     });
 
     test('invalid scheme', () {

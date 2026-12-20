@@ -5,6 +5,7 @@ import window_ext
 @main
 class AppDelegate: FlutterAppDelegate {
     private var isSystemPowerOff = false
+    private var hasRepliedTerminate = false
 
     override func applicationDidFinishLaunching(_ notification: Notification) {
         super.applicationDidFinishLaunching(notification)
@@ -25,7 +26,13 @@ class AppDelegate: FlutterAppDelegate {
     override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         WindowExtPlugin.instance?.handleShouldTerminate()
         if isSystemPowerOff {
-            return .terminateNow
+            if !hasRepliedTerminate {
+                hasRepliedTerminate = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                    sender.reply(toApplicationShouldTerminate: true)
+                }
+            }
+            return .terminateLater
         }
         return .terminateCancel
     }
@@ -35,14 +42,15 @@ class AppDelegate: FlutterAppDelegate {
     }
     
     override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag {
-            for window in NSApp.windows {
-                if !window.isVisible {
-                    window.setIsVisible(true)
-                }
-                window.makeKeyAndOrderFront(self)
-                NSApp.activate(ignoringOtherApps: true)
+        if !flag, let window = mainFlutterWindow {
+            if window.isMiniaturized {
+                window.deminiaturize(self)
             }
+            if !window.isVisible {
+                window.setIsVisible(true)
+            }
+            window.makeKeyAndOrderFront(self)
+            NSApp.activate(ignoringOtherApps: true)
         }
         return true
     }

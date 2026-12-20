@@ -11,15 +11,25 @@ import kotlinx.coroutines.launch
 class QuickActionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        when (intent.action) {
-            QuickAction.START.action -> GlobalState.launch { ServiceState.handleStartAction() }
-            QuickAction.STOP.action -> GlobalState.launch { ServiceState.handleStopAction() }
-            QuickAction.TOGGLE.action -> {
-                ShortcutManagerCompat.reportShortcutUsed(this, SHORTCUT_ID)
-                GlobalState.launch { ServiceState.handleToggleAction() }
+        val action = intent.action
+        GlobalState.launch {
+            try {
+                when (action) {
+                    QuickAction.START.action -> ServiceState.handleStartAction()
+                    QuickAction.STOP.action -> ServiceState.handleStopAction()
+                    QuickAction.TOGGLE.action -> {
+                        ShortcutManagerCompat.reportShortcutUsed(this@QuickActionActivity, SHORTCUT_ID)
+                        ServiceState.handleToggleAction()
+                    }
+                }
+            } finally {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        finish()
+                    }
+                }
             }
         }
-        finish()
     }
 
     private companion object {

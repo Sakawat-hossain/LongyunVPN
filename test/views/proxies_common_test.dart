@@ -48,16 +48,16 @@ void main() {
     // requests queue inside the core behind a full wave of timeouts and come
     // back as "timeout" for nodes that are actually reachable — so pin the
     // relationship rather than trusting the comment.
-    test('stays at or below the core mBatch concurrency', () {
+    test('stays at or below the core delay concurrency', () {
       final source = File('core/common.go').readAsStringSync();
       final match = RegExp(
-        r'WithConcurrencyNum\[bool\]\((\d+)\)',
+        r'delaySem\s*=\s*semaphore\.NewWeighted\((\d+)\)',
       ).firstMatch(source);
 
       expect(
         match,
         isNotNull,
-        reason: 'mBatch concurrency not found in core/common.go',
+        reason: 'delaySem concurrency not found in core/common.go',
       );
       expect(
         maxConcurrentDelayTests,

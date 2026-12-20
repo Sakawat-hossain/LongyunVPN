@@ -1124,7 +1124,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String portTip(Object label) {
-    return '$label অবশ্যই 1024 এবং 49151-এর মধ্যে হতে হবে';
+    return '$label অবশ্যই 1024 এবং 65535-এর মধ্যে হতে হবে';
   }
 
   @override
@@ -2925,4 +2925,24 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get countdownMinutes => 'মিনিট';
+
+  @override
+  String get countdownSeconds => 'সেকেন্ড';
+
+  @override
+  String get vpnDisclosureBodyDesktop =>
+      'LongyunVPN ব্যক্তিগত ও নিরাপদ ইন্টারনেট সংযোগের জন্য আপনার কম্পিউটারে এনক্রিপ্টেড প্রক্সি বা TUN টানেল তৈরি করে। আমরা আপনার ব্রাউজিং ইতিহাস সংরক্ষণ করি না বা বিজ্ঞাপনের জন্য ট্র্যাফিক রিডাইরেক্ট করি না।';
+
+  @override
+  String get systemProxyDescDesktop =>
+      'LongyunVPN-এর মাধ্যমে ট্র্যাফিক রুট করতে OS সিস্টেম প্রক্সি কনফিগার করুন';
+
+  @override
+  String get systemProxyFailed => 'সিস্টেম প্রক্সি চালু করা যায়নি';
+
+  @override
+  String get invalidFormatTip => 'অবৈধ ফরম্যাট';
+
+  @override
+  String get loopbackToolMissing => 'লুপব্যাক ইউটিলিটি পাওয়া যায়নি';
 }

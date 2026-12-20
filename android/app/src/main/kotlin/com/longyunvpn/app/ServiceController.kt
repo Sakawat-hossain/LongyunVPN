@@ -7,6 +7,7 @@ import android.content.ServiceConnection
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import androidx.core.content.ContextCompat
 import com.longyunvpn.app.common.GlobalState
 import com.longyunvpn.app.common.intent
 import com.longyunvpn.app.core.Core
@@ -34,7 +35,11 @@ object ServiceController {
     private var runTimeMillis = 0L
 
     suspend fun unbind() = lock.withLock {
+        binding?.stopIfConnected()?.onFailure { error ->
+            GlobalState.log("Unable to stop background service during unbind: $error")
+        }
         clearBinding()
+        runTimeMillis = 0L
     }
 
     private fun clearBinding() {
@@ -81,6 +86,11 @@ object ServiceController {
                 handleServiceDisconnected(nextBinding, message)
             }
             binding = nextBinding
+            runCatching {
+                ContextCompat.startForegroundService(GlobalState.application, nextIntent)
+            }.onFailure { error ->
+                GlobalState.log("Unable to promote background service to foreground: $error")
+            }
             nextBinding.bind().onFailure { error ->
                 GlobalState.log("Unable to bind background service: $error")
                 clearBinding()

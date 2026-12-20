@@ -121,6 +121,9 @@ class BuildLinuxCommand extends BuildCommand {
 
     final builder = GoBuilder(rootDir: _rootDir, config: config);
     final corePaths = await builder.buildAll(targets);
+    final coreSha256 = await calcSha256(corePaths.first);
+    await File(p.join(_rootDir, 'core_sha256.json'))
+        .writeAsString(jsonEncode({'CORE_SHA256': coreSha256}));
 
     _log.info('Build complete: $corePaths');
   }

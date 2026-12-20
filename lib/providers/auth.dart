@@ -1,8 +1,17 @@
 import 'dart:async' show AsyncError, ParallelWaitError;
 
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
+import 'package:longyunvpn/models/models.dart';
+import 'package:longyunvpn/state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide AsyncError;
+
+import 'action.dart';
+import 'app.dart';
+import 'database.dart';
+import 'premium.dart';
+import 'state.dart';
 
 enum AuthStatus { unknown, loggedOut, loggedIn }
 
@@ -97,10 +106,46 @@ class AuthState {
 }
 
 class AuthNotifier extends Notifier<AuthState> {
+  int _sessionEpoch = 0;
+  bool _rememberSession = true;
+  Future<void>? _logoutFuture;
+
   @override
   AuthState build() {
+    xboardApi.onUnauthorized = _handleUnauthorized;
+    ref.onDispose(() {
+      if (xboardApi.onUnauthorized == _handleUnauthorized) {
+        xboardApi.onUnauthorized = null;
+      }
+    });
     _restoreSession();
     return const AuthState(status: AuthStatus.unknown);
+  }
+
+  Future<void> _handleUnauthorized() async {
+    if (state.status != AuthStatus.loggedIn) return;
+    commonPrint.log(
+      'account session rejected (401/403), signing out',
+      logLevel: LogLevel.warning,
+    );
+    await logout();
+  }
+
+  static bool _isPanelSubscribeUrl(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || uri.host.isEmpty) return false;
+    final lowerHost = uri.host.toLowerCase();
+    final lowerPath = uri.path.toLowerCase();
+    if (!lowerPath.contains('/subscribe') && !lowerPath.startsWith('/s/')) {
+      return false;
+    }
+    for (final raw in [...buildXboardBaseUrls(), xboardPanelUrl]) {
+      final parsed = Uri.tryParse(raw.trim());
+      if (parsed != null && parsed.host.toLowerCase() == lowerHost) {
+        return true;
+      }
+    }
+    return false;
   }
 
   Future<int> _saveSessionSnapshots(
@@ -117,13 +162,17 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   Future<void> _restoreSession() async {
+    final epoch = _sessionEpoch;
     final token = await preferences.getXboardToken();
+    if (epoch != _sessionEpoch) return;
     if (token == null || token.isEmpty) {
       await preferences.clearXboardSessionSnapshots();
+      if (epoch != _sessionEpoch) return;
       state = const AuthState(status: AuthStatus.loggedOut);
       return;
     }
     xboardApi.setToken(token);
+    _rememberSession = true;
     // Restoring the session must survive a flaky or not-yet-ready network. On
     // a cold start (especially on mobile, or right after boot) the first call
     // often fails simply because connectivity isn't up yet, so retry briefly
@@ -138,7 +187,9 @@ class AuthNotifier extends Notifier<AuthState> {
           xboardApi.getUserInfo(),
           xboardApi.getSubscribe(),
         ).wait;
+        if (epoch != _sessionEpoch) return;
         final savedAtMs = await _saveSessionSnapshots(userInfo, subscribeInfo);
+        if (epoch != _sessionEpoch) return;
         state = AuthState(
           status: AuthStatus.loggedIn,
           email: userInfo.email,
@@ -149,10 +200,12 @@ class AuthNotifier extends Notifier<AuthState> {
         );
         return;
       } catch (e) {
+        if (epoch != _sessionEpoch) return;
         lastError = e;
         if (_isAuthFailure(e)) break; // token really is dead — stop retrying
         if (attempt < 2) {
           await Future.delayed(Duration(milliseconds: 400 * (attempt + 1)));
+          if (epoch != _sessionEpoch) return;
         }
       }
     }
@@ -165,6 +218,7 @@ class AuthNotifier extends Notifier<AuthState> {
     if (_isAuthFailure(lastError)) {
       await preferences.clearXboardToken();
       await preferences.clearXboardSessionSnapshots();
+      if (epoch != _sessionEpoch) return;
       xboardApi.setToken(null);
       state = const AuthState(status: AuthStatus.loggedOut);
       return;
@@ -173,6 +227,7 @@ class AuthNotifier extends Notifier<AuthState> {
     final cachedUser = await preferences.getXboardUserSnapshot();
     final cachedSubscribe = await preferences.getXboardSubscribeSnapshot();
     final savedAtMs = await preferences.getXboardSnapshotSavedAtMs();
+    if (epoch != _sessionEpoch) return;
     if (cachedUser != null || cachedSubscribe != null) {
       commonPrint.log(
         'session restore failed, using cached offline snapshot: $lastError',
@@ -225,11 +280,25 @@ class AuthNotifier extends Notifier<AuthState> {
     String password, {
     bool remember = true,
   }) async {
+    if (state.isLoading) return false;
+    final epoch = ++_sessionEpoch;
     state = state.copyWith(isLoading: true, error: null);
     try {
       final token = await xboardApi.login(email, password);
+      if (epoch != _sessionEpoch) return false;
+      // Sequential here (not parallelized) so a failing panel call surfaces its
+      // own XboardApiException message to the login UI rather than a wrapped
+      // ParallelWaitError.
+      final userInfo = await xboardApi.getUserInfo();
+      if (epoch != _sessionEpoch) return false;
+      final subscribeInfo = await xboardApi.getSubscribe();
+      if (epoch != _sessionEpoch) return false;
+
+      _rememberSession = remember;
+      int? savedAtMs;
       if (remember) {
         await preferences.setXboardToken(token);
+        savedAtMs = await _saveSessionSnapshots(userInfo, subscribeInfo);
       } else {
         // Clear rather than merely skip. Someone who was remembered before and
         // is now signing in with the box unchecked would otherwise keep a
@@ -238,15 +307,7 @@ class AuthNotifier extends Notifier<AuthState> {
         await preferences.clearXboardToken();
         await preferences.clearXboardSessionSnapshots();
       }
-      // Sequential here (not parallelized) so a failing panel call surfaces its
-      // own XboardApiException message to the login UI rather than a wrapped
-      // ParallelWaitError.
-      final userInfo = await xboardApi.getUserInfo();
-      final subscribeInfo = await xboardApi.getSubscribe();
-      int? savedAtMs;
-      if (remember) {
-        savedAtMs = await _saveSessionSnapshots(userInfo, subscribeInfo);
-      }
+      if (epoch != _sessionEpoch) return false;
       state = AuthState(
         status: AuthStatus.loggedIn,
         email: userInfo.email,
@@ -258,7 +319,10 @@ class AuthNotifier extends Notifier<AuthState> {
       );
       return true;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      if (epoch == _sessionEpoch) {
+        xboardApi.setToken(null);
+        state = state.copyWith(isLoading: false, error: e.toString());
+      }
       return false;
     }
   }
@@ -271,6 +335,7 @@ class AuthNotifier extends Notifier<AuthState> {
     String captchaField = 'recaptcha_data',
     String? captchaToken,
   }) async {
+    if (state.isLoading) return false;
     state = state.copyWith(isLoading: true, error: null);
     try {
       await xboardApi.register(
@@ -289,21 +354,108 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
-  Future<void> logout() async {
+  Future<void> logout() {
+    final existing = _logoutFuture;
+    if (existing != null) return existing;
+    final future = _performLogout();
+    _logoutFuture = future;
+    future.whenComplete(() {
+      if (identical(_logoutFuture, future)) {
+        _logoutFuture = null;
+      }
+    });
+    return future;
+  }
+
+  Future<void> _performLogout() async {
+    _sessionEpoch++;
+    _rememberSession = true;
+    final subscribeUrl = state.subscribeInfo?.subscribeUrl;
     await preferences.clearXboardToken();
     await preferences.clearXboardSessionSnapshots();
+    await preferences.clearSeenNoticeIds();
     xboardApi.setToken(null);
+
+    try {
+      if (ref.read(isStartProvider) || ref.read(isConnectingProvider)) {
+        await ref.read(setupActionProvider.notifier).updateStatus(false);
+      }
+    } catch (_) {}
+
+    if (globalState.isAttach || ref.exists(profilesProvider)) {
+      try {
+        final profilesAction = ref.read(profilesActionProvider.notifier);
+        if (subscribeUrl != null && subscribeUrl.isNotEmpty) {
+          await profilesAction.removeProfilesForUrl(subscribeUrl);
+        }
+        final remainingPanelUrls = ref
+            .read(profilesProvider)
+            .map((p) => p.url)
+            .where((url) => url.isNotEmpty && _isPanelSubscribeUrl(url))
+            .toSet()
+            .toList();
+        for (final url in remainingPanelUrls) {
+          await profilesAction.removeProfilesForUrl(url);
+        }
+      } catch (_) {}
+    }
+
+    try {
+      ref.read(groupsProvider.notifier).value = [];
+    } catch (_) {}
+    try {
+      ref.read(delayDataSourceProvider.notifier).value = {};
+    } catch (_) {}
+    try {
+      ref.read(requestsProvider.notifier).clear();
+    } catch (_) {}
+    try {
+      ref.read(trafficsProvider.notifier).clear();
+    } catch (_) {}
+    try {
+      ref.read(totalTrafficProvider.notifier).value = const Traffic();
+    } catch (_) {}
+    try {
+      ref.invalidate(premiumProvider);
+    } catch (_) {}
+    try {
+      ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
+    } catch (_) {}
+
+    if (globalState.isAttach &&
+        (system.isAndroid || system.isMacOS || system.isWindows)) {
+      try {
+        await CookieManager.instance().deleteAllCookies();
+      } catch (_) {}
+    }
+    if (globalState.isAttach) {
+      try {
+        globalState.navigatorKey.currentState?.popUntil(
+          (route) => route.isFirst,
+        );
+      } catch (_) {}
+    }
+
     state = const AuthState(status: AuthStatus.loggedOut);
   }
 
-  Future<void> refresh() async {
-    if (state.status != AuthStatus.loggedIn) return;
+  Future<bool> refresh() async {
+    if (state.status != AuthStatus.loggedIn) return false;
+    final epoch = _sessionEpoch;
     try {
       final (userInfo, subscribeInfo) = await (
         xboardApi.getUserInfo(),
         xboardApi.getSubscribe(),
       ).wait;
-      final savedAtMs = await _saveSessionSnapshots(userInfo, subscribeInfo);
+      if (epoch != _sessionEpoch || state.status != AuthStatus.loggedIn) {
+        return false;
+      }
+      final savedAtMs = _rememberSession
+          ? await _saveSessionSnapshots(userInfo, subscribeInfo)
+          : state.snapshotSavedAtMs;
+      if (epoch != _sessionEpoch || state.status != AuthStatus.loggedIn) {
+        return false;
+      }
       state = state.copyWith(
         email: userInfo.email,
         userInfo: userInfo,
@@ -312,14 +464,16 @@ class AuthNotifier extends Notifier<AuthState> {
         snapshotSavedAtMs: savedAtMs,
         error: null,
       );
+      return true;
     } catch (e) {
+      if (epoch != _sessionEpoch) return false;
       if (_isAuthFailure(e)) {
         commonPrint.log(
           'account session rejected on refresh, signing out: $e',
           logLevel: LogLevel.warning,
         );
         await logout();
-        return;
+        return false;
       }
       // Non-fatal: keep the existing session/state, just note why a background
       // refresh didn't land.
@@ -327,6 +481,7 @@ class AuthNotifier extends Notifier<AuthState> {
       if (state.isOffline) {
         state = state.copyWith(error: e.toString());
       }
+      return false;
     }
   }
 

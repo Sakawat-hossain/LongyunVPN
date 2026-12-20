@@ -12,7 +12,11 @@ class BackupAction extends _$BackupAction {
     ]);
     final profileFileNames = res[0];
     final scriptFileNames = res[1];
-    final configMap = ref.read(configProvider).toJson();
+    final config = ref.read(configProvider);
+    final sanitizedConfig = config.davProps != null
+        ? config.copyWith(davProps: config.davProps!.copyWith(password: ''))
+        : config;
+    final configMap = sanitizedConfig.toJson();
     configMap['version'] = await preferences.getVersion();
     return backupTask(configMap, [...profileFileNames, ...scriptFileNames]);
   }
@@ -45,7 +49,17 @@ class BackupAction extends _$BackupAction {
       ref.read(appSettingProvider.notifier).value = config.appSettingProps;
       ref.read(currentProfileIdProvider.notifier).value =
           config.currentProfileId;
-      ref.read(davSettingProvider.notifier).value = config.davProps;
+      final existingDav = ref.read(davSettingProvider);
+      var restoredDav = config.davProps;
+      if (restoredDav != null &&
+          restoredDav.password.isEmpty &&
+          existingDav != null &&
+          existingDav.uri == restoredDav.uri &&
+          existingDav.user == restoredDav.user &&
+          existingDav.password.isNotEmpty) {
+        restoredDav = restoredDav.copyWith(password: existingDav.password);
+      }
+      ref.read(davSettingProvider.notifier).value = restoredDav;
       ref.read(themeSettingProvider.notifier).value = config.themeProps;
       ref.read(windowSettingProvider.notifier).value = config.windowProps;
       ref.read(vpnSettingProvider.notifier).value = config.vpnProps;

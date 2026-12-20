@@ -1097,7 +1097,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String portTip(Object label) {
-    return '$label は 1024 から 49151 の間でなければなりません';
+    return '$label は 1024 から 65535 の間でなければなりません';
   }
 
   @override
@@ -2791,4 +2791,23 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get countdownMinutes => '分';
+
+  @override
+  String get countdownSeconds => '秒';
+
+  @override
+  String get vpnDisclosureBodyDesktop =>
+      'LongyunVPN はプライバシーとセキュリティを確保するため、お使いのコンピューター上に暗号化されたプロキシまたは TUN トンネルを作成します。閲覧履歴の記録や広告目的のトラフィック誘導は行いません。';
+
+  @override
+  String get systemProxyDescDesktop => 'OS のシステムプロキシを設定して LongyunVPN 経由で通信します';
+
+  @override
+  String get systemProxyFailed => 'システムプロキシの有効化に失敗しました';
+
+  @override
+  String get invalidFormatTip => '形式が無効です';
+
+  @override
+  String get loopbackToolMissing => 'ループバックツールが見つかりません';
 }

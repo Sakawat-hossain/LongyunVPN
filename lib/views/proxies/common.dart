@@ -76,6 +76,12 @@ void updateCurrentUnfoldSet(Set<String> value) {
       .updateCurrentUnfoldSet(value);
 }
 
+int _delayTestGeneration = 0;
+
+void cancelDelayTests() {
+  _delayTestGeneration++;
+}
+
 Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) async {
   final ref = globalState.rootRef;
   final groups = getGroups();
@@ -96,13 +102,17 @@ Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) async {
   ref
       .read(proxiesActionProvider.notifier)
       .setDelay(Delay(url: currentTestUrl, name: state.proxyName, value: 0));
-  final delay = await coreController.getDelay(currentTestUrl, state.proxyName);
-  // The core says why a test failed — a refused connection, a DNS failure, a
-  // status the test URL was not expected to return — and that reason was
-  // parsed into Delay.message and then dropped on the floor. Every cause
-  // rendered as the same red "timeout", so a node that is genuinely
-  // unreachable looked identical to a test URL the node's exit cannot fetch,
-  // which is the case where the tunnel works fine and only the ping does not.
+  Delay delay;
+  try {
+    delay = await coreController.getDelay(currentTestUrl, state.proxyName);
+  } catch (e) {
+    delay = Delay(
+      url: currentTestUrl,
+      name: state.proxyName,
+      value: -1,
+      message: e.toString(),
+    );
+  }
   final message = delay.message;
   if ((delay.value ?? -1) <= 0 && message != null && message.isNotEmpty) {
     commonPrint.log(
@@ -114,13 +124,9 @@ Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) async {
 }
 
 Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
-  // Batch the proxies, not the futures. Mapping to futures first and batching
-  // the result caps nothing: an async closure runs synchronously up to its
-  // first await, so building the list already fires every request. That left
-  // delay-testing a large group unbounded — the requests past the core's own
-  // concurrency queued behind a full wave of timeouts and came back as
-  // "timeout" even for reachable nodes.
+  final gen = ++_delayTestGeneration;
   for (final batch in proxies.batch(maxConcurrentDelayTests)) {
+    if (gen != _delayTestGeneration) return;
     await Future.wait(
       batch.map((proxy) async {
         try {
@@ -135,6 +141,7 @@ Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
       }),
     );
   }
+  if (gen != _delayTestGeneration) return;
   globalState.rootRef.read(sortNumProvider.notifier).add();
 }
 

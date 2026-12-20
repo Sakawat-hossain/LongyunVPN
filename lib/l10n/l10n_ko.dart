@@ -1099,7 +1099,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String portTip(Object label) {
-    return '$label은(는) 1024에서 49151 사이여야 합니다';
+    return '$label은(는) 1024에서 65535 사이여야 합니다';
   }
 
   @override
@@ -2825,4 +2825,24 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get countdownMinutes => '분';
+
+  @override
+  String get countdownSeconds => '초';
+
+  @override
+  String get vpnDisclosureBodyDesktop =>
+      'LongyunVPN은 개인 정보 보호와 보안을 위해 컴퓨터에 암호화된 프록시 또는 TUN 터널을 생성합니다. 브라우징 활동을 기록하거나 광고 목적으로 트래픽을 리디렉션하지 않습니다.';
+
+  @override
+  String get systemProxyDescDesktop =>
+      'LongyunVPN을 통해 트래픽을 라우팅하도록 OS 시스템 프록시를 구성합니다';
+
+  @override
+  String get systemProxyFailed => '시스템 프록시 활성화에 실패했습니다';
+
+  @override
+  String get invalidFormatTip => '형식이 올바르지 않습니다';
+
+  @override
+  String get loopbackToolMissing => '루프백 유틸리티를 찾을 수 없습니다';
 }

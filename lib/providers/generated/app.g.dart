@@ -144,7 +144,7 @@ final class RequestsProvider
   }
 }
 
-String _$requestsHash() => r'32e4f0141a66b27732f8156a55a6fb23d74cfc07';
+String _$requestsHash() => r'297781dfae0a85864ce6c1561781868cb9d184ac';
 
 abstract class _$Requests extends $Notifier<FixedList<TrackerInfo>> {
   FixedList<TrackerInfo> build();
@@ -1312,7 +1312,7 @@ final class DelayDataSourceProvider
   }
 }
 
-String _$delayDataSourceHash() => r'9737cf2d943cb9b5504a5ec8ace20b0a9380b197';
+String _$delayDataSourceHash() => r'19b26dad60f998c28aaa36af59ffb0d8a02b705c';
 
 abstract class _$DelayDataSource extends $Notifier<DelayMap> {
   DelayMap build();

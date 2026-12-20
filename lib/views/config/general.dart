@@ -38,34 +38,6 @@ class LogLevelItem extends ConsumerWidget {
   }
 }
 
-class UaItem extends ConsumerWidget {
-  const UaItem({super.key});
-
-  @override
-  Widget build(BuildContext context, ref) {
-    final appLocalizations = context.appLocalizations;
-    final globalUa = ref.watch(
-      patchClashConfigProvider.select((state) => state.globalUa),
-    );
-    return ListItem<String?>.options(
-      leading: const Icon(Icons.computer_outlined),
-      title: const Text('UA'),
-      subtitle: Text(globalUa ?? appLocalizations.defaultText),
-      delegate: OptionsDelegate<String?>(
-        title: 'UA',
-        options: [null, 'clash-verge/v2.4.2', 'ClashforWindows/0.19.23'],
-        value: globalUa,
-        onChanged: (value) {
-          ref
-              .read(patchClashConfigProvider.notifier)
-              .update((state) => state.copyWith(globalUa: value));
-        },
-        textBuilder: (ua) => ua ?? appLocalizations.defaultText,
-      ),
-    );
-  }
-}
-
 class KeepAliveIntervalItem extends ConsumerWidget {
   const KeepAliveIntervalItem({super.key});
 
@@ -85,20 +57,24 @@ class KeepAliveIntervalItem extends ConsumerWidget {
         resetValue: '$defaultKeepAliveInterval',
         value: '$keepAliveInterval',
         validator: (String? value) {
-          if (value == null || value.isEmpty) {
+          final trimmed = value?.trim() ?? '';
+          if (trimmed.isEmpty) {
             return appLocalizations.emptyTip(appLocalizations.interval);
           }
-          final intValue = int.tryParse(value);
+          final intValue = int.tryParse(trimmed);
           if (intValue == null) {
             return appLocalizations.numberTip(appLocalizations.interval);
+          }
+          if (intValue < 1 || intValue > 3600) {
+            return appLocalizations.invalidFormatTip;
           }
           return null;
         },
         onChanged: (String? value) {
-          if (value == null) {
+          final intValue = int.tryParse(value?.trim() ?? '');
+          if (intValue == null) {
             return;
           }
-          final intValue = int.parse(value);
           ref
               .read(patchClashConfigProvider.notifier)
               .update((state) => state.copyWith(keepAliveInterval: intValue));
@@ -126,21 +102,23 @@ class TestUrlItem extends ConsumerWidget {
         title: appLocalizations.testUrl,
         value: testUrl,
         validator: (String? value) {
-          if (value == null || value.isEmpty) {
+          final trimmed = value?.trim() ?? '';
+          if (trimmed.isEmpty) {
             return appLocalizations.emptyTip(appLocalizations.testUrl);
           }
-          if (!value.isUrl) {
+          if (!trimmed.isUrl) {
             return appLocalizations.urlTip(appLocalizations.testUrl);
           }
           return null;
         },
         onChanged: (String? value) {
-          if (value == null) {
+          final trimmed = value?.trim();
+          if (trimmed == null || trimmed.isEmpty) {
             return;
           }
           ref
               .read(appSettingProvider.notifier)
-              .update((state) => state.copyWith(testUrl: value));
+              .update((state) => state.copyWith(testUrl: trimmed));
         },
       ),
     );
@@ -221,6 +199,24 @@ class HostsItem extends ConsumerWidget {
           map: hosts,
           titleBuilder: (item) => Text(item.key),
           subtitleBuilder: (item) => Text(item.value),
+          keyValidator: (value) {
+            final trimmed = value?.trim() ?? '';
+            if (trimmed.isEmpty || !isValidIpOrDomain(trimmed)) {
+              return appLocalizations.invalidFormatTip;
+            }
+            return null;
+          },
+          valueValidator: (value) {
+            final trimmed = value?.trim() ?? '';
+            if (trimmed.isEmpty) {
+              return appLocalizations.emptyTip(appLocalizations.value);
+            }
+            final parts = trimmed.split(',').map((e) => e.trim());
+            if (parts.any((e) => !isValidIpOrDomain(e))) {
+              return appLocalizations.invalidFormatTip;
+            }
+            return null;
+          },
         ),
         onChanged: (value) {
           ref
@@ -355,24 +351,38 @@ class FindProcessItem extends ConsumerWidget {
         (state) => state.findProcessMode != FindProcessMode.off,
       ),
     );
+    final splitTunnelActive = ref.watch(
+      patchClashConfigProvider.select(
+        (state) =>
+            system.isDesktop &&
+            state.splitTunnel.mode != SplitTunnelMode.off &&
+            state.splitTunnel.processList.isNotEmpty,
+      ),
+    );
 
     return ListItem.switchItem(
       leading: const Icon(Icons.polymer_outlined),
       title: Text(appLocalizations.findProcessMode),
-      subtitle: Text(appLocalizations.findProcessModeDesc),
+      subtitle: Text(
+        splitTunnelActive
+            ? '${appLocalizations.findProcessModeDesc} (${appLocalizations.splitTunnelTitle})'
+            : appLocalizations.findProcessModeDesc,
+      ),
       delegate: SwitchDelegate(
-        value: findProcess,
-        onChanged: (bool value) async {
-          ref
-              .read(patchClashConfigProvider.notifier)
-              .update(
-                (state) => state.copyWith(
-                  findProcessMode: value
-                      ? FindProcessMode.strict
-                      : FindProcessMode.off,
-                ),
-              );
-        },
+        value: splitTunnelActive ? true : findProcess,
+        onChanged: splitTunnelActive
+            ? null
+            : (bool value) async {
+                ref
+                    .read(patchClashConfigProvider.notifier)
+                    .update(
+                      (state) => state.copyWith(
+                        findProcessMode: value
+                            ? FindProcessMode.strict
+                            : FindProcessMode.off,
+                      ),
+                    );
+              },
       ),
     );
   }
@@ -397,72 +407,6 @@ class TcpConcurrentItem extends ConsumerWidget {
           ref
               .read(patchClashConfigProvider.notifier)
               .update((state) => state.copyWith(tcpConcurrent: value));
-        },
-      ),
-    );
-  }
-}
-
-class GeodataLoaderItem extends ConsumerWidget {
-  const GeodataLoaderItem({super.key});
-
-  @override
-  Widget build(BuildContext context, ref) {
-    final appLocalizations = context.appLocalizations;
-    final isMemconservative = ref.watch(
-      patchClashConfigProvider.select(
-        (state) => state.geodataLoader == GeodataLoader.memconservative,
-      ),
-    );
-    return ListItem.switchItem(
-      leading: const Icon(Icons.memory),
-      title: Text(appLocalizations.geodataLoader),
-      subtitle: Text(appLocalizations.geodataLoaderDesc),
-      delegate: SwitchDelegate(
-        value: isMemconservative,
-        onChanged: (bool value) async {
-          ref
-              .read(patchClashConfigProvider.notifier)
-              .update(
-                (state) => state.copyWith(
-                  geodataLoader: value
-                      ? GeodataLoader.memconservative
-                      : GeodataLoader.standard,
-                ),
-              );
-        },
-      ),
-    );
-  }
-}
-
-class ExternalControllerItem extends ConsumerWidget {
-  const ExternalControllerItem({super.key});
-
-  @override
-  Widget build(BuildContext context, ref) {
-    final appLocalizations = context.appLocalizations;
-    final hasExternalController = ref.watch(
-      patchClashConfigProvider.select(
-        (state) => state.externalController == ExternalControllerStatus.open,
-      ),
-    );
-    return ListItem.switchItem(
-      leading: const Icon(Icons.api_outlined),
-      title: Text(appLocalizations.externalController),
-      subtitle: Text(appLocalizations.externalControllerDesc),
-      delegate: SwitchDelegate(
-        value: hasExternalController,
-        onChanged: (bool value) async {
-          ref
-              .read(patchClashConfigProvider.notifier)
-              .update(
-                (state) => state.copyWith(
-                  externalController: value
-                      ? ExternalControllerStatus.open
-                      : ExternalControllerStatus.close,
-                ),
-              );
         },
       ),
     );
@@ -544,20 +488,68 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
     }
   }
 
+  bool get _showLinuxPorts => system.isLinux || system.isAndroid;
+
   void _handleUpdate() {
-    if (_formKey.currentState?.validate() == false) return;
+    if (_formKey.currentState?.validate() != true) return;
+    final mixedPort = int.tryParse(_mixedPortController.text.trim());
+    final port = int.tryParse(_portController.text.trim());
+    final socksPort = int.tryParse(_socksPortController.text.trim());
+    final redirPort = _showLinuxPorts
+        ? int.tryParse(_redirPortController.text.trim())
+        : 0;
+    final tproxyPort = _showLinuxPorts
+        ? int.tryParse(_tProxyPortController.text.trim())
+        : 0;
+    if (mixedPort == null ||
+        port == null ||
+        socksPort == null ||
+        redirPort == null ||
+        tproxyPort == null) {
+      return;
+    }
     ref
         .read(patchClashConfigProvider.notifier)
         .update(
           (state) => state.copyWith(
-            mixedPort: int.parse(_mixedPortController.text),
-            port: int.parse(_portController.text),
-            socksPort: int.parse(_socksPortController.text),
-            redirPort: int.parse(_redirPortController.text),
-            tproxyPort: int.parse(_tProxyPortController.text),
+            mixedPort: mixedPort,
+            port: port,
+            socksPort: socksPort,
+            redirPort: redirPort,
+            tproxyPort: tproxyPort,
           ),
         );
     Navigator.of(context).pop();
+  }
+
+  String? _validatePortField(
+    String? value, {
+    required String label,
+    required bool allowZero,
+    required List<TextEditingController> others,
+  }) {
+    final appLocalizations = context.appLocalizations;
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return appLocalizations.emptyTip(label);
+    }
+    final port = int.tryParse(trimmed);
+    if (port == null) {
+      return appLocalizations.numberTip(label);
+    }
+    if (!isValidPort(port, allowZero: allowZero)) {
+      return appLocalizations.portTip(label);
+    }
+    if (port != 0) {
+      final otherPorts = others
+          .map((c) => int.tryParse(c.text.trim()))
+          .whereType<int>()
+          .where((p) => p != 0);
+      if (otherPorts.contains(port)) {
+        return appLocalizations.portConflictTip;
+      }
+    }
+    return null;
   }
 
   void _handleMore() {
@@ -618,7 +610,7 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
               spacing: 24,
               children: [
                 TextFormField(
-                  keyboardType: TextInputType.url,
+                  keyboardType: TextInputType.number,
                   maxLines: 1,
                   minLines: 1,
                   controller: _mixedPortController,
@@ -629,38 +621,21 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
                     border: const OutlineInputBorder(),
                     labelText: appLocalizations.mixedPort,
                   ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return appLocalizations.emptyTip(
-                        appLocalizations.mixedPort,
-                      );
-                    }
-                    final port = int.tryParse(value);
-                    if (port == null) {
-                      return appLocalizations.numberTip(
-                        appLocalizations.mixedPort,
-                      );
-                    }
-                    if (port < 1024 || port > 49151) {
-                      return appLocalizations.portTip(
-                        appLocalizations.mixedPort,
-                      );
-                    }
-                    final ports = [
-                      _portController.text,
-                      _socksPortController.text,
-                      _tProxyPortController.text,
-                      _redirPortController.text,
-                    ].map((item) => item.trim());
-                    if (ports.contains(value.trim())) {
-                      return appLocalizations.portConflictTip;
-                    }
-                    return null;
-                  },
+                  validator: (value) => _validatePortField(
+                    value,
+                    label: appLocalizations.mixedPort,
+                    allowZero: false,
+                    others: [
+                      _portController,
+                      _socksPortController,
+                      if (_showLinuxPorts) _tProxyPortController,
+                      if (_showLinuxPorts) _redirPortController,
+                    ],
+                  ),
                 ),
                 if (_isMore) ...[
                   TextFormField(
-                    keyboardType: TextInputType.url,
+                    keyboardType: TextInputType.number,
                     maxLines: 1,
                     minLines: 1,
                     controller: _portController,
@@ -671,36 +646,20 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
                       border: const OutlineInputBorder(),
                       labelText: appLocalizations.port,
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return appLocalizations.emptyTip(appLocalizations.port);
-                      }
-                      final port = int.tryParse(value);
-                      if (port == null) {
-                        return appLocalizations.numberTip(
-                          appLocalizations.port,
-                        );
-                      }
-                      if (port == 0) {
-                        return null;
-                      }
-                      if (port < 1024 || port > 49151) {
-                        return appLocalizations.portTip(appLocalizations.port);
-                      }
-                      final ports = [
-                        _mixedPortController.text,
-                        _socksPortController.text,
-                        _tProxyPortController.text,
-                        _redirPortController.text,
-                      ].map((item) => item.trim());
-                      if (ports.contains(value.trim())) {
-                        return appLocalizations.portConflictTip;
-                      }
-                      return null;
-                    },
+                    validator: (value) => _validatePortField(
+                      value,
+                      label: appLocalizations.port,
+                      allowZero: true,
+                      others: [
+                        _mixedPortController,
+                        _socksPortController,
+                        if (_showLinuxPorts) _tProxyPortController,
+                        if (_showLinuxPorts) _redirPortController,
+                      ],
+                    ),
                   ),
                   TextFormField(
-                    keyboardType: TextInputType.url,
+                    keyboardType: TextInputType.number,
                     maxLines: 1,
                     minLines: 1,
                     controller: _socksPortController,
@@ -711,127 +670,68 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
                       border: const OutlineInputBorder(),
                       labelText: appLocalizations.socksPort,
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return appLocalizations.emptyTip(
-                          appLocalizations.socksPort,
-                        );
-                      }
-                      final port = int.tryParse(value);
-                      if (port == null) {
-                        return appLocalizations.numberTip(
-                          appLocalizations.socksPort,
-                        );
-                      }
-                      if (port == 0) {
-                        return null;
-                      }
-                      if (port < 1024 || port > 49151) {
-                        return appLocalizations.portTip(
-                          appLocalizations.socksPort,
-                        );
-                      }
-                      final ports = [
-                        _portController.text,
-                        _mixedPortController.text,
-                        _tProxyPortController.text,
-                        _redirPortController.text,
-                      ].map((item) => item.trim());
-                      if (ports.contains(value.trim())) {
-                        return appLocalizations.portConflictTip;
-                      }
-                      return null;
-                    },
-                  ),
-                  TextFormField(
-                    keyboardType: TextInputType.url,
-                    maxLines: 1,
-                    minLines: 1,
-                    controller: _redirPortController,
-                    onFieldSubmitted: (_) {
-                      _handleUpdate();
-                    },
-                    decoration: InputDecoration(
-                      border: const OutlineInputBorder(),
-                      labelText: appLocalizations.redirPort,
+                    validator: (value) => _validatePortField(
+                      value,
+                      label: appLocalizations.socksPort,
+                      allowZero: true,
+                      others: [
+                        _portController,
+                        _mixedPortController,
+                        if (_showLinuxPorts) _tProxyPortController,
+                        if (_showLinuxPorts) _redirPortController,
+                      ],
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return appLocalizations.emptyTip(
-                          appLocalizations.redirPort,
-                        );
-                      }
-                      final port = int.tryParse(value);
-                      if (port == null) {
-                        return appLocalizations.numberTip(
-                          appLocalizations.redirPort,
-                        );
-                      }
-                      if (port == 0) {
-                        return null;
-                      }
-                      if (port < 1024 || port > 49151) {
-                        return appLocalizations.portTip(
-                          appLocalizations.redirPort,
-                        );
-                      }
-                      final ports = [
-                        _portController.text,
-                        _socksPortController.text,
-                        _tProxyPortController.text,
-                        _mixedPortController.text,
-                      ].map((item) => item.trim());
-                      if (ports.contains(value.trim())) {
-                        return appLocalizations.portConflictTip;
-                      }
-                      return null;
-                    },
                   ),
-                  TextFormField(
-                    keyboardType: TextInputType.url,
-                    maxLines: 1,
-                    minLines: 1,
-                    controller: _tProxyPortController,
-                    onFieldSubmitted: (_) {
-                      _handleUpdate();
-                    },
-                    decoration: InputDecoration(
-                      border: const OutlineInputBorder(),
-                      labelText: appLocalizations.tproxyPort,
+                  if (_showLinuxPorts) ...[
+                    TextFormField(
+                      keyboardType: TextInputType.number,
+                      maxLines: 1,
+                      minLines: 1,
+                      controller: _redirPortController,
+                      onFieldSubmitted: (_) {
+                        _handleUpdate();
+                      },
+                      decoration: InputDecoration(
+                        border: const OutlineInputBorder(),
+                        labelText: appLocalizations.redirPort,
+                      ),
+                      validator: (value) => _validatePortField(
+                        value,
+                        label: appLocalizations.redirPort,
+                        allowZero: true,
+                        others: [
+                          _portController,
+                          _socksPortController,
+                          _tProxyPortController,
+                          _mixedPortController,
+                        ],
+                      ),
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return appLocalizations.emptyTip(
-                          appLocalizations.tproxyPort,
-                        );
-                      }
-                      final port = int.tryParse(value);
-                      if (port == null) {
-                        return appLocalizations.numberTip(
-                          appLocalizations.tproxyPort,
-                        );
-                      }
-                      if (port == 0) {
-                        return null;
-                      }
-                      if (port < 1024 || port > 49151) {
-                        return appLocalizations.portTip(
-                          appLocalizations.tproxyPort,
-                        );
-                      }
-                      final ports = [
-                        _portController.text,
-                        _socksPortController.text,
-                        _mixedPortController.text,
-                        _redirPortController.text,
-                      ].map((item) => item.trim());
-                      if (ports.contains(value.trim())) {
-                        return appLocalizations.portConflictTip;
-                      }
-
-                      return null;
-                    },
-                  ),
+                    TextFormField(
+                      keyboardType: TextInputType.number,
+                      maxLines: 1,
+                      minLines: 1,
+                      controller: _tProxyPortController,
+                      onFieldSubmitted: (_) {
+                        _handleUpdate();
+                      },
+                      decoration: InputDecoration(
+                        border: const OutlineInputBorder(),
+                        labelText: appLocalizations.tproxyPort,
+                      ),
+                      validator: (value) => _validatePortField(
+                        value,
+                        label: appLocalizations.tproxyPort,
+                        allowZero: true,
+                        others: [
+                          _portController,
+                          _socksPortController,
+                          _mixedPortController,
+                          _redirPortController,
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ],
             ),

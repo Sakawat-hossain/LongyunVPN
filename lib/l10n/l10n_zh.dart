@@ -1096,7 +1096,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String portTip(Object label) {
-    return '$label 必须在 1024 到 49151 之间';
+    return '$label 必须在 1024 到 65535 之间';
   }
 
   @override
@@ -2769,6 +2769,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get countdownMinutes => '分钟';
+
+  @override
+  String get countdownSeconds => '秒';
+
+  @override
+  String get vpnDisclosureBodyDesktop =>
+      'LongyunVPN 在您的电脑上建立加密代理或 TUN 隧道，以提供私密安全的网络连接。我们不会记录您的浏览活动或将流量用于广告重定向。账户邮箱与订阅元数据仅用于身份验证和提供服务。';
+
+  @override
+  String get systemProxyDescDesktop => '配置系统代理以通过 LongyunVPN 转发流量';
+
+  @override
+  String get systemProxyFailed => '启用系统代理失败';
+
+  @override
+  String get invalidFormatTip => '格式无效';
+
+  @override
+  String get loopbackToolMissing => '未找到回环工具';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -3863,7 +3882,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String portTip(Object label) {
-    return '$label 必须在 1024 到 49151 之间';
+    return '$label 必须在 1024 到 65535 之间';
   }
 
   @override
@@ -5536,6 +5555,25 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get countdownMinutes => '分钟';
+
+  @override
+  String get countdownSeconds => '秒';
+
+  @override
+  String get vpnDisclosureBodyDesktop =>
+      'LongyunVPN 在您的电脑上建立加密代理或 TUN 隧道，以提供私密安全的网络连接。我们不会记录您的浏览活动或将流量用于广告重定向。账户邮箱与订阅元数据仅用于身份验证和提供服务。';
+
+  @override
+  String get systemProxyDescDesktop => '配置系统代理以通过 LongyunVPN 转发流量';
+
+  @override
+  String get systemProxyFailed => '启用系统代理失败';
+
+  @override
+  String get invalidFormatTip => '格式无效';
+
+  @override
+  String get loopbackToolMissing => '未找到回环工具';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -6630,7 +6668,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String portTip(Object label) {
-    return '$label 必須介於 1024 到 49151 之間';
+    return '$label 必須介於 1024 到 65535 之間';
   }
 
   @override
@@ -8337,4 +8375,23 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get countdownMinutes => '分鐘';
+
+  @override
+  String get countdownSeconds => '秒';
+
+  @override
+  String get vpnDisclosureBodyDesktop =>
+      'LongyunVPN 在您的電腦上建立加密代理或 TUN 隧道，以提供私密安全的網路連線。我們不會記錄您的瀏覽活動或將流量用於廣告重新導向。帳戶電子郵件與訂閱中繼資料僅用於身分驗證和提供服務。';
+
+  @override
+  String get systemProxyDescDesktop => '設定系統代理以透過 LongyunVPN 轉發流量';
+
+  @override
+  String get systemProxyFailed => '啟用系統代理失敗';
+
+  @override
+  String get invalidFormatTip => '格式無效';
+
+  @override
+  String get loopbackToolMissing => '找不到迴圈工具';
 }

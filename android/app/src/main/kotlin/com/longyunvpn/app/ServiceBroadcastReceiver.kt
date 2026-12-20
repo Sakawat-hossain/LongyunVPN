@@ -36,7 +36,7 @@ class ServiceBroadcastReceiver : BroadcastReceiver() {
         when (action) {
             BroadcastAction.VPN_START_REQUESTED.action -> {
                 GlobalState.log("System requested VPN service start")
-                ServiceState.handleStartAction()
+                ServiceState.handleStartAction(forceVpn = true)
             }
 
             BroadcastAction.VPN_REVOKED.action -> {

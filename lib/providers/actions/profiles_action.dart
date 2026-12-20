@@ -2,6 +2,8 @@ part of '../action.dart';
 
 @Riverpod(keepAlive: true)
 class ProfilesAction extends _$ProfilesAction {
+  final Map<int, Future<void>> _updatingProfiles = {};
+
   @override
   void build() {}
 
@@ -76,14 +78,53 @@ class ProfilesAction extends _$ProfilesAction {
   Future<void> updateProfile(
     Profile profile, {
     bool showLoading = false,
+  }) {
+    final existing = _updatingProfiles[profile.id];
+    if (existing != null) {
+      return existing;
+    }
+    late final Future<void> tracked;
+    tracked = _runUpdateProfile(profile, showLoading: showLoading).whenComplete(
+      () {
+        if (identical(_updatingProfiles[profile.id], tracked)) {
+          _updatingProfiles.remove(profile.id);
+        }
+      },
+    );
+    _updatingProfiles[profile.id] = tracked;
+    return tracked;
+  }
+
+  Future<void> _runUpdateProfile(
+    Profile profile, {
+    bool showLoading = false,
   }) async {
     try {
       if (showLoading) {
         ref.read(isUpdatingProvider(profile.updatingKey).notifier).value = true;
       }
-      ref.read(profilesProvider.notifier).put(profile);
+      final currentBefore = ref.read(profilesProvider).getProfile(profile.id);
+      if (currentBefore == null ||
+          currentBefore.label != profile.label ||
+          currentBefore.url != profile.url ||
+          currentBefore.autoUpdate != profile.autoUpdate ||
+          currentBefore.autoUpdateDuration != profile.autoUpdateDuration ||
+          currentBefore.overwriteType != profile.overwriteType ||
+          currentBefore.scriptId != profile.scriptId) {
+        ref.read(profilesProvider.notifier).put(profile);
+      }
       final newProfile = await profile.update();
-      ref.read(profilesProvider.notifier).put(newProfile);
+      final latest = ref.read(profilesProvider).getProfile(profile.id);
+      if (latest == null) {
+        await clearEffect(profile.id);
+        return;
+      }
+      final merged = latest.copyWith(
+        label: latest.label.isNotEmpty ? latest.label : newProfile.label,
+        subscriptionInfo: newProfile.subscriptionInfo,
+        lastUpdateDate: newProfile.lastUpdateDate,
+      );
+      ref.read(profilesProvider.notifier).put(merged);
       // Re-pull the account alongside the config. Refreshing used to fetch the
       // subscription file and nothing else, so plan, expiry, traffic counters
       // and the device allowance kept showing whatever was cached from sign-in
@@ -91,7 +132,7 @@ class ProfilesAction extends _$ProfilesAction {
       // launch. Only for the profile that is the account's own subscription,
       // and never fatal: a failed account refresh must not fail the import.
       final subscribeUrl = ref.read(authProvider).subscribeInfo?.subscribeUrl;
-      if (subscribeUrl != null && subscribeUrl == newProfile.url) {
+      if (subscribeUrl != null && subscribeUrl == merged.url) {
         try {
           await ref.read(authProvider.notifier).refresh();
         } catch (e) {

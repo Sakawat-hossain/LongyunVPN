@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/core/core.dart';
 import 'package:longyunvpn/enum/enum.dart';
@@ -42,10 +44,25 @@ class _CoreContainerState extends ConsumerState<CoreManager>
       if (prev != next) {
         final modeChanged = prev != null && prev.mode != next.mode;
         final portChanged = prev != null && prev.mixedPort != next.mixedPort;
-        if (modeChanged || portChanged) {
-          ref
+        final tunChanged = prev != null && prev.tun.enable != next.tun.enable;
+        if (modeChanged || portChanged || tunChanged) {
+          final future = ref
               .read(setupActionProvider.notifier)
-              .updateConfigNow(closeActiveConnections: modeChanged);
+              .updateConfigNow(closeActiveConnections: modeChanged || tunChanged);
+          if (portChanged &&
+              system.isDesktop &&
+              ref.read(isStartProvider) &&
+              ref.read(networkSettingProvider).systemProxy) {
+            final bypassDomain = ref.read(networkSettingProvider).bypassDomain;
+            unawaited(
+              future.then((_) async {
+                if (ref.read(isStartProvider) &&
+                    ref.read(networkSettingProvider).systemProxy) {
+                  await proxy?.startProxy(next.mixedPort, bypassDomain);
+                }
+              }),
+            );
+          }
         } else {
           ref.read(setupActionProvider.notifier).updateConfigDebounce();
         }
@@ -71,7 +88,7 @@ class _CoreContainerState extends ConsumerState<CoreManager>
   }
 
   @override
-  Future<void> dispose() async {
+  void dispose() {
     coreEventManager.removeListener(this);
     super.dispose();
   }
@@ -115,26 +132,29 @@ class _CoreContainerState extends ConsumerState<CoreManager>
 
   @override
   Future<void> onCrash(String message) async {
+    final wasRunning = ref.read(isStartProvider);
     if (ref.read(coreStatusProvider) != CoreStatus.connected) {
-      // Android delivers a service disconnect through this same path. Bailing
-      // out whenever the status was already anything but connected meant the
-      // very first drop marked us disconnected and every later one did
-      // nothing — no shutdown, no reconnect scheduled — so a core that went
-      // away once stayed away for the rest of the session. Keep trying to get
-      // back, as long as the user still wants to be connected.
-      if (ref.read(isStartProvider) && !ref.read(suspendProvider)) {
-        ref.read(coreActionProvider.notifier).scheduleReconnect();
+      if (wasRunning && !ref.read(suspendProvider)) {
+        ref.read(setupActionProvider.notifier).clearRunStateOnCrash();
+        ref
+            .read(coreActionProvider.notifier)
+            .markCrashDropped(wasRunning: wasRunning);
       }
       return;
     }
     ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+    if (wasRunning) {
+      ref.read(setupActionProvider.notifier).clearRunStateOnCrash();
+    }
     if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
       context.showNotifier(message);
     }
     await coreController.shutdown(false);
     // Unexpected drop (crash / core-process death): auto-reconnect with backoff
     // if the user still intends to be connected.
-    ref.read(coreActionProvider.notifier).scheduleReconnect();
+    ref
+        .read(coreActionProvider.notifier)
+        .markCrashDropped(wasRunning: wasRunning);
     super.onCrash(message);
   }
 

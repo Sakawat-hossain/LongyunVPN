@@ -355,7 +355,7 @@
   "socksPort": "Socksポート",
   "redirPort": "Redirポート",
   "tproxyPort": "Tproxyポート",
-  "portTip": "{label} は 1024 から 49151 の間でなければなりません",
+  "portTip": "{label} は 1024 から 65535 の間でなければなりません",
   "portConflictTip": "別のポートを入力してください",
   "import": "インポート",
   "importFile": "ファイルからインポート",
@@ -985,5 +985,11 @@
   "subscriptionCountdown": "プラン残り時間",
   "countdownDays": "日",
   "countdownHours": "時間",
-  "countdownMinutes": "分"
+  "countdownMinutes": "分",
+  "countdownSeconds": "秒",
+  "vpnDisclosureBodyDesktop": "LongyunVPN はプライバシーとセキュリティを確保するため、お使いのコンピューター上に暗号化されたプロキシまたは TUN トンネルを作成します。閲覧履歴の記録や広告目的のトラフィック誘導は行いません。",
+  "systemProxyDescDesktop": "OS のシステムプロキシを設定して LongyunVPN 経由で通信します",
+  "systemProxyFailed": "システムプロキシの有効化に失敗しました",
+  "invalidFormatTip": "形式が無効です",
+  "loopbackToolMissing": "ループバックツールが見つかりません"
 }

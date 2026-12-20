@@ -44,7 +44,10 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       fetchTrafficLogs: () async => const <XboardTrafficLog>[],
     );
     if (!mounted || extras.notices == null) return;
-    setState(() => _noticeCount = extras.notices!.length);
+    final seenIds = await preferences.getSeenNoticeIds();
+    if (!mounted) return;
+    final unread = extras.notices!.where((n) => !seenIds.contains(n.id)).length;
+    setState(() => _noticeCount = unread);
   }
 
   Future<void> _handleRestartCore() async {
@@ -106,12 +109,12 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
         : null;
 
     final trailingTools = <Widget>[
+      _ToolbarIconButton(
+        tooltip: l.language,
+        icon: Icons.translate_rounded,
+        onTap: () => showLanguagePickerSheet(context, ref),
+      ),
       if (system.isDesktop) ...[
-        _ToolbarIconButton(
-          tooltip: l.language,
-          icon: Icons.translate_rounded,
-          onTap: () => showLanguagePickerSheet(context, ref),
-        ),
         const SizedBox(width: 4),
         const _ToolbarSystemProxyToggle(),
         const SizedBox(width: 4),
@@ -122,15 +125,15 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
           icon: Icons.redeem_rounded,
           onTap: () => _pushPage(const GiftCardView()),
         ),
-      if (system.isDesktop) ...[
-        _ToolbarIconButton(
-          tooltip: l.theme,
-          icon: Icons.palette_outlined,
-          onTap: () => _pushPage(const ThemeView()),
-        ),
+      _ToolbarIconButton(
+        tooltip: l.theme,
+        icon: Icons.palette_outlined,
+        onTap: () => _pushPage(const ThemeView()),
+      ),
+      if (system.isDesktop)
         _ToolbarIconButton(
           tooltip: isDark ? l.light : l.dark,
-          icon: isDark ? Icons.dark_mode_outlined : Icons.wb_sunny_outlined,
+          icon: isDark ? Icons.wb_sunny_outlined : Icons.dark_mode_outlined,
           onTap: () {
             ref
                 .read(themeSettingProvider.notifier)
@@ -141,12 +144,19 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                 );
           },
         ),
-      ],
       _ToolbarIconButton(
         tooltip: l.announcements,
         icon: Icons.notifications_none_rounded,
         showBadge: _noticeCount > 0,
-        onTap: () => showNoticesSheet(context),
+        onTap: () async {
+          await showNoticesSheet(
+            context,
+            onNoticesRead: () {
+              if (mounted) setState(() => _noticeCount = 0);
+            },
+          );
+          if (mounted) await _loadNotices();
+        },
       ),
       if (system.isDesktop)
         _ToolbarIconButton(
@@ -318,7 +328,8 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                 child: LayoutBuilder(
                   builder: (_, constraints) {
                     final horizontalPad = isMobile ? 16.0 : 28.0;
-                    final minAnchoredHeight = 515.0 + floatingNavInset;
+                    final minAnchoredHeight =
+                        (isMobile ? 530.0 : 515.0) + floatingNavInset;
                     if (constraints.maxHeight >= minAnchoredHeight) {
                       return Padding(
                         padding: EdgeInsets.fromLTRB(

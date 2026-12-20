@@ -212,6 +212,177 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
     ];
     final metaPrefix = metaParts.join(' · ');
 
+    if (isMobile) {
+      final signalColor = (delay != null && delay > 0)
+          ? delayColor
+          : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.65);
+      return Container(
+        decoration: BoxDecoration(
+          color: isLight ? Colors.white : theme.colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: theme.colorScheme.outlineVariant.withValues(
+              alpha: isLight ? 0.45 : 0.3,
+            ),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.2),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => _openNodePicker(context, groups, activeGroup),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  CountryFlagBadge(nodeName: flagTarget, size: 42),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          primaryNodeTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15.5,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        GestureDetector(
+                          onTap: resolvedProxy == null
+                              ? null
+                              : () => proxyDelayTest(resolvedProxy!, testUrl),
+                          child: hasResolvedNode
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (protocolName != null &&
+                                        protocolName.isNotEmpty) ...[
+                                      Flexible(
+                                        child: Text(
+                                          protocolName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                        ),
+                                      ),
+                                      Text(
+                                        ' · ',
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ],
+                                    Icon(
+                                      Icons.signal_cellular_alt_rounded,
+                                      size: 14,
+                                      color: signalColor,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      delayText,
+                                      maxLines: 1,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: delayColor,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ],
+                                )
+                              : Text(
+                                  l.noNodeSelected,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Tooltip(
+                    message: l.refresh,
+                    child: Semantics(
+                      button: true,
+                      label: l.refresh,
+                      child: Material(
+                        color: theme.colorScheme.primary.withValues(
+                          alpha: isLight ? 0.10 : 0.20,
+                        ),
+                        shape: CircleBorder(
+                          side: BorderSide(
+                            color: theme.colorScheme.primary.withValues(
+                              alpha: isLight ? 0.16 : 0.30,
+                            ),
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: _refreshing ? null : _refreshSubscription,
+                          customBorder: const CircleBorder(),
+                          child: SizedBox.square(
+                            dimension: 38,
+                            child: Center(
+                              child: _refreshing
+                                  ? SizedBox.square(
+                                      dimension: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.refresh_rounded,
+                                      size: 19,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 22,
+                    color: theme.colorScheme.onSurfaceVariant.withValues(
+                      alpha: 0.65,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(

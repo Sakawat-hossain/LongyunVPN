@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"sync"
+	"time"
 )
 
 var (
@@ -58,30 +59,50 @@ func readFrame(r io.Reader) ([]byte, error) {
 }
 
 func send(data []byte) {
+	connMu.Lock()
+	defer connMu.Unlock()
 	if conn == nil {
 		logError("send conn nil")
 		return
 	}
-	connMu.Lock()
-	defer connMu.Unlock()
 	if err := writeFrame(conn, data); err != nil {
 		logError("server write error: %v", err)
 	}
 }
 
 func startServer(arg string) {
+	var c io.ReadWriteCloser
 	var err error
-	conn, err = dial(arg)
+	const maxDialAttempts = 25
+	for attempt := 1; attempt <= maxDialAttempts; attempt++ {
+		c, err = dial(arg)
+		if err == nil {
+			break
+		}
+		if attempt < maxDialAttempts {
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
 	if err != nil {
-		panic(err.Error())
+		logError("server dial failed after %d attempts: %v", maxDialAttempts, err)
+		return
 	}
 
-	defer func(conn io.Closer) {
-		_ = conn.Close()
-	}(conn)
+	connMu.Lock()
+	conn = c
+	connMu.Unlock()
+
+	defer func() {
+		connMu.Lock()
+		if conn == c {
+			conn = nil
+		}
+		connMu.Unlock()
+		_ = c.Close()
+	}()
 
 	for {
-		data, err := readFrame(conn)
+		data, err := readFrame(c)
 		if err != nil {
 			if err != io.EOF {
 				logError("server read error: %v", err)

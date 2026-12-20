@@ -77,7 +77,8 @@ class Utils {
 
   String getTimeDifference(DateTime dateTime) {
     final currentDateTime = DateTime.now();
-    final difference = currentDateTime.difference(dateTime);
+    final rawDiff = currentDateTime.difference(dateTime);
+    final difference = rawDiff.isNegative ? Duration.zero : rawDiff;
     final inHours = difference.inHours;
     final inMinutes = difference.inMinutes;
     final inSeconds = difference.inSeconds;
@@ -86,7 +87,7 @@ class Utils {
   }
 
   String getTimeText(int? timeStamp) {
-    if (timeStamp == null) {
+    if (timeStamp == null || timeStamp <= 0) {
       return '00:00:00';
     }
     final diff = timeStamp / 1000;
@@ -157,30 +158,36 @@ class Utils {
   }
 
   int compareVersions(String version1, String version2) {
-    final List<String> v1 = version1.split('+')[0].split('.');
-    final List<String> v2 = version2.split('+')[0].split('.');
-    final int major1 = int.parse(v1[0]);
-    final int major2 = int.parse(v2[0]);
-    if (major1 != major2) {
-      return major1.compareTo(major2);
+    final v1 = _ParsedVersion.parse(version1);
+    final v2 = _ParsedVersion.parse(version2);
+    final maxCoreLen = max(v1.core.length, v2.core.length);
+    for (var i = 0; i < maxCoreLen; i++) {
+      final a = i < v1.core.length ? v1.core[i] : 0;
+      final b = i < v2.core.length ? v2.core[i] : 0;
+      if (a != b) return a.compareTo(b);
     }
-    final int minor1 = v1.length > 1 ? int.parse(v1[1]) : 0;
-    final int minor2 = v2.length > 1 ? int.parse(v2[1]) : 0;
-    if (minor1 != minor2) {
-      return minor1.compareTo(minor2);
+    if (v1.preRelease.isEmpty && v2.preRelease.isNotEmpty) return 1;
+    if (v1.preRelease.isNotEmpty && v2.preRelease.isEmpty) return -1;
+    final maxPreLen = max(v1.preRelease.length, v2.preRelease.length);
+    for (var i = 0; i < maxPreLen; i++) {
+      if (i >= v1.preRelease.length) return -1;
+      if (i >= v2.preRelease.length) return 1;
+      final p1 = v1.preRelease[i];
+      final p2 = v2.preRelease[i];
+      if (p1 == p2) continue;
+      final n1 = int.tryParse(p1);
+      final n2 = int.tryParse(p2);
+      if (n1 != null && n2 != null) return n1.compareTo(n2);
+      if (n1 != null) return -1;
+      if (n2 != null) return 1;
+      return p1.compareTo(p2);
     }
-    final int patch1 = v1.length > 2 ? int.parse(v1[2]) : 0;
-    final int patch2 = v2.length > 2 ? int.parse(v2[2]) : 0;
-    if (patch1 != patch2) {
-      return patch1.compareTo(patch2);
+    final b1 = v1.build == null ? null : int.tryParse(v1.build!);
+    final b2 = v2.build == null ? null : int.tryParse(v2.build!);
+    if (b1 != null && b2 != null) {
+      return b1.compareTo(b2);
     }
-    final int build1 = version1.contains('+')
-        ? int.parse(version1.split('+')[1])
-        : 0;
-    final int build2 = version2.contains('+')
-        ? int.parse(version2.split('+')[1])
-        : 0;
-    return build1.compareTo(build2);
+    return 0;
   }
 
   // String getPinyin(String value) {
@@ -226,12 +233,35 @@ class Utils {
   }
 
   List<String> parseReleaseBody(String? body) {
-    if (body == null) return [];
-    const pattern = r'- \s*(.*)';
-    final regex = RegExp(pattern);
-    return regex
-        .allMatches(body)
-        .map((match) => match.group(1) ?? '')
+    if (body == null || body.trim().isEmpty) return [];
+    final htmlBoundary = RegExp(
+      r'^\s*<(?:div|table)\b',
+      caseSensitive: false,
+      multiLine: true,
+    ).firstMatch(body);
+    final section = htmlBoundary == null
+        ? body
+        : body.substring(0, htmlBoundary.start);
+    final bulletRegex = RegExp(r'^\s*[-*]\s+(.+)$', multiLine: true);
+    final linkRegex = RegExp(r'\[([^\]]+)\]\([^\)]+\)');
+    final boldItalicRegex = RegExp(r'(\*\*|__)(.*?)\1');
+    final inlineCodeRegex = RegExp(r'`([^`]+)`');
+    final whitespaceRegex = RegExp(r'\s+');
+    return bulletRegex
+        .allMatches(section)
+        .map((match) {
+          var line = match.group(1) ?? '';
+          line = line.replaceAllMapped(linkRegex, (m) => m.group(1) ?? '');
+          line = line.replaceAllMapped(
+            boldItalicRegex,
+            (m) => m.group(2) ?? '',
+          );
+          line = line.replaceAllMapped(
+            inlineCodeRegex,
+            (m) => m.group(1) ?? '',
+          );
+          return line.replaceAll(whitespaceRegex, ' ').trim();
+        })
         .where((item) => item.isNotEmpty)
         .toList();
   }
@@ -367,6 +397,61 @@ class Utils {
     }
 
     return hash;
+  }
+}
+
+class _ParsedVersion {
+  final List<int> core;
+  final List<String> preRelease;
+  final String? build;
+
+  const _ParsedVersion({
+    required this.core,
+    required this.preRelease,
+    required this.build,
+  });
+
+  factory _ParsedVersion.parse(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      throw FormatException('Invalid version: $raw');
+    }
+    final withoutPrefix = trimmed.replaceFirst(RegExp(r'^[vV]'), '');
+    if (withoutPrefix.isEmpty) {
+      throw FormatException('Invalid version: $raw');
+    }
+    final plusIdx = withoutPrefix.indexOf('+');
+    final coreAndPre = plusIdx >= 0
+        ? withoutPrefix.substring(0, plusIdx)
+        : withoutPrefix;
+    final build = plusIdx >= 0 ? withoutPrefix.substring(plusIdx + 1) : null;
+
+    final dashIdx = coreAndPre.indexOf('-');
+    final coreStr = dashIdx >= 0 ? coreAndPre.substring(0, dashIdx) : coreAndPre;
+    final preStr = dashIdx >= 0 ? coreAndPre.substring(dashIdx + 1) : null;
+
+    if (coreStr.isEmpty) {
+      throw FormatException('Invalid version: $raw');
+    }
+    final coreParts = <int>[];
+    for (final segment in coreStr.split('.')) {
+      final parsed = int.tryParse(segment);
+      if (parsed == null || parsed < 0) {
+        throw FormatException('Invalid version: $raw');
+      }
+      coreParts.add(parsed);
+    }
+    if (coreParts.isEmpty) {
+      throw FormatException('Invalid version: $raw');
+    }
+    final preParts = (preStr == null || preStr.isEmpty)
+        ? const <String>[]
+        : preStr.split('.').where((s) => s.isNotEmpty).toList();
+    return _ParsedVersion(
+      core: coreParts,
+      preRelease: preParts,
+      build: (build != null && build.isNotEmpty) ? build : null,
+    );
   }
 }
 

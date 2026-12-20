@@ -355,7 +355,7 @@
   "socksPort": "Socks পোর্ট",
   "redirPort": "Redir পোর্ট",
   "tproxyPort": "Tproxy পোর্ট",
-  "portTip": "{label} অবশ্যই 1024 এবং 49151-এর মধ্যে হতে হবে",
+  "portTip": "{label} অবশ্যই 1024 এবং 65535-এর মধ্যে হতে হবে",
   "portConflictTip": "অনুগ্রহ করে ভিন্ন একটি পোর্ট লিখুন",
   "import": "আমদানি",
   "importFile": "ফাইল থেকে আমদানি",
@@ -985,5 +985,11 @@
   "subscriptionCountdown": "সাবস্ক্রিপশন কাউন্টডাউন",
   "countdownDays": "দিন",
   "countdownHours": "ঘণ্টা",
-  "countdownMinutes": "মিনিট"
+  "countdownMinutes": "মিনিট",
+  "countdownSeconds": "সেকেন্ড",
+  "vpnDisclosureBodyDesktop": "LongyunVPN ব্যক্তিগত ও নিরাপদ ইন্টারনেট সংযোগের জন্য আপনার কম্পিউটারে এনক্রিপ্টেড প্রক্সি বা TUN টানেল তৈরি করে। আমরা আপনার ব্রাউজিং ইতিহাস সংরক্ষণ করি না বা বিজ্ঞাপনের জন্য ট্র্যাফিক রিডাইরেক্ট করি না।",
+  "systemProxyDescDesktop": "LongyunVPN-এর মাধ্যমে ট্র্যাফিক রুট করতে OS সিস্টেম প্রক্সি কনফিগার করুন",
+  "systemProxyFailed": "সিস্টেম প্রক্সি চালু করা যায়নি",
+  "invalidFormatTip": "অবৈধ ফরম্যাট",
+  "loopbackToolMissing": "লুপব্যাক ইউটিলিটি পাওয়া যায়নি"
 }

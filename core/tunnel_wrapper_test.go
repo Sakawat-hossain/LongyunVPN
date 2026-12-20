@@ -1,8 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"net"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/metacubex/mihomo/constant"
@@ -118,4 +121,111 @@ func TestActiveTunnelImplementsProviderTunnel(t *testing.T) {
 	_ = pt.RuleProviders()
 	_ = pt.RuleUpdateCallback()
 	_ = activeTunnel.(*quicFilterTunnel).Proxies()
+}
+
+func TestActiveTunnelIPv6LeakBlock(t *testing.T) {
+	tests := []struct {
+		name     string
+		ipv6On   bool
+		dstIP    string
+		dstPort  uint16
+		wantDrop bool
+	}{
+		{name: "blocks public IPv6 UDP when ipv6 disabled", ipv6On: false, dstIP: "2606:4700:4700::1111", dstPort: 443, wantDrop: true},
+		{name: "allows public IPv6 UDP when ipv6 enabled", ipv6On: true, dstIP: "2606:4700:4700::1111", dstPort: 443, wantDrop: false},
+		{name: "allows IPv6 DNS port 53 when ipv6 disabled", ipv6On: false, dstIP: "2606:4700:4700::1111", dstPort: 53, wantDrop: false},
+		{name: "allows link-local IPv6 when ipv6 disabled", ipv6On: false, dstIP: "fe80::1", dstPort: 443, wantDrop: false},
+		{name: "allows IPv4-mapped IPv6 when ipv6 disabled", ipv6On: false, dstIP: "::ffff:1.1.1.1", dstPort: 443, wantDrop: false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			inner := &fakeTunnel{}
+			wrapper := &quicFilterTunnel{
+				inner:         inner,
+				modeFn:        func() tunnel.TunnelMode { return tunnel.Rule },
+				enabledFn:     func() bool { return false },
+				ipv6EnabledFn: func() bool { return tc.ipv6On },
+			}
+			pkt := &fakeUDPPacket{}
+			wrapper.HandleUDPPacket(pkt, &constant.Metadata{
+				DstIP:   netip.MustParseAddr(tc.dstIP),
+				DstPort: tc.dstPort,
+			})
+			if pkt.dropped != tc.wantDrop {
+				t.Fatalf("dropped=%v, want %v", pkt.dropped, tc.wantDrop)
+			}
+		})
+	}
+}
+
+func TestHandleValidateConfigMissingFile(t *testing.T) {
+	msg := handleValidateConfig("Z:/does-not-exist-longyun-config.yaml")
+	if msg == "" {
+		t.Fatal("handleValidateConfig() = empty string for missing file, want error message")
+	}
+}
+
+func TestHandleChangeProxyOutsideLock(t *testing.T) {
+	var got string
+	handleChangeProxy(`{"group-name":"__missing__","proxy-name":"x"}`, func(res string) {
+		// Re-acquiring runLock inside callback proves handleChangeProxy released it first.
+		runLock.Lock()
+		runLock.Unlock()
+		got = res
+	})
+	if got == "" {
+		t.Fatal("expected error for missing group")
+	}
+}
+
+func TestHomeDirLockAndPathConfinement(t *testing.T) {
+	// Save & restore global state so test stays isolated.
+	prevLocked := homeDirLocked.Load()
+	prevDir := lockedHomeDir
+	prevHome := constant.Path.HomeDir()
+	prevInit := isInit.Load()
+	t.Cleanup(func() {
+		homeDirLocked.Store(prevLocked)
+		lockedHomeDir = prevDir
+		constant.SetHomeDir(prevHome)
+		isInit.Store(prevInit)
+	})
+
+	homeA := t.TempDir()
+	homeB := t.TempDir()
+	homeDirLocked.Store(false)
+	lockedHomeDir = ""
+
+	initA, _ := json.Marshal(InitParams{HomeDir: homeA, Version: 1})
+	if !handleInitClash(string(initA)) {
+		t.Fatal("expected initial handleInitClash to succeed")
+	}
+	initB, _ := json.Marshal(InitParams{HomeDir: homeB, Version: 1})
+	if handleInitClash(string(initB)) {
+		t.Fatal("expected handleInitClash to refuse changing locked HomeDir")
+	}
+
+	// File inside homeA resolves cleanly.
+	inside := filepath.Join(homeA, "cfg.yaml")
+	if err := os.WriteFile(inside, []byte("port: 7890\n"), 0o600); err != nil {
+		t.Fatalf("write inside file: %v", err)
+	}
+	if _, err := resolveConfinedPath(inside, false); err != nil {
+		t.Fatalf("resolveConfinedPath(inside) unexpected err: %v", err)
+	}
+
+	// File outside homeA is rejected.
+	outside := filepath.Join(homeB, "secret.yaml")
+	if err := os.WriteFile(outside, []byte("port: 7890\n"), 0o600); err != nil {
+		t.Fatalf("write outside file: %v", err)
+	}
+	if _, err := resolveConfinedPath(outside, false); err == nil {
+		t.Fatal("expected resolveConfinedPath to reject file outside HomeDir")
+	}
+	if msg := handleValidateConfig(outside); msg == "" {
+		t.Fatal("expected handleValidateConfig to reject file outside HomeDir")
+	}
+	if _, err := handleGetConfig(outside); err == nil {
+		t.Fatal("expected handleGetConfig to reject file outside HomeDir")
+	}
 }

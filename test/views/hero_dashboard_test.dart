@@ -35,7 +35,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 class _FakeSetupAction extends SetupAction {
   @override
-  void changeMode(Mode mode) {
+  Future<void> changeMode(Mode mode) async {
     ref
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: mode));
@@ -47,7 +47,7 @@ class _NoopAuthNotifier extends AuthNotifier {
   AuthState build() => const AuthState(status: AuthStatus.loggedIn);
 
   @override
-  Future<void> refresh() async {}
+  Future<bool> refresh() async => true;
 }
 
 Widget _wrapWithApp(Widget child, {List<dynamic> overrides = const []}) {
@@ -144,7 +144,7 @@ void main() {
     expect(container.read(patchClashConfigProvider).tun.enable, isTrue);
   });
 
-  testWidgets('HeroModeBar enabling TUN turns System Proxy off on desktop', (
+  testWidgets('HeroModeBar enabling TUN keeps System Proxy enabled on desktop', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -168,7 +168,7 @@ void main() {
     await tester.pump();
 
     expect(container.read(patchClashConfigProvider).tun.enable, isTrue);
-    expect(container.read(networkSettingProvider).systemProxy, isFalse);
+    expect(container.read(networkSettingProvider).systemProxy, isTrue);
   });
 
   testWidgets('HeroSpeedCards renders Download Speed and Upload Speed cards', (
@@ -493,7 +493,7 @@ void main() {
   });
 
   testWidgets(
-    'HeroNodeCard at phone width shows server name, protocol with ping, and stacked action pills',
+    'HeroNodeCard at phone width renders Option A single-row card with signal ping, circular refresh, and chevron',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 640));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -538,23 +538,25 @@ void main() {
 
       expect(find.text(nodeName), findsOneWidget);
       expect(find.text('GLOBAL'), findsNothing);
-      expect(find.textContaining('Reality · 48 ms'), findsOneWidget);
-      expect(find.text('Refresh'), findsOneWidget);
-      expect(find.text('Switch Node'), findsOneWidget);
-      expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
+      expect(find.text('Reality'), findsOneWidget);
+      expect(find.byIcon(Icons.signal_cellular_alt_rounded), findsOneWidget);
+      expect(find.text('48 ms'), findsOneWidget);
+      expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(find.text('Switch Node'), findsNothing);
 
-      final refreshBtn = tester.getRect(find.byType(FilledButton).at(0));
-      final switchBtn = tester.getRect(find.byType(FilledButton).at(1));
-      expect(refreshBtn.height, greaterThanOrEqualTo(34));
-      expect(switchBtn.height, greaterThanOrEqualTo(34));
-      final refreshRect = tester.getRect(find.text('Refresh'));
-      final switchRect = tester.getRect(find.text('Switch Node'));
-      expect(refreshRect.bottom, lessThan(switchRect.top));
+      final refreshRect = tester.getRect(find.byIcon(Icons.refresh_rounded));
+      final chevronRect = tester.getRect(
+        find.byIcon(Icons.chevron_right_rounded),
+      );
+      expect(refreshRect.center.dy, closeTo(chevronRect.center.dy, 2.0));
+      expect(refreshRect.right, lessThan(chevronRect.left));
     },
   );
 
   testWidgets(
-    'HeroSpeedCards at phone width renders side-by-side cards with sparklines cleanly',
+    'HeroSpeedCards at phone width renders side-by-side 3-layer cards with full-width sparklines cleanly',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 640));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -565,6 +567,7 @@ void main() {
             padding: EdgeInsets.all(16),
             child: HeroSpeedCards(),
           ),
+          overrides: [isMobileViewProvider.overrideWith((_) => true)],
         ),
       );
       await tester.pump();
@@ -575,6 +578,12 @@ void main() {
       expect(downRect.top, closeTo(upRect.top, 2.0));
       expect(downRect.right, lessThan(upRect.left));
       expect(find.byType(LineChart), findsNWidgets(2));
+
+      final downSpeedRect = tester.getRect(find.text('0B/s').first);
+      final downChartRect = tester.getRect(find.byType(LineChart).first);
+      expect(downSpeedRect.top, greaterThan(downRect.bottom));
+      expect(downChartRect.top, greaterThan(downSpeedRect.bottom));
+      expect(downChartRect.width, greaterThan(110));
     },
   );
 
@@ -803,7 +812,7 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.tap(find.text('Switch Node'));
+      await tester.tap(find.text('KR 韩国L02 | x2'));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);

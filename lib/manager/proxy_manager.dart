@@ -1,10 +1,9 @@
-import 'dart:io';
-
-import 'package:longyunvpn/common/proxy.dart';
-import 'package:longyunvpn/common/print.dart';
+import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/models.dart';
+import 'package:longyunvpn/providers/config.dart';
 import 'package:longyunvpn/providers/state.dart';
+import 'package:longyunvpn/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -35,6 +34,12 @@ class _ProxyManagerState extends ConsumerState<ProxyManager> {
     }
     if (result == false) {
       commonPrint.log('update system proxy failed', logLevel: LogLevel.warning);
+      if (isStart && systemProxy && mounted) {
+        ref
+            .read(networkSettingProvider.notifier)
+            .update((state) => state.copyWith(systemProxy: false));
+        globalState.showNotifier(currentAppLocalizations.systemProxyFailed);
+      }
     }
   }
 
@@ -54,9 +59,6 @@ class _ProxyManagerState extends ConsumerState<ProxyManager> {
     super.initState();
     ref.listenManual(proxyStateProvider, (prev, next) {
       if (prev != next) {
-        if (prev == null && !next.isStart && !Platform.isWindows) {
-          return;
-        }
         _scheduleUpdateProxy(next);
       }
     }, fireImmediately: true);

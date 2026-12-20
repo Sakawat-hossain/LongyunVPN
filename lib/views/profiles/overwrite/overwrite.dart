@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'custom/custom.dart';
-import 'script.dart';
 import 'standard.dart';
 
 class OverwriteView extends ConsumerStatefulWidget {
@@ -81,6 +80,12 @@ class _Title extends ConsumerWidget {
     final appLocalizations = context.appLocalizations;
     final profileId = ProfileIdProvider.of(context)!.profileId;
     final overwriteType = ref.watch(overwriteTypeProvider(profileId));
+  final visibleTypes = OverwriteType.values
+      .where((type) => type != OverwriteType.script)
+      .toList();
+  final effectiveType = overwriteType == OverwriteType.script
+      ? OverwriteType.standard
+      : overwriteType;
     return SliverToBoxAdapter(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -92,9 +97,9 @@ class _Title extends ConsumerWidget {
             child: Wrap(
               spacing: 16,
               children: [
-                for (final type in OverwriteType.values)
+                for (final type in visibleTypes)
                   CommonCard(
-                    isSelected: overwriteType == type,
+                    isSelected: effectiveType == type,
                     onPressed: () {
                       _handleChangeType(ref, profileId, type);
                     },
@@ -118,7 +123,7 @@ class _Title extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              _getDesc(context, overwriteType),
+              _getDesc(context, effectiveType),
               style: context.textTheme.bodySmall?.copyWith(
                 color: context.colorScheme.onSurfaceVariant.opacity80,
               ),
@@ -140,7 +145,7 @@ class _Content extends ConsumerWidget {
     ref.listen(clashConfigProvider(profileId), (_, _) {});
     return switch (overwriteType) {
       OverwriteType.standard => const StandardContent(),
-      OverwriteType.script => const ScriptContent(),
+      OverwriteType.script => const StandardContent(),
       OverwriteType.custom => const CustomContent(),
     };
   }

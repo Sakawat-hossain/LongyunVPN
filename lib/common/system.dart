@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart';
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/plugins/app.dart';
@@ -66,11 +69,6 @@ class System {
           return true;
         }
       } catch (_) {}
-      final result = await Process.run('stat', ['-c', '%U:%G %A', corePath]);
-      final output = result.stdout.toString().trim();
-      if (output.startsWith('root:') && output.contains('rws')) {
-        return true;
-      }
       return false;
     }
     return true;
@@ -82,6 +80,43 @@ class System {
 
   static String _appleScriptStringEscape(String value) {
     return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+  }
+
+  /// Stages `LongyunCore` from a read-only Linux AppImage mount into a stable
+  /// per-user path so POSIX capabilities (`setcap`) persist across launches.
+  Future<bool> ensureStagedLinuxCore() async {
+    if (!Platform.isLinux) return true;
+    final targetPath = appPath.corePath;
+    final bundledPath = appPath.bundledCorePath;
+    if (targetPath == bundledPath) return true;
+    try {
+      final bundledFile = File(bundledPath);
+      if (!bundledFile.existsSync()) return false;
+      final targetFile = File(targetPath);
+      final bundledDigest = await sha256.bind(bundledFile.openRead()).first;
+      if (targetFile.existsSync()) {
+        final existingDigest = await sha256.bind(targetFile.openRead()).first;
+        if (existingDigest == bundledDigest) {
+          return true;
+        }
+      }
+      await targetFile.parent.create(recursive: true);
+      final tmpFile = File('$targetPath.$pid.tmp');
+      await bundledFile.copy(tmpFile.path);
+      final chmod = await Process.run('chmod', ['0755', tmpFile.path]);
+      if (chmod.exitCode != 0) {
+        await tmpFile.safeDelete();
+        return false;
+      }
+      await tmpFile.rename(targetPath);
+      return true;
+    } catch (e) {
+      commonPrint.log(
+        'ensureStagedLinuxCore failed: $e',
+        logLevel: LogLevel.warning,
+      );
+      return false;
+    }
   }
 
   Future<AuthorizeCode> authorizeCore() async {
@@ -115,33 +150,22 @@ class System {
       }
       return AuthorizeCode.success;
     } else if (Platform.isLinux) {
-      // Elevate via pkexec (polkit): the system's own authentication agent
-      // prompts for the password, so the app never sees it or places it on a
-      // command line. The previous `echo $pw | sudo -S …` exposed the password
-      // in the shell's argv (readable via /proc by other local users).
-      // Prefer POSIX capabilities (`setcap`) so LongyunCore isn't SUID-root;
-      // fall back to group-restricted SUID (`04750`) if setcap isn't available.
-      final escapedCorePath = _shellEscape(appPath.corePath);
+      // Elevate via pkexec (polkit) with POSIX capabilities ONLY — never fall
+      // back to SUID-root.
+      if (!await ensureStagedLinuxCore()) {
+        return AuthorizeCode.error;
+      }
       try {
-        // Resolve the unprivileged user's numeric GID before entering pkexec,
-        // because `$(id -gn)` inside pkexec evaluates as root.
-        final gidResult = await Process.run('id', ['-g']);
-        final callerGid = gidResult.stdout.toString().trim();
-        final fallbackChmod = RegExp(r'^\d+$').hasMatch(callerGid)
-            ? '(chown root:$callerGid $escapedCorePath && chmod 4750 $escapedCorePath)'
-            : '(chown root:root $escapedCorePath && chmod 4755 $escapedCorePath)';
         final result = await Process.run('pkexec', [
-          'sh',
-          '-c',
-          'setcap cap_net_admin,cap_net_bind_service+ep $escapedCorePath 2>/dev/null || '
-              '$fallbackChmod',
+          'setcap',
+          'cap_net_admin,cap_net_bind_service+ep',
+          appPath.corePath,
         ]);
         if (result.exitCode != 0) {
           return AuthorizeCode.error;
         }
         return AuthorizeCode.success;
       } on ProcessException {
-        // pkexec/polkit not installed on this system.
         return AuthorizeCode.error;
       }
     }
@@ -177,7 +201,7 @@ class Windows {
     return _instance!;
   }
 
-  bool runas(String command, String arguments) {
+  int runasResult(String command, String arguments) {
     final commandPtr = command.toNativeUtf16();
     final argumentsPtr = arguments.toNativeUtf16();
     final operationPtr = 'runas'.toNativeUtf16();
@@ -220,10 +244,11 @@ class Windows {
       logLevel: LogLevel.warning,
     );
 
-    if (result <= 32) {
-      return false;
-    }
-    return true;
+    return result;
+  }
+
+  bool runas(String command, String arguments) {
+    return runasResult(command, arguments) > 32;
   }
 
   // Future<void> _killProcess(int port) async {
@@ -241,12 +266,75 @@ class Windows {
   //   }
   // }
 
+  /// Builds a PowerShell script that replaces any stale helper service and
+  /// registers [helperPath] with a properly quoted `BinaryPathName`.
+  ///
+  /// Returns null if [helperPath] is empty or contains characters unsafe in a
+  /// Windows service image path.
+  @visibleForTesting
+  static String? buildRegisterServicePowerShell(String helperPath) {
+    final trimmed = helperPath.trim();
+    if (trimmed.isEmpty ||
+        trimmed.contains('"') ||
+        trimmed.contains('\r') ||
+        trimmed.contains('\n') ||
+        trimmed.contains('\x00')) {
+      return null;
+    }
+    final psQuoted = trimmed.replaceAll("'", "''");
+    return '''
+\$ErrorActionPreference = 'Continue'
+\$helper = '$psQuoted'
+foreach (\$svcName in @('$legacyHelperService', '$appHelperService')) {
+  sc.exe stop \$svcName | Out-Null
+  for (\$i = 0; \$i -lt 10; \$i++) {
+    \$q = sc.exe query \$svcName 2>&1 | Out-String
+    if (\$LASTEXITCODE -eq 1060 -or \$q -match 'STOPPED') { break }
+    Start-Sleep -Milliseconds 300
+  }
+  sc.exe delete \$svcName | Out-Null
+}
+Stop-Process -Name '$legacyHelperService' -Force -ErrorAction SilentlyContinue
+Stop-Process -Name '$appHelperService' -Force -ErrorAction SilentlyContinue
+\$ErrorActionPreference = 'Stop'
+New-Service -Name '$appHelperService' -BinaryPathName ('"' + \$helper + '"') -StartupType Automatic | Out-Null
+Start-Service -Name '$appHelperService'
+''';
+  }
+
+  static String _encodePowerShellCommand(String script) {
+    final units = script.codeUnits;
+    final bytes = Uint8List(units.length * 2);
+    final bd = ByteData.sublistView(bytes);
+    for (var i = 0; i < units.length; i++) {
+      bd.setUint16(i * 2, units[i], Endian.little);
+    }
+    return base64Encode(bytes);
+  }
+
   Future<WindowsHelperServiceStatus> checkService() async {
-    // final qcResult = await Process.run('sc', ['qc', appHelperService]);
-    // final qcOutput = qcResult.stdout.toString();
-    // if (qcResult.exitCode != 0 || !qcOutput.contains(appPath.helperPath)) {
-    //   return WindowsHelperServiceStatus.none;
-    // }
+    final qcResult = await Process.run('sc', ['qc', appHelperService]);
+    if (qcResult.exitCode != 0) {
+      return WindowsHelperServiceStatus.none;
+    }
+    final qcOutput = qcResult.stdout.toString();
+    final match = RegExp(
+      r'BINARY_PATH_NAME\s*:\s*(.+)',
+      caseSensitive: false,
+    ).firstMatch(qcOutput);
+    if (match == null) {
+      return WindowsHelperServiceStatus.presence;
+    }
+    var registeredPath = match.group(1)!.trim();
+    if (registeredPath.startsWith('"') &&
+        registeredPath.endsWith('"') &&
+        registeredPath.length >= 2) {
+      registeredPath = registeredPath.substring(1, registeredPath.length - 1);
+    }
+    if (normalize(registeredPath).toLowerCase() !=
+        normalize(appPath.helperPath).toLowerCase()) {
+      return WindowsHelperServiceStatus.presence;
+    }
     final result = await Process.run('sc', ['query', appHelperService]);
     if (result.exitCode != 0) {
       return WindowsHelperServiceStatus.none;
@@ -265,47 +353,28 @@ class Windows {
       return true;
     }
 
-    final command = [
-      '/c',
-      // Upgrade path: always remove any pre-rebrand FlClash-named service left by
-      // an older install so it doesn't linger as a dead service. `&` (not `&&`)
-      // so a missing legacy service doesn't abort the rest of the chain.
-      'taskkill',
-      '/F',
-      '/IM',
-      '$legacyHelperService.exe',
-      '&',
-      'sc',
-      'stop',
-      legacyHelperService,
-      '&',
-      'sc',
-      'delete',
-      legacyHelperService,
-      '&',
-      if (status == WindowsHelperServiceStatus.presence) ...[
-        'taskkill',
-        '/F',
-        '/IM',
-        '$appHelperService.exe',
-        '&',
-        'sc',
-        'delete',
-        appHelperService,
-        '&',
-      ],
-      'sc',
-      'create',
-      appHelperService,
-      'binPath= "${appPath.helperPath}"',
-      'start= auto',
-      '&&',
-      'sc',
-      'start',
-      appHelperService,
-    ].join(' ');
+    final helperPath = appPath.helperPath;
+    if (!File(helperPath).existsSync()) {
+      commonPrint.log(
+        'registerService: helper binary missing at $helperPath',
+        logLevel: LogLevel.warning,
+      );
+      return false;
+    }
 
-    final res = runas('cmd.exe', command);
+    final script = buildRegisterServicePowerShell(helperPath);
+    if (script == null) {
+      commonPrint.log(
+        'registerService: invalid helper path',
+        logLevel: LogLevel.warning,
+      );
+      return false;
+    }
+    final encoded = _encodePowerShellCommand(script);
+    final res = runas(
+      'powershell.exe',
+      '-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand $encoded',
+    );
 
     await Future.delayed(const Duration(milliseconds: 300));
     final retryStatus = await retry(
@@ -316,61 +385,6 @@ class Windows {
     );
     return res && retryStatus == WindowsHelperServiceStatus.running;
   }
-
-  Future<bool> registerTask(String appName) async {
-    final taskXml =
-        '''
-<?xml version="1.0" encoding="UTF-16"?>
-<Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <Principals>
-    <Principal id="Author">
-      <LogonType>InteractiveToken</LogonType>
-      <RunLevel>HighestAvailable</RunLevel>
-    </Principal>
-  </Principals>
-  <Triggers>
-    <LogonTrigger/>
-  </Triggers>
-  <Settings>
-    <MultipleInstancesPolicy>Parallel</MultipleInstancesPolicy>
-    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
-    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
-    <AllowHardTerminate>false</AllowHardTerminate>
-    <StartWhenAvailable>false</StartWhenAvailable>
-    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
-    <IdleSettings>
-      <StopOnIdleEnd>false</StopOnIdleEnd>
-      <RestartOnIdle>false</RestartOnIdle>
-    </IdleSettings>
-    <AllowStartOnDemand>true</AllowStartOnDemand>
-    <Enabled>true</Enabled>
-    <Hidden>false</Hidden>
-    <RunOnlyIfIdle>false</RunOnlyIfIdle>
-    <WakeToRun>false</WakeToRun>
-    <ExecutionTimeLimit>PT72H</ExecutionTimeLimit>
-    <Priority>7</Priority>
-  </Settings>
-  <Actions Context="Author">
-    <Exec>
-      <Command>"${Platform.resolvedExecutable}"</Command>
-    </Exec>
-  </Actions>
-</Task>''';
-    final taskPath = join(await appPath.tempPath, 'task.xml');
-    await File(taskPath).create(recursive: true);
-    await File(
-      taskPath,
-    ).writeAsBytes(taskXml.encodeUtf16LeWithBom, flush: true);
-    final commandLine = [
-      '/Create',
-      '/TN',
-      appName,
-      '/XML',
-      '%s',
-      '/F',
-    ].join(' ');
-    return runas('schtasks', commandLine.replaceFirst('%s', taskPath));
-  }
 }
 
 final windows = system.isWindows ? Windows() : null;
@@ -380,6 +394,7 @@ class MacOS {
 
   List<String>? originDns;
   String? _activeDnsServiceName;
+  Future<void> _dnsUpdateChain = Future.value();
 
   MacOS._internal();
 
@@ -405,7 +420,7 @@ class MacOS {
     final serviceResultOutput = serviceResult.stdout.toString();
     final currentService = serviceResultOutput
         .split('\n\n')
-        .firstWhere((s) => s.contains('Device: $device'), orElse: () => '');
+        .firstWhere((s) => s.contains('Device: $device)'), orElse: () => '');
     if (currentService.isEmpty) {
       return null;
     }
@@ -426,71 +441,138 @@ class MacOS {
     return serviceName.isEmpty ? null : serviceName;
   }
 
+  Future<List<String>?> _getDnsForService(String serviceName) async {
+    final result = await Process.run('networksetup', [
+      '-getdnsservers',
+      serviceName,
+    ]);
+    if (result.exitCode != 0) {
+      return null;
+    }
+    final output = result.stdout.toString().trim();
+    if (output.startsWith("There aren't any DNS Servers set on")) {
+      return [];
+    }
+    return output
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
   Future<List<String>?> get systemDns async {
     final deviceServiceName = await defaultServiceName;
     if (deviceServiceName == null) {
       return null;
     }
-    final result = await Process.run('networksetup', [
-      '-getdnsservers',
-      deviceServiceName,
-    ]);
-    final output = result.stdout.toString().trim();
-    if (output.startsWith("There aren't any DNS Servers set on")) {
-      originDns = [];
-    } else {
-      originDns = output
-          .split('\n')
-          .map((e) => e.trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
+    final dns = await _getDnsForService(deviceServiceName);
+    if (dns != null) {
+      originDns = dns;
     }
-    return originDns;
+    return dns;
   }
 
-  Future<void> updateDns(bool restore) async {
-    final serviceName = restore
-        ? (_activeDnsServiceName ?? await defaultServiceName)
-        : await defaultServiceName;
+  static String deriveTunDnsServer(String? fakeIpRange) {
+    const fallback = '198.18.0.2';
+    if (fakeIpRange == null || fakeIpRange.trim().isEmpty) return fallback;
+    final ipPart = fakeIpRange.split('/').first.trim();
+    final octets = ipPart.split('.');
+    if (octets.length != 4) return fallback;
+    final a = int.tryParse(octets[0]);
+    final b = int.tryParse(octets[1]);
+    final c = int.tryParse(octets[2]);
+    final d = int.tryParse(octets[3]);
+    if (a == null || b == null || c == null || d == null) return fallback;
+    if (a < 0 || a > 255 || b < 0 || b > 255 || c < 0 || c > 255 || d < 0 || d >= 254) {
+      return fallback;
+    }
+    return '$a.$b.$c.${d + 1}';
+  }
+
+  Future<void> updateDns(bool restore, {String? fakeIpRange}) {
+    final tunDnsServer = deriveTunDnsServer(fakeIpRange);
+    final next = _dnsUpdateChain
+        .then((_) => _updateDnsImpl(restore, tunDnsServer))
+        .catchError((_) {});
+    _dnsUpdateChain = next;
+    return next;
+  }
+
+  Future<void> _updateDnsImpl(bool restore, String tunDnsServer) async {
+    final savedMap = await preferences.getMacosOriginDnsMap();
+    if (restore) {
+      final targets = <String, List<String>>{...savedMap};
+      if (targets.isEmpty) {
+        final legacyDns = originDns ?? await preferences.getMacosOriginDns();
+        final svc = _activeDnsServiceName ?? await defaultServiceName;
+        if (svc != null && legacyDns != null) {
+          targets[svc] = legacyDns;
+        } else if (svc != null) {
+          final current = await _getDnsForService(svc);
+          if (current != null && current.contains(tunDnsServer)) {
+            targets[svc] = current.where((d) => d != tunDnsServer).toList();
+          }
+        }
+      }
+      final remaining = Map<String, List<String>>.from(savedMap);
+      for (final entry in targets.entries) {
+        final res = await Process.run('networksetup', [
+          '-setdnsservers',
+          entry.key,
+          if (entry.value.isNotEmpty) ...entry.value,
+          if (entry.value.isEmpty) 'Empty',
+        ]);
+        if (res.exitCode == 0) {
+          remaining.remove(entry.key);
+          if (_activeDnsServiceName == entry.key) {
+            _activeDnsServiceName = null;
+          }
+        } else {
+          commonPrint.log(
+            'macOS DNS restore failed for ${entry.key} (exit=${res.exitCode})',
+            logLevel: LogLevel.warning,
+          );
+        }
+      }
+      await preferences.setMacosOriginDnsMap(remaining);
+      if (remaining.isEmpty) {
+        await preferences.setMacosOriginDns(null);
+      }
+      return;
+    }
+
+    final serviceName = await defaultServiceName;
     if (serviceName == null) {
       return;
     }
-    const tunDnsServer = '198.18.0.2';
-    List<String>? nextDns;
-    if (restore) {
-      nextDns = originDns ?? await preferences.getMacosOriginDns();
-      if (nextDns == null) {
-        final current = await systemDns;
-        if (current != null && current.contains(tunDnsServer)) {
-          nextDns = current.where((d) => d != tunDnsServer).toList();
-        }
-      }
-      await preferences.setMacosOriginDns(null);
-      _activeDnsServiceName = null;
-    } else {
-      final original = await systemDns;
-      if (original == null) {
-        return;
-      }
-      if (original.length == 1 && original.first == tunDnsServer) {
-        _activeDnsServiceName = serviceName;
-        return;
-      }
-      _activeDnsServiceName = serviceName;
-      await preferences.setMacosOriginDns(original);
-      // Replace router DNS with the TUN virtual DNS address so queries cannot
-      // leak directly to the LAN router ahead of the tunnel.
-      nextDns = [tunDnsServer];
-    }
-    if (nextDns == null) {
+    final original = await _getDnsForService(serviceName);
+    if (original == null) {
       return;
     }
-    await Process.run('networksetup', [
+    if (original.length == 1 && original.first == tunDnsServer) {
+      _activeDnsServiceName = serviceName;
+      return;
+    }
+    _activeDnsServiceName = serviceName;
+    originDns = original;
+    final nextMap = Map<String, List<String>>.from(savedMap)
+      ..[serviceName] = original;
+    await preferences.setMacosOriginDnsMap(nextMap);
+    await preferences.setMacosOriginDns(original);
+    // Replace router DNS with the TUN virtual DNS address so queries cannot
+    // leak directly to the LAN router ahead of the tunnel.
+    final setRes = await Process.run('networksetup', [
       '-setdnsservers',
       serviceName,
-      if (nextDns.isNotEmpty) ...nextDns,
-      if (nextDns.isEmpty) 'Empty',
+      tunDnsServer,
     ]);
+    if (setRes.exitCode != 0) {
+      commonPrint.log(
+        'macOS DNS override failed for $serviceName (exit=${setRes.exitCode})',
+        logLevel: LogLevel.warning,
+      );
+      await preferences.setMacosOriginDnsMap(savedMap);
+    }
   }
 }
 

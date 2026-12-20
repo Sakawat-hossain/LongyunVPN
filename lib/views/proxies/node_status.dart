@@ -426,6 +426,7 @@ class _NodeStatusViewState extends ConsumerState<NodeStatusView> {
   List<_NodeInfo> _nodes = [];
   bool _loading = true;
   int? _loadedProfileId;
+  DateTime? _loadedLastUpdateDate;
 
   bool _refreshing = false;
   bool _justCompleted = false;
@@ -442,6 +443,7 @@ class _NodeStatusViewState extends ConsumerState<NodeStatusView> {
   Future<void> _loadNodes() async {
     final profile = ref.read(currentProfileProvider);
     _loadedProfileId = profile?.id;
+    _loadedLastUpdateDate = profile?.lastUpdateDate;
     if (profile == null) {
       setState(() {
         _nodes = [];
@@ -451,8 +453,11 @@ class _NodeStatusViewState extends ConsumerState<NodeStatusView> {
     }
     try {
       final path = await appPath.getProfilePath('${profile.id}');
+      if (!mounted) return;
       final file = File(path);
-      if (!await file.exists()) {
+      final exists = await file.exists();
+      if (!mounted) return;
+      if (!exists) {
         setState(() {
           _nodes = [];
           _loading = false;
@@ -501,31 +506,42 @@ class _NodeStatusViewState extends ConsumerState<NodeStatusView> {
       _justCompleted = false;
       _checked = 0;
     });
-    const batch = 8;
-    final testUrl = ref.read(appSettingProvider).testUrl;
-    for (var i = 0; i < _nodes.length; i += batch) {
-      await Future.wait(_nodes.skip(i).take(batch).map((node) async {
-        await _HealthRunner.check(node, testUrl: testUrl);
-        if (mounted) setState(() => _checked++);
-      }));
-      if (!mounted) return;
+    var finishedAll = false;
+    try {
+      const batch = 8;
+      final testUrl = ref.read(appSettingProvider).testUrl;
+      for (var i = 0; i < _nodes.length; i += batch) {
+        await Future.wait(_nodes.skip(i).take(batch).map((node) async {
+          await _HealthRunner.check(node, testUrl: testUrl);
+          if (mounted) setState(() => _checked++);
+        }));
+        if (!mounted) return;
+      }
+      finishedAll = true;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _refreshing = false;
+          _justCompleted = finishedAll;
+        });
+      }
     }
-    if (!mounted) return;
-    setState(() {
-      _refreshing = false;
-      _justCompleted = true;
-    });
-    Future.delayed(const Duration(milliseconds: 1600), () {
-      if (mounted) setState(() => _justCompleted = false);
-    });
+    if (finishedAll && mounted) {
+      Future.delayed(const Duration(milliseconds: 1600), () {
+        if (mounted) setState(() => _justCompleted = false);
+      });
+    }
   }
 
   Future<void> _recheckOne(_NodeInfo node) async {
     if (node.checking) return;
     setState(() => node.checking = true);
-    final testUrl = ref.read(appSettingProvider).testUrl;
-    await _HealthRunner.check(node, testUrl: testUrl);
-    if (mounted) setState(() => node.checking = false);
+    try {
+      final testUrl = ref.read(appSettingProvider).testUrl;
+      await _HealthRunner.check(node, testUrl: testUrl);
+    } finally {
+      if (mounted) setState(() => node.checking = false);
+    }
   }
 
   List<_NodeInfo> get _visibleNodes {
@@ -544,10 +560,15 @@ class _NodeStatusViewState extends ConsumerState<NodeStatusView> {
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
 
-    // Reload node specs when the active profile changes (e.g. after a refresh).
-    ref.listen(currentProfileProvider.select((p) => p?.id), (prev, next) {
-      if (next != _loadedProfileId) _loadNodes();
-    });
+    // Reload node specs when the active profile changes or is refreshed.
+    ref.listen(
+      currentProfileProvider.select((p) => (p?.id, p?.lastUpdateDate)),
+      (prev, next) {
+        if (next.$1 != _loadedProfileId || next.$2 != _loadedLastUpdateDate) {
+          _loadNodes();
+        }
+      },
+    );
 
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
@@ -708,13 +729,17 @@ class _SummaryCard extends StatelessWidget {
               Icon(Icons.schedule,
                   size: 16, color: theme.colorScheme.onSurfaceVariant),
               const SizedBox(width: 6),
-              Text(
-                '${l.lastUpdated}: ${lastUpdated == null ? l.never : DateFormat.Hms().format(lastUpdated!)}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              Expanded(
+                child: Text(
+                  '${l.lastUpdated}: ${lastUpdated == null ? l.never : DateFormat.Hms().format(lastUpdated!)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               FilledButton.tonalIcon(
                 onPressed: refreshing ? null : onRefresh,
                 icon: refreshing
@@ -898,13 +923,18 @@ class _NodeCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const Spacer(),
-                Text(
-                  node.checkedAt == null
-                      ? '${l.lastChecked}: ${l.never}'
-                      : '${l.lastChecked}: ${DateFormat.Hm().format(node.checkedAt!)}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    node.checkedAt == null
+                        ? '${l.lastChecked}: ${l.never}'
+                        : '${l.lastChecked}: ${DateFormat.Hm().format(node.checkedAt!)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ],

@@ -120,7 +120,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get overrideConfig => 'Override';
 
   @override
-  String get allowLan => 'AllowLan';
+  String get allowLan => 'Allow LAN';
 
   @override
   String get allowLanDesc => 'Allow access proxy through the LAN';
@@ -144,16 +144,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoLaunchDesc => 'Follow the system self startup';
 
   @override
-  String get silentLaunch => 'SilentLaunch';
+  String get silentLaunch => 'Silent Launch';
 
   @override
   String get silentLaunchDesc => 'Start in the background';
 
   @override
-  String get autoRun => 'AutoRun';
+  String get autoRun => 'Auto Run';
 
   @override
-  String get autoRunDesc => 'Auto run when the application is opened';
+  String get autoRunDesc => 'Automatically connect when the application opens';
 
   @override
   String get logcat => 'Logcat';
@@ -169,7 +169,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Auto check for updates when the app starts';
 
   @override
-  String get accessControl => 'AccessControl';
+  String get accessControl => 'Access Control';
 
   @override
   String get accessControlDesc => 'Configure application access proxy';
@@ -305,7 +305,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selected => 'Selected';
 
   @override
-  String get proxyPort => 'ProxyPort';
+  String get proxyPort => 'Proxy Port';
 
   @override
   String get port => 'Port';
@@ -351,7 +351,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notSelectedTip => 'The current proxy group cannot be selected.';
 
   @override
-  String get tip => 'tip';
+  String get tip => 'Tip';
 
   @override
   String get account => 'Account';
@@ -674,7 +674,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get overrideDnsDesc =>
-      'Turning it on will override the DNS options in the profile';
+      'Override profile DNS settings with the options below';
 
   @override
   String get status => 'Status';
@@ -1115,7 +1115,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String portTip(Object label) {
-    return '$label must be between 1024 and 49151';
+    return '$label must be between 1024 and 65535';
   }
 
   @override
@@ -1211,7 +1211,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appendSystemDnsTip =>
-      'Forcefully append system DNS to the configuration';
+      'Append the device\'s system DNS servers alongside configured DNS';
 
   @override
   String get editRule => 'Edit rule';
@@ -2893,8 +2893,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get countdownDays => 'DAYS';
 
   @override
-  String get countdownHours => 'HOURS';
+  String get countdownHours => 'HRS';
 
   @override
-  String get countdownMinutes => 'MINUTES';
+  String get countdownMinutes => 'MIN';
+
+  @override
+  String get countdownSeconds => 'SEC';
+
+  @override
+  String get vpnDisclosureBodyDesktop =>
+      'LongyunVPN creates an encrypted proxy or TUN tunnel on your computer for private and secure internet connectivity. We do not log your browsing activity or redirect traffic for advertising. Account email and subscription metadata are processed only to authenticate your account and deliver service.';
+
+  @override
+  String get systemProxyDescDesktop =>
+      'Configure the OS system proxy to route traffic through LongyunVPN';
+
+  @override
+  String get systemProxyFailed => 'Failed to enable system proxy';
+
+  @override
+  String get invalidFormatTip => 'Invalid format';
+
+  @override
+  String get loopbackToolMissing => 'Loopback utility not found';
 }

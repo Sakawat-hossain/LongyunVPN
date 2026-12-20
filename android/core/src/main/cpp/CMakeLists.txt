@@ -30,7 +30,7 @@ if (EXISTS ${LONGYUN_CORE_PATH} AND EXISTS ${LONGYUN_CORE_HEADER_PATH} AND EXIST
     target_link_libraries(${CMAKE_PROJECT_NAME}
             longyuncore)
 else ()
-    message("Not found complete liblongyuncore output for ABI ${ANDROID_ABI}; building core without LONGYUN_CORE")
+    message(WARNING "Missing complete liblongyuncore output for ABI ${ANDROID_ABI}; building stub libcore.so without LONGYUN_CORE")
     add_library(${CMAKE_PROJECT_NAME} SHARED
             jni_helper.cpp
             core.cpp)

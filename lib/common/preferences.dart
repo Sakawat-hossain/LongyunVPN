@@ -22,7 +22,10 @@ class Preferences {
   static const _xboardSubscribeSnapshotKey = 'xboardSubscribeSnapshot';
   static const _xboardSnapshotSavedAtKey = 'xboardSnapshotSavedAtMs';
   static const _xboardPendingTradeNoKey = 'xboardPendingTradeNo';
+  static const _davPasswordKey = 'davPassword';
+  static const _seenNoticeIdsKey = 'seenNoticeIds';
   static const _macosOriginDnsKey = 'macosOriginDns';
+  static const _macosOriginDnsMapKey = 'macosOriginDnsMap';
   // No AndroidOptions: the EncryptedSharedPreferences backend we used to ask
   // for is gone. Google deprecated Jetpack Security, so flutter_secure_storage
   // 10 replaced it with its own ciphers (AES-GCM, RSA-OAEP-SHA256), ignores the
@@ -60,12 +63,63 @@ class Preferences {
     await preferences?.setString('sharedState', json.encode(shareState));
   }
 
+  Future<String?> getDavPassword() async {
+    try {
+      return await _secureStorage.read(key: _davPasswordKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> setDavPassword(String? password) async {
+    try {
+      if (password == null || password.isEmpty) {
+        await _secureStorage.delete(key: _davPasswordKey);
+      } else {
+        await _secureStorage.write(key: _davPasswordKey, value: password);
+      }
+    } catch (e) {
+      commonPrint.log(
+        'could not persist WebDAV password securely: $e',
+        logLevel: LogLevel.error,
+      );
+    }
+  }
+
   Future<Map<String, Object?>?> getConfigMap() async {
     try {
       final preferences = await sharedPreferencesCompleter.future;
       final configString = preferences?.getString(configKey);
       if (configString == null) return null;
       final Map<String, Object?>? configMap = json.decode(configString);
+      if (configMap == null) return null;
+      final rawDav = configMap['davProps'] ?? configMap['dav'];
+      if (rawDav is Map) {
+        final davMap = Map<String, Object?>.from(rawDav);
+        final rawPwd = davMap['password']?.toString() ?? '';
+        if (rawPwd.isNotEmpty) {
+          await setDavPassword(rawPwd);
+          final sanitizedMap = Map<String, Object?>.from(configMap);
+          final sanitizedDav = Map<String, Object?>.from(davMap)
+            ..['password'] = '';
+          if (configMap.containsKey('davProps')) {
+            sanitizedMap['davProps'] = sanitizedDav;
+          } else {
+            sanitizedMap['dav'] = sanitizedDav;
+          }
+          await preferences?.setString(configKey, json.encode(sanitizedMap));
+        } else {
+          final securePwd = await getDavPassword();
+          if (securePwd != null && securePwd.isNotEmpty) {
+            davMap['password'] = securePwd;
+            if (configMap.containsKey('davProps')) {
+              configMap['davProps'] = davMap;
+            } else {
+              configMap['dav'] = davMap;
+            }
+          }
+        }
+      }
       return configMap;
     } catch (_) {
       return null;
@@ -103,7 +157,16 @@ class Preferences {
 
   Future<bool> saveConfig(Config config) async {
     final preferences = await sharedPreferencesCompleter.future;
-    return preferences?.setString(configKey, json.encode(config)) ?? false;
+    final davProps = config.davProps;
+    if (davProps != null) {
+      await setDavPassword(davProps.password);
+    } else {
+      await setDavPassword(null);
+    }
+    final sanitized = davProps != null && davProps.password.isNotEmpty
+        ? config.copyWith(davProps: davProps.copyWith(password: ''))
+        : config;
+    return preferences?.setString(configKey, json.encode(sanitized)) ?? false;
   }
 
   Future<void> clearPreferences() async {
@@ -158,7 +221,23 @@ class Preferences {
 
   Future<XboardUserInfo?> getXboardUserSnapshot() async {
     final preferences = await sharedPreferencesCompleter.future;
-    final raw = preferences?.getString(_xboardUserSnapshotKey);
+    String? raw;
+    try {
+      raw = await _secureStorage.read(key: _xboardUserSnapshotKey);
+    } catch (_) {}
+    if (raw == null || raw.isEmpty) {
+      final legacy = preferences?.getString(_xboardUserSnapshotKey);
+      if (legacy != null && legacy.isNotEmpty) {
+        try {
+          await _secureStorage.write(
+            key: _xboardUserSnapshotKey,
+            value: legacy,
+          );
+          await preferences?.remove(_xboardUserSnapshotKey);
+        } catch (_) {}
+        raw = legacy;
+      }
+    }
     if (raw == null || raw.isEmpty) return null;
     try {
       final decoded = json.decode(raw);
@@ -170,16 +249,38 @@ class Preferences {
   }
 
   Future<void> setXboardUserSnapshot(XboardUserInfo userInfo) async {
+    final encoded = json.encode(userInfo.toJson());
+    try {
+      await _secureStorage.write(key: _xboardUserSnapshotKey, value: encoded);
+    } catch (e) {
+      commonPrint.log(
+        'could not persist user snapshot securely: $e',
+        logLevel: LogLevel.error,
+      );
+    }
     final preferences = await sharedPreferencesCompleter.future;
-    await preferences?.setString(
-      _xboardUserSnapshotKey,
-      json.encode(userInfo.toJson()),
-    );
+    await preferences?.remove(_xboardUserSnapshotKey);
   }
 
   Future<XboardSubscribeInfo?> getXboardSubscribeSnapshot() async {
     final preferences = await sharedPreferencesCompleter.future;
-    final raw = preferences?.getString(_xboardSubscribeSnapshotKey);
+    String? raw;
+    try {
+      raw = await _secureStorage.read(key: _xboardSubscribeSnapshotKey);
+    } catch (_) {}
+    if (raw == null || raw.isEmpty) {
+      final legacy = preferences?.getString(_xboardSubscribeSnapshotKey);
+      if (legacy != null && legacy.isNotEmpty) {
+        try {
+          await _secureStorage.write(
+            key: _xboardSubscribeSnapshotKey,
+            value: legacy,
+          );
+          await preferences?.remove(_xboardSubscribeSnapshotKey);
+        } catch (_) {}
+        raw = legacy;
+      }
+    }
     if (raw == null || raw.isEmpty) return null;
     try {
       final decoded = json.decode(raw);
@@ -193,11 +294,20 @@ class Preferences {
   Future<void> setXboardSubscribeSnapshot(
     XboardSubscribeInfo subscribeInfo,
   ) async {
+    final encoded = json.encode(subscribeInfo.toJson());
+    try {
+      await _secureStorage.write(
+        key: _xboardSubscribeSnapshotKey,
+        value: encoded,
+      );
+    } catch (e) {
+      commonPrint.log(
+        'could not persist subscribe snapshot securely: $e',
+        logLevel: LogLevel.error,
+      );
+    }
     final preferences = await sharedPreferencesCompleter.future;
-    await preferences?.setString(
-      _xboardSubscribeSnapshotKey,
-      json.encode(subscribeInfo.toJson()),
-    );
+    await preferences?.remove(_xboardSubscribeSnapshotKey);
   }
 
   Future<int?> getXboardSnapshotSavedAtMs() async {
@@ -226,11 +336,43 @@ class Preferences {
   }
 
   Future<void> clearXboardSessionSnapshots() async {
+    try {
+      await _secureStorage.delete(key: _xboardUserSnapshotKey);
+    } catch (_) {}
+    try {
+      await _secureStorage.delete(key: _xboardSubscribeSnapshotKey);
+    } catch (_) {}
     final preferences = await sharedPreferencesCompleter.future;
     await preferences?.remove(_xboardUserSnapshotKey);
     await preferences?.remove(_xboardSubscribeSnapshotKey);
     await preferences?.remove(_xboardSnapshotSavedAtKey);
     await preferences?.remove(_xboardPendingTradeNoKey);
+  }
+
+  Future<Set<int>> getSeenNoticeIds() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    final list = preferences?.getStringList(_seenNoticeIdsKey);
+    if (list == null || list.isEmpty) return <int>{};
+    return list.map(int.tryParse).whereType<int>().toSet();
+  }
+
+  Future<void> markNoticesSeen(Iterable<int> ids) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    final merged = <int>{...await getSeenNoticeIds(), ...ids};
+    if (merged.isEmpty) return;
+    final sorted = merged.toList()..sort();
+    final trimmed = sorted.length > 200
+        ? sorted.sublist(sorted.length - 200)
+        : sorted;
+    await preferences?.setStringList(
+      _seenNoticeIdsKey,
+      trimmed.map((e) => e.toString()).toList(),
+    );
+  }
+
+  Future<void> clearSeenNoticeIds() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    await preferences?.remove(_seenNoticeIdsKey);
   }
 
   /// The release tag the user chose to skip in the update dialog. Automatic
@@ -256,6 +398,36 @@ class Preferences {
       await preferences?.remove(_macosOriginDnsKey);
     } else {
       await preferences?.setStringList(_macosOriginDnsKey, dns);
+    }
+  }
+
+  Future<Map<String, List<String>>> getMacosOriginDnsMap() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    final raw = preferences?.getString(_macosOriginDnsMapKey);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = json.decode(raw);
+      if (decoded is! Map) return {};
+      final result = <String, List<String>>{};
+      for (final entry in decoded.entries) {
+        if (entry.value is List) {
+          result[entry.key.toString()] = (entry.value as List)
+              .map((e) => e.toString())
+              .toList();
+        }
+      }
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> setMacosOriginDnsMap(Map<String, List<String>>? map) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    if (map == null || map.isEmpty) {
+      await preferences?.remove(_macosOriginDnsMapKey);
+    } else {
+      await preferences?.setString(_macosOriginDnsMapKey, json.encode(map));
     }
   }
 

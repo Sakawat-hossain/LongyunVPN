@@ -13,10 +13,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var channel: MethodChannel
     private lateinit var scope: CoroutineScope
+    private val stateMutex = Mutex()
     private val gson = Gson()
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -97,19 +100,29 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             return
         }
         scope.launch {
-            ServiceState.syncSharedState(state)
+            stateMutex.withLock {
+                ServiceState.syncSharedState(state)
+            }
             result.success("")
         }
     }
 
     private fun start(result: MethodChannel.Result) {
-        ServiceState.requestStart()
-        result.success(true)
+        scope.launch {
+            stateMutex.withLock {
+                ServiceState.requestStart()
+            }
+            result.success(true)
+        }
     }
 
     private fun stop(result: MethodChannel.Result) {
-        ServiceState.requestStop()
-        result.success(true)
+        scope.launch {
+            stateMutex.withLock {
+                ServiceState.requestStop().await()
+            }
+            result.success(true)
+        }
     }
 
     private fun sendEvent(value: String?) {

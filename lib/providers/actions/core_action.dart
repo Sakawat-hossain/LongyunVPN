@@ -4,6 +4,8 @@ part of '../action.dart';
 class CoreAction extends _$CoreAction {
   Timer? _reconnectTimer;
   int _reconnectAttempts = 0;
+  bool _wantReconnectTunnel = false;
+  Future<void>? _restartingFuture;
   static const maxReconnectAttempts = 5;
   static const _reconnectDelaysSeconds = [2, 4, 8, 16, 30];
 
@@ -16,7 +18,15 @@ class CoreAction extends _$CoreAction {
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _reconnectAttempts = 0;
+    _wantReconnectTunnel = false;
     ref.read(reconnectAttemptProvider.notifier).value = 0;
+  }
+
+  void markCrashDropped({required bool wasRunning}) {
+    if (wasRunning) {
+      _wantReconnectTunnel = true;
+    }
+    scheduleReconnect();
   }
 
   /// Backoff delay for reconnect [attempt] (0-based), or null once the attempt
@@ -45,16 +55,17 @@ class CoreAction extends _$CoreAction {
     }
     final delay = reconnectDelayFor(_reconnectAttempts);
     if (delay == null) {
+      final hadTunnel = _wantReconnectTunnel || ref.read(isStartProvider);
       cancelReconnect();
+      unawaited(ref.read(setupActionProvider.notifier).handleStop());
+      ref.read(runTimeProvider.notifier).value = null;
       globalState.showNotifier(
         currentAppLocalizations.reconnectFailed,
         actionState: MessageActionState(
           actionText: currentAppLocalizations.retry,
           action: () {
             cancelReconnect();
-            // Retry what the user actually had: restart the tunnel only if it
-            // was running, otherwise just bring the core back.
-            if (ref.read(isStartProvider)) {
+            if (hadTunnel || ref.read(isStartProvider)) {
               ref.read(setupActionProvider.notifier).updateStatus(true);
             } else {
               restartCore();
@@ -75,11 +86,9 @@ class CoreAction extends _$CoreAction {
         cancelReconnect();
         return;
       }
+      final shouldStart = _wantReconnectTunnel || ref.read(isStartProvider);
       try {
-        // Start the tunnel again only if it was up when the core died; a core
-        // that dropped while disconnected is restored without connecting, which
-        // is what restartCore(false) does.
-        await restartCore(ref.read(isStartProvider));
+        await restartCore(shouldStart);
       } catch (e) {
         commonPrint.log(
           'auto-reconnect attempt failed: $e',
@@ -138,6 +147,7 @@ class CoreAction extends _$CoreAction {
       return;
     }
     ref.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+    cancelReconnect();
   }
 
   Future<Result<bool>> requestAdmin(bool enableTun) async {
@@ -171,14 +181,29 @@ class CoreAction extends _$CoreAction {
     return Result.success(enableTun);
   }
 
-  Future<void> restartCore([bool start = false]) async {
+  Future<void> restartCore([bool start = false]) {
+    final inFlight = _restartingFuture;
+    if (inFlight != null) return inFlight;
+    final future = _restartCoreImpl(start).whenComplete(() {
+      _restartingFuture = null;
+    });
+    _restartingFuture = future;
+    return future;
+  }
+
+  Future<void> _restartCoreImpl(bool start) async {
+    final shouldStart = start || _wantReconnectTunnel || ref.read(isStartProvider);
+    cancelReconnect();
     final isDisconnected =
         ref.read(coreStatusProvider) == CoreStatus.disconnected;
     ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
     await coreController.shutdown(!isDisconnected);
     await connectCore();
+    if (ref.read(coreStatusProvider) != CoreStatus.connected) {
+      return;
+    }
     await initCore();
-    if (start || ref.read(isStartProvider)) {
+    if (shouldStart) {
       await ref
           .read(setupActionProvider.notifier)
           .updateStatus(true, isInit: true);

@@ -12,7 +12,14 @@ import (
 	"net"
 	"net/netip"
 	"strings"
+	"syscall"
 )
+
+func closeFdOnError(fd int) {
+	if fd > 0 {
+		_ = syscall.Close(fd)
+	}
+}
 
 func Start(fd int, stack string, address, dns string, t constant.Tunnel) *sing_tun.Listener {
 	var prefix4 []netip.Prefix
@@ -29,6 +36,7 @@ func Start(fd int, stack string, address, dns string, t constant.Tunnel) *sing_t
 		prefix, err := netip.ParsePrefix(a)
 		if err != nil {
 			log.Errorln("TUN:", err)
+			closeFdOnError(fd)
 			return nil
 		}
 		if prefix.Addr().Is4() {
@@ -67,6 +75,7 @@ func Start(fd int, stack string, address, dns string, t constant.Tunnel) *sing_t
 
 	if err != nil {
 		log.Errorln("TUN:", err)
+		closeFdOnError(fd)
 		return nil
 	}
 

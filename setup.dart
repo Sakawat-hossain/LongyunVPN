@@ -182,7 +182,16 @@ Future<int> _package(
     return activateResult.exitCode;
   }
 
-  final coreSha256 = platform == 'windows' ? await _buildGoCore(rootDir) : null;
+  final coreSha256 = (platform == 'windows' || platform == 'linux')
+      ? await _buildGoCore(rootDir, platform, arch)
+      : null;
+  if ((platform == 'windows' || platform == 'linux') &&
+      (coreSha256 == null || coreSha256.isEmpty)) {
+    stderr.writeln(
+      'ERROR: Failed to build Go core or read CORE_SHA256 for $platform.',
+    );
+    return 1;
+  }
 
   final file = File(p.join(rootDir, 'env.json'));
 
@@ -269,7 +278,11 @@ void normalizeDirectAndroidApkNames(Directory distDir) {
   }
 }
 
-Future<String?> _buildGoCore(String rootDir) async {
+Future<String?> _buildGoCore(
+  String rootDir,
+  String platform,
+  String arch,
+) async {
   final buildToolDir = p.join(
     rootDir,
     'plugins',
@@ -280,7 +293,9 @@ Future<String?> _buildGoCore(String rootDir) async {
   final result = await Process.run('dart', [
     'run',
     'build_tool',
-    'windows',
+    platform,
+    '--arch',
+    arch,
     '--root-dir',
     rootDir,
   ], workingDirectory: buildToolDir);
@@ -292,7 +307,8 @@ Future<String?> _buildGoCore(String rootDir) async {
   if (!shaFile.existsSync()) return null;
   final content =
       jsonDecode(shaFile.readAsStringSync()) as Map<String, dynamic>;
-  return content['CORE_SHA256'] as String?;
+  final sha = content['CORE_SHA256'] as String?;
+  return (sha != null && sha.isNotEmpty) ? sha : null;
 }
 
 String _detectArch() {

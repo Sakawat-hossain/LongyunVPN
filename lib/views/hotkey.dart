@@ -1,5 +1,6 @@
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
+import 'package:longyunvpn/manager/hotkey_manager.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
@@ -87,6 +88,7 @@ class _HotKeyRecorderState extends ConsumerState<HotKeyRecorder> {
   @override
   void initState() {
     super.initState();
+    HotKeyManager.isRecording.value = true;
     hotKeyActionNotifier = ValueNotifier<HotKeyAction>(
       widget.hotKeyAction.copyWith(),
     );
@@ -98,6 +100,10 @@ class _HotKeyRecorderState extends ConsumerState<HotKeyRecorder> {
     final keys = HardwareKeyboard.instance.physicalKeysPressed;
 
     final key = keyEvent.physicalKey;
+    final isModifierOnly = KeyboardModifier.values.any(
+      (e) => e.physicalKeys.contains(key),
+    );
+    if (isModifierOnly) return false;
 
     final modifiers = KeyboardModifier.values
         .where(
@@ -115,6 +121,7 @@ class _HotKeyRecorderState extends ConsumerState<HotKeyRecorder> {
 
   @override
   void dispose() {
+    HotKeyManager.isRecording.value = false;
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     hotKeyActionNotifier.dispose();
     super.dispose();
@@ -129,7 +136,6 @@ class _HotKeyRecorderState extends ConsumerState<HotKeyRecorder> {
 
   void _handleConfirm() {
     final appLocalizations = context.appLocalizations;
-    Navigator.of(context).pop();
     final hotKeyActions = ref.read(hotKeyActionsProvider);
     final currentHotkeyAction = hotKeyActionNotifier.value;
     if (currentHotkeyAction.key == null ||
@@ -156,6 +162,7 @@ class _HotKeyRecorderState extends ConsumerState<HotKeyRecorder> {
       );
       return;
     }
+    Navigator.of(context).pop();
     _updateOrAddHotKeyAction(currentHotkeyAction);
   }
 

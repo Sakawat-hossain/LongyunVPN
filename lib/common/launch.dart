@@ -14,13 +14,42 @@ const _windowsStartupApprovedKeyPath =
     r'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
 const _startupApprovedBytesLength = 12;
 
+String _quoteDesktopExecArg(String arg) {
+  final needsQuoting = RegExp(r'''[\s"'\\`$]''').hasMatch(arg);
+  if (!needsQuoting) return arg;
+  final escaped = arg
+      .replaceAll(r'\', r'\\')
+      .replaceAll('"', r'\"')
+      .replaceAll('`', r'\`')
+      .replaceAll(r'$', r'\$');
+  return '"$escaped"';
+}
+
+@visibleForTesting
+String resolveAutoLaunchPath({
+  Map<String, String>? environment,
+  String? resolvedExecutable,
+  bool? isLinux,
+}) {
+  if (isLinux ?? Platform.isLinux) {
+    final appImage = (environment ?? Platform.environment)['APPIMAGE']?.trim();
+    if (appImage != null && appImage.isNotEmpty) {
+      return appImage;
+    }
+  }
+  return resolvedExecutable ?? Platform.resolvedExecutable;
+}
+
 @visibleForTesting
 String buildLinuxDesktopEntry({
   required String appName,
   required String appPath,
   List<String> args = const [],
 }) {
-  final exec = args.isEmpty ? appPath : '$appPath ${args.join(' ')}';
+  final quotedPath = _quoteDesktopExecArg(appPath);
+  final exec = args.isEmpty
+      ? quotedPath
+      : '$quotedPath ${args.map(_quoteDesktopExecArg).join(' ')}';
   return '''
 [Desktop Entry]
 Type=Application
@@ -45,6 +74,28 @@ String resolveLinuxAutostartPath({
   return p.join(baseConfigDir, 'autostart', '$appName.desktop');
 }
 
+const kSilentLaunchArg = '--silent';
+
+@visibleForTesting
+String buildWindowsAutoLaunchCommand(
+  String path, {
+  List<String> args = const [],
+}) {
+  final quoted = quoteWindowsAutoLaunchPath(path);
+  if (args.isEmpty) return quoted;
+  return '$quoted ${args.join(' ')}';
+}
+
+@visibleForTesting
+String quoteWindowsAutoLaunchPath(String path) {
+  final trimmed = path.trim();
+  if (trimmed.isEmpty) return trimmed;
+  if (trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length >= 2) {
+    return trimmed;
+  }
+  return '"$trimmed"';
+}
+
 @visibleForTesting
 bool isWindowsStartupApproved(Uint8List? value) {
   // Odd first byte prevents Windows from auto-starting the entry;
@@ -64,7 +115,7 @@ class AutoLaunch {
 
   AutoLaunch._internal()
     : _appName = appName,
-      _appPath = Platform.resolvedExecutable;
+      _appPath = resolveAutoLaunchPath();
 
   factory AutoLaunch() {
     _instance ??= AutoLaunch._internal();
@@ -91,61 +142,73 @@ class AutoLaunch {
   }
 
   Future<bool> enable() async {
-    if (Platform.isMacOS) {
-      if (!await isEnable) {
-        await _macOsChannel.invokeMethod('launchAtStartupSetEnabled', {
-          'setEnabledValue': true,
-        });
+    try {
+      if (Platform.isMacOS) {
+        if (!await isEnable) {
+          await _macOsChannel.invokeMethod('launchAtStartupSetEnabled', {
+            'setEnabledValue': true,
+          });
+        }
+        return true;
       }
-      return true;
-    }
-    if (Platform.isWindows) {
-      return _enableWindows();
-    }
-    if (Platform.isLinux) {
-      final file = _linuxDesktopFile;
-      if (!file.parent.existsSync()) {
-        file.parent.createSync(recursive: true);
+      if (Platform.isWindows) {
+        return _enableWindows();
       }
-      file.writeAsStringSync(
-        buildLinuxDesktopEntry(appName: _appName, appPath: _appPath),
-      );
-      return true;
+      if (Platform.isLinux) {
+        final file = _linuxDesktopFile;
+        if (!file.parent.existsSync()) {
+          file.parent.createSync(recursive: true);
+        }
+        file.writeAsStringSync(
+          buildLinuxDesktopEntry(
+            appName: _appName,
+            appPath: _appPath,
+            args: const [kSilentLaunchArg],
+          ),
+        );
+        return true;
+      }
+    } catch (_) {
+      return false;
     }
     return false;
   }
 
   Future<bool> disable() async {
-    if (Platform.isMacOS) {
-      if (await isEnable) {
-        await _macOsChannel.invokeMethod('launchAtStartupSetEnabled', {
-          'setEnabledValue': false,
-        });
+    try {
+      if (Platform.isMacOS) {
+        if (await isEnable) {
+          await _macOsChannel.invokeMethod('launchAtStartupSetEnabled', {
+            'setEnabledValue': false,
+          });
+        }
+        return true;
       }
-      return true;
-    }
-    if (Platform.isWindows) {
-      return _disableWindows();
-    }
-    if (Platform.isLinux) {
-      final file = _linuxDesktopFile;
-      if (file.existsSync()) {
-        file.deleteSync();
+      if (Platform.isWindows) {
+        return _disableWindows();
       }
-      return true;
+      if (Platform.isLinux) {
+        final file = _linuxDesktopFile;
+        if (file.existsSync()) {
+          file.deleteSync();
+        }
+        return true;
+      }
+    } catch (_) {
+      return false;
     }
     return false;
   }
 
-  Future<void> updateStatus(bool isAutoLaunch) async {
+  Future<bool> updateStatus(bool isAutoLaunch) async {
     if (kDebugMode) {
-      return;
+      return true;
     }
-    if (await isEnable == isAutoLaunch) return;
+    if (await isEnable == isAutoLaunch) return true;
     if (isAutoLaunch == true) {
-      await enable();
+      return enable();
     } else {
-      await disable();
+      return disable();
     }
   }
 
@@ -164,7 +227,12 @@ class AutoLaunch {
     } catch (_) {
       return false;
     }
-    if (value != _appPath) {
+    final quoted = quoteWindowsAutoLaunchPath(_appPath);
+    final withSilent = buildWindowsAutoLaunchCommand(
+      _appPath,
+      args: const [kSilentLaunchArg],
+    );
+    if (value != withSilent && value != quoted && value != _appPath) {
       return false;
     }
     try {
@@ -183,22 +251,34 @@ class AutoLaunch {
   }
 
   bool _enableWindows() {
-    final runKey = CURRENT_USER.create(_windowsRunKeyPath);
     try {
-      runKey.setValue(_appName, RegistryValue.string(_appPath));
-    } finally {
-      runKey.close();
+      final runKey = CURRENT_USER.create(_windowsRunKeyPath);
+      try {
+        runKey.setValue(
+          _appName,
+          RegistryValue.string(
+            buildWindowsAutoLaunchCommand(
+              _appPath,
+              args: const [kSilentLaunchArg],
+            ),
+          ),
+        );
+      } finally {
+        runKey.close();
+      }
+      final approvedKey = CURRENT_USER.create(_windowsStartupApprovedKeyPath);
+      try {
+        final bytes = Uint8List(_startupApprovedBytesLength);
+        // "2" as the first byte marks the startup entry as enabled in Task Manager.
+        bytes[0] = 2;
+        approvedKey.setValue(_appName, RegistryValue.binary(bytes));
+      } finally {
+        approvedKey.close();
+      }
+      return true;
+    } catch (_) {
+      return false;
     }
-    final approvedKey = CURRENT_USER.create(_windowsStartupApprovedKeyPath);
-    try {
-      final bytes = Uint8List(_startupApprovedBytesLength);
-      // "2" as the first byte marks the startup entry as enabled in Task Manager.
-      bytes[0] = 2;
-      approvedKey.setValue(_appName, RegistryValue.binary(bytes));
-    } finally {
-      approvedKey.close();
-    }
-    return true;
   }
 
   bool _disableWindows() {

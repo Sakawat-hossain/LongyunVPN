@@ -228,10 +228,23 @@ class GlobalRules extends _$GlobalRules with AsyncNotifierMixin {
     );
   }
 
+  Rule _normalizeRuleForPut(Rule rule, List<Rule> previous) {
+    final resolvedId = rule.id < 0 ? snowflake.id : rule.id;
+    final existing = previous.firstWhereOrNull((item) => item.id == resolvedId);
+    final withId = rule.copyWith(
+      id: resolvedId,
+      order: rule.order ?? existing?.order,
+    );
+    if (existing != null) {
+      return withId;
+    }
+    return withId.autoOrder(withId, null, previous.firstOrNull?.order);
+  }
+
   void put(Rule rule) {
     final previous = List<Rule>.from(value);
-    final newRule = rule.autoOrder(rule, null, previous.firstOrNull?.order);
-    value = previous.copyAndPut(newRule, (rule) => rule.id == newRule.id);
+    final newRule = _normalizeRuleForPut(rule, previous);
+    value = previous.copyAndPut(newRule, (item) => item.id == newRule.id);
     unawaited(
       withRollback(
         snapshot: previous,
@@ -283,8 +296,16 @@ class ProfileAddedRules extends _$ProfileAddedRules with AsyncNotifierMixin {
 
   void put(Rule rule) {
     final previous = List<Rule>.from(value);
-    final newRule = rule.autoOrder(rule, null, previous.firstOrNull?.order);
-    value = previous.copyAndPut(newRule, (rule) => rule.id == newRule.id);
+    final resolvedId = rule.id < 0 ? snowflake.id : rule.id;
+    final existing = previous.firstWhereOrNull((item) => item.id == resolvedId);
+    final withId = rule.copyWith(
+      id: resolvedId,
+      order: rule.order ?? existing?.order,
+    );
+    final newRule = existing != null
+        ? withId
+        : withId.autoOrder(withId, null, previous.firstOrNull?.order);
+    value = previous.copyAndPut(newRule, (item) => item.id == newRule.id);
     unawaited(
       withRollback(
         snapshot: previous,
@@ -351,8 +372,16 @@ class ProfileCustomRules extends _$ProfileCustomRules with AsyncNotifierMixin {
 
   void put(Rule rule) {
     final previous = List<Rule>.from(value);
-    final newRule = rule.autoOrder(rule, null, previous.firstOrNull?.order);
-    value = previous.copyAndPut(newRule, (rule) => rule.id == newRule.id);
+    final resolvedId = rule.id < 0 ? snowflake.id : rule.id;
+    final existing = previous.firstWhereOrNull((item) => item.id == resolvedId);
+    final withId = rule.copyWith(
+      id: resolvedId,
+      order: rule.order ?? existing?.order,
+    );
+    final newRule = existing != null
+        ? withId
+        : withId.autoOrder(withId, null, previous.firstOrNull?.order);
+    value = previous.copyAndPut(newRule, (item) => item.id == newRule.id);
     unawaited(
       withRollback(
         snapshot: previous,

@@ -48,7 +48,6 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
           } else {
             await coreController.startListener();
           }
-          ref.read(checkIpNumProvider.notifier).add();
         });
       }
     });
@@ -57,10 +56,13 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
         if (prev == next) {
           return;
         }
+        final fakeIpRange = ref.read(
+          patchClashConfigProvider.select((s) => s.dns.fakeIpRange),
+        );
         if (next.a == true && next.b == true) {
-          macOS?.updateDns(false);
+          macOS?.updateDns(false, fakeIpRange: fakeIpRange);
         } else {
-          macOS?.updateDns(true);
+          macOS?.updateDns(true, fakeIpRange: fakeIpRange);
         }
       });
     }
@@ -78,20 +80,47 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
     if (state == AppLifecycleState.resumed) {
       permissions.check();
       render?.resume();
+      // Reconcile native Android run state before resuming polling in case the
+      // VPN was stopped via Quick Settings Tile or notification while backgrounded.
+      if (system.isAndroid) {
+        await ref.read(setupActionProvider.notifier).syncAndroidRunState();
+      }
       // Resume the per-second traffic/runtime polling paused while backgrounded.
       ref.read(setupActionProvider.notifier).resumePolling();
       if (ref.read(authProvider).status == AuthStatus.loggedIn) {
         final pendingTradeNo = ref.read(premiumProvider).pendingTradeNo;
         final onPremium =
             ref.read(currentPageLabelProvider) == PageLabel.premium;
-        if (pendingTradeNo != null || onPremium) {
+        if (pendingTradeNo != null) {
+          unawaited(() async {
+            try {
+              final result = await ref
+                  .read(premiumProvider.notifier)
+                  .verifyPendingOrder();
+              if (!mounted) return;
+              if (result == PendingOrderResult.activated) {
+                final l = context.appLocalizations;
+                final syncFailed = ref.read(premiumProvider).accessSyncFailed;
+                globalState.showNotifier(
+                  syncFailed
+                      ? l.accessSyncFailedHint
+                      : l.subscriptionActiveImported,
+                );
+              }
+            } catch (e) {
+              commonPrint.log(
+                'resume pending order verification failed: $e',
+                logLevel: LogLevel.warning,
+              );
+            }
+          }());
+        } else if (onPremium) {
           ref.read(premiumProvider.notifier).loadOrders();
         }
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final ref = globalState.rootRef;
-        ref.read(setupActionProvider.notifier).tryCheckIp();
-        if (system.isAndroid) {
+        if (system.isAndroid || system.isDesktop) {
           ref.read(coreActionProvider.notifier).tryStartCore();
         }
       });
@@ -210,11 +239,6 @@ class AppSidebarContainer extends ConsumerWidget {
       message: TextSpan(text: l.logOutConfirm),
     );
     if (confirmed != true) return;
-    final url = ref.read(authProvider).subscribeInfo?.subscribeUrl;
-    if (url != null && url.isNotEmpty) {
-      await ref.read(profilesActionProvider.notifier).removeProfilesForUrl(url);
-    }
-    ref.invalidate(premiumProvider);
     await ref.read(authProvider.notifier).logout();
   }
 
@@ -334,10 +358,11 @@ class AppSidebarContainer extends ConsumerWidget {
                         itemBuilder: (_, index) {
                           final item = mainItems[index];
                           final selected = item.label == currentPageLabel;
-                          final labelText = localizedMessageByKey(
-                            l,
-                            item.label.name,
-                          );
+                          final labelText =
+                              (isPlayStoreDistribution &&
+                                  item.label == PageLabel.premium)
+                              ? l.planLabel
+                              : localizedMessageByKey(l, item.label.name);
                           return _SidebarNavItem(
                             icon: item.icon,
                             label: labelText,

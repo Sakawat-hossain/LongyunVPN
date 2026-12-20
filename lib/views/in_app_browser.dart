@@ -3,10 +3,91 @@ import 'dart:io';
 
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
+import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+const Set<String> allowedExternalPaymentSchemes = {
+  'alipays',
+  'alipay',
+  'alipaysdk',
+  'weixin',
+  'wechat',
+  'wxpay',
+  'upwrp',
+  'unionpay',
+  'paypal',
+  'stripe',
+  'tronlink',
+  'metamask',
+  'trust',
+  'binance',
+  'imtoken',
+  'tpoutside',
+  'okx',
+};
+
+bool isAllowedExternalPaymentScheme(String scheme) =>
+    allowedExternalPaymentSchemes.contains(scheme.toLowerCase());
+
+bool isPanelReturnUri(
+  Uri uri, {
+  List<String>? baseUrls,
+  String? panelUrl,
+}) {
+  final targetHost = uri.host.toLowerCase();
+  if (targetHost.isEmpty) return false;
+  final knownHosts = <String>{};
+  for (final raw in [...(baseUrls ?? buildXboardBaseUrls()), panelUrl ?? xboardPanelUrl]) {
+    final parsed = Uri.tryParse(raw.trim());
+    if (parsed != null && parsed.host.isNotEmpty) {
+      knownHosts.add(parsed.host.toLowerCase());
+    }
+  }
+  if (!knownHosts.contains(targetHost)) return false;
+  final lower = uri.toString().toLowerCase();
+  return lower.contains('#/order') ||
+      lower.contains('/order/') ||
+      lower.contains('trade_no=') ||
+      lower.contains('out_trade_no=') ||
+      lower.contains('#/dashboard');
+}
+
+Future<bool> launchExternalPaymentUri(
+  Uri uri, {
+  bool allowHttp = false,
+}) async {
+  final scheme = uri.scheme.toLowerCase();
+  final allowed =
+      (allowHttp && (scheme == 'http' || scheme == 'https')) ||
+      isAllowedExternalPaymentScheme(scheme);
+  if (!allowed) {
+    commonPrint.log(
+      'blocked unsupported external URI scheme: $scheme',
+      logLevel: LogLevel.warning,
+    );
+    return false;
+  }
+  try {
+    final launched = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+    );
+    if (!launched) {
+      globalState.showNotifier(currentAppLocalizations.networkException);
+    }
+    return launched;
+  } catch (e) {
+    commonPrint.log(
+      'failed to launch external URI ($scheme): $e',
+      logLevel: LogLevel.warning,
+    );
+    globalState.showNotifier(currentAppLocalizations.networkException);
+    return false;
+  }
+}
 
 /// True on the platforms that have an embedded browser implementation.
 /// Linux has none, so it keeps using the system browser.
@@ -27,8 +108,11 @@ Future<void> openInApp(
   required String title,
   bool autoCloseOnReturnUrl = false,
 }) async {
+  final uri = Uri.tryParse(url);
   if (!_hasInAppBrowser) {
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    if (uri != null) {
+      await launchExternalPaymentUri(uri, allowHttp: true);
+    }
     return;
   }
   // showGeneralDialog rather than showDialog: the blur belongs to the whole
@@ -65,7 +149,9 @@ Future<void> openInApp(
   // Dismissed without choosing — do nothing rather than guessing.
   if (choice == null) return;
   if (choice == _OpenTarget.browser) {
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    if (uri != null) {
+      await launchExternalPaymentUri(uri, allowHttp: true);
+    }
     return;
   }
   if (!context.mounted) return;
@@ -355,16 +441,7 @@ class _InAppBrowserViewState extends State<InAppBrowserView> {
   bool _leftInitialUrl = false;
   bool _closing = false;
 
-  bool _isPanelReturnUrl(Uri uri) {
-    final panelUri = Uri.tryParse(xboardBaseUrl);
-    if (panelUri == null || uri.host != panelUri.host) return false;
-    final lower = uri.toString().toLowerCase();
-    return lower.contains('#/order') ||
-        lower.contains('/order/') ||
-        lower.contains('trade_no=') ||
-        lower.contains('out_trade_no=') ||
-        lower.contains('#/dashboard');
-  }
+  bool _isPanelReturnUrl(Uri uri) => isPanelReturnUri(uri);
 
   @override
   void initState() {
@@ -434,10 +511,12 @@ class _InAppBrowserViewState extends State<InAppBrowserView> {
         ),
         IconButton(
           tooltip: l.openInBrowser,
-          onPressed: () => launchUrl(
-            Uri.parse(widget.url),
-            mode: LaunchMode.externalApplication,
-          ),
+          onPressed: () {
+            final uri = Uri.tryParse(widget.url);
+            if (uri != null) {
+              launchExternalPaymentUri(uri, allowHttp: true);
+            }
+          },
           icon: const Icon(Icons.open_in_new),
         ),
       ],
@@ -505,9 +584,11 @@ class _InAppBrowserViewState extends State<InAppBrowserView> {
                       }
                     },
                     onReceivedError: (_, request, error) {
+                      final safeUrl =
+                          '${request.url.scheme}://${request.url.host}${request.url.path}';
                       commonPrint.log(
                         'in-app browser error ${error.type}: ${error.description} '
-                        '(${request.url})',
+                        '($safeUrl)',
                         logLevel: LogLevel.warning,
                       );
                       // Only surface failures of the page itself; a sub-resource
@@ -527,10 +608,10 @@ class _InAppBrowserViewState extends State<InAppBrowserView> {
                           urlRequest: createWindowAction.request,
                         );
                       } else {
-                        await launchUrl(
-                          Uri.parse(uri.toString()),
-                          mode: LaunchMode.externalApplication,
-                        );
+                        final parsed = Uri.tryParse(uri.toString());
+                        if (parsed != null) {
+                          await launchExternalPaymentUri(parsed);
+                        }
                       }
                       return false;
                     },
@@ -546,10 +627,10 @@ class _InAppBrowserViewState extends State<InAppBrowserView> {
                       if (uri.scheme == 'http' || uri.scheme == 'https') {
                         return NavigationActionPolicy.ALLOW;
                       }
-                      await launchUrl(
-                        Uri.parse(uri.toString()),
-                        mode: LaunchMode.externalApplication,
-                      );
+                      final parsed = Uri.tryParse(uri.toString());
+                      if (parsed != null) {
+                        await launchExternalPaymentUri(parsed);
+                      }
                       return NavigationActionPolicy.CANCEL;
                     },
                   ),
@@ -587,10 +668,15 @@ class _InAppBrowserViewState extends State<InAppBrowserView> {
                             ),
                             const SizedBox(height: 8),
                             TextButton(
-                              onPressed: () => launchUrl(
-                                Uri.parse(widget.url),
-                                mode: LaunchMode.externalApplication,
-                              ),
+                              onPressed: () {
+                                final uri = Uri.tryParse(widget.url);
+                                if (uri != null) {
+                                  launchExternalPaymentUri(
+                                    uri,
+                                    allowHttp: true,
+                                  );
+                                }
+                              },
                               child: Text(l.openInBrowser),
                             ),
                           ],

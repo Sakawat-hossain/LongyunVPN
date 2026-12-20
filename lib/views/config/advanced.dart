@@ -59,7 +59,11 @@ class AdvancedConfigView extends StatelessWidget {
                       }
                       ref
                           .read(patchClashConfigProvider.notifier)
-                          .update((state) => state.copyWith(dns: defaultDns));
+                          .update(
+                            (state) => state.copyWith(
+                              dns: defaultDns.copyWith(ipv6: state.ipv6),
+                            ),
+                          );
                     },
                     tooltip: appLocalizations.reset,
                     icon: const Icon(Icons.replay),

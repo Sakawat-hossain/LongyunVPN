@@ -30,6 +30,7 @@ class HeroSpeedCards extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.appLocalizations;
     final theme = Theme.of(context);
+    final isMobile = ref.watch(isMobileViewProvider);
     final traffics = ref.watch(trafficsProvider).list;
     final latest = traffics.isEmpty ? const Traffic() : traffics.last;
     final downPoints = _pointsFor(traffics, (t) => t.down);
@@ -43,6 +44,7 @@ class HeroSpeedCards extends ConsumerWidget {
           speedText: '${latest.down.traffic.show}/s',
           points: downPoints,
           accent: theme.colorScheme.primary,
+          isMobile: isMobile,
         );
         final upCard = _SpeedCard(
           icon: Icons.arrow_upward_rounded,
@@ -50,6 +52,7 @@ class HeroSpeedCards extends ConsumerWidget {
           speedText: '${latest.up.traffic.show}/s',
           points: upPoints,
           accent: theme.colorScheme.primary.withValues(alpha: 0.78),
+          isMobile: isMobile,
         );
 
         if (constraints.maxWidth < 280) {
@@ -81,6 +84,7 @@ class _SpeedCard extends StatelessWidget {
   final String speedText;
   final List<Point> points;
   final Color accent;
+  final bool isMobile;
 
   const _SpeedCard({
     required this.icon,
@@ -88,6 +92,7 @@ class _SpeedCard extends StatelessWidget {
     required this.speedText,
     required this.points,
     required this.accent,
+    this.isMobile = false,
   });
 
   @override
@@ -139,6 +144,64 @@ class _SpeedCard extends StatelessWidget {
                 ),
           ),
         );
+
+        if (isMobile) {
+          return Container(
+            padding: compact
+                ? const EdgeInsets.fromLTRB(12, 12, 12, 10)
+                : const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            decoration: BoxDecoration(
+              color: isLight
+                  ? Colors.white
+                  : theme.colorScheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: theme.colorScheme.outlineVariant.withValues(
+                  alpha: isLight ? 0.45 : 0.3,
+                ),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.2),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                headerRow,
+                const SizedBox(height: 8),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    speedText,
+                    maxLines: 1,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  height: 36,
+                  child: LineChart(
+                    gradient: true,
+                    color: accent,
+                    points: points,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
 
         return Container(
           padding: compact

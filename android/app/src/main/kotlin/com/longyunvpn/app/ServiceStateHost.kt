@@ -46,6 +46,8 @@ internal interface ServiceStateHost {
     suspend fun stopService()
 
     suspend fun isVpnServiceActive(): Boolean
+
+    fun onRunStateChanged() {}
 }
 
 /** The Quick Settings tile surface, backed by [TilePlugin] in production. */
@@ -134,4 +136,8 @@ internal object AndroidServiceStateHost : ServiceStateHost {
     override suspend fun stopService() = ServiceController.stop()
 
     override suspend fun isVpnServiceActive(): Boolean = ServiceController.isVpnServiceActive()
+
+    override fun onRunStateChanged() {
+        TileService.requestListening(GlobalState.application)
+    }
 }

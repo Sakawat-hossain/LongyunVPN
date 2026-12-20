@@ -34,7 +34,10 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2600),
-    )..repeat();
+    );
+    if (_isActive) {
+      _pulseController.repeat();
+    }
     ref.listenManual(isStartProvider, (prev, next) => _refreshActive());
     ref.listenManual(isConnectingProvider, (prev, next) => _refreshActive());
   }
@@ -60,27 +63,48 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
       if (!mounted) return;
       if (_isActive) {
         _toggleController.forward();
+        if (!_pulseController.isAnimating) {
+          _pulseController.repeat();
+        }
       } else {
         _toggleController.reverse();
+        _pulseController
+          ..stop()
+          ..value = 0.0;
       }
     });
   }
 
   void _handleToggle() {
-    final hasProfile = ref.read(profilesProvider).isNotEmpty;
-    if (!hasProfile) {
-      globalState.showNotifier(context.appLocalizations.noSubscription);
-      ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.premium);
-      return;
-    }
     if (ref.read(isConnectingProvider)) {
       ref.read(setupActionProvider.notifier).updateStatus(false);
       return;
     }
     final currentlyStarted = ref.read(isStartProvider);
-    ref
-        .read(setupActionProvider.notifier)
-        .updateStatus(!currentlyStarted, isInit: !ref.read(initProvider));
+    if (currentlyStarted) {
+      ref.read(setupActionProvider.notifier).updateStatus(false, isInit: false);
+      return;
+    }
+    final auth = ref.read(authProvider);
+    final l = context.appLocalizations;
+    if (auth.status == AuthStatus.loggedIn &&
+        !auth.isOffline &&
+        !auth.hasActiveSubscription) {
+      globalState.showNotifier(
+        auth.isTrafficExhausted
+            ? l.statusTrafficExhausted
+            : (auth.isExpired ? l.statusExpired : l.noSubscription),
+      );
+      ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.premium);
+      return;
+    }
+    final hasProfile = ref.read(profilesProvider).isNotEmpty;
+    if (!hasProfile) {
+      globalState.showNotifier(l.noSubscription);
+      ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.premium);
+      return;
+    }
+    ref.read(setupActionProvider.notifier).updateStatus(true, isInit: false);
   }
 
   @override
@@ -278,6 +302,14 @@ class HeroStatusPill extends ConsumerWidget {
     final suspend = ref.watch(suspendProvider);
     final coreStatus = ref.watch(coreStatusProvider);
     final attempt = ref.watch(reconnectAttemptProvider);
+    final isLocalProxyOnly =
+        isStart &&
+        (system.isAndroid
+            ? !ref.watch(vpnSettingProvider.select((s) => s.enable))
+            : (!ref.watch(realTunEnableProvider) &&
+                  !ref.watch(
+                    networkSettingProvider.select((s) => s.systemProxy),
+                  )));
 
     final Color dotColor;
     final String label;
@@ -287,9 +319,12 @@ class HeroStatusPill extends ConsumerWidget {
     } else if (isConnecting) {
       dotColor = const Color(0xFFF59E0B);
       label = l.connecting;
-    } else if (suspend) {
+    } else if (isStart && suspend) {
       dotColor = const Color(0xFFF59E0B);
       label = l.suspended;
+    } else if (isLocalProxyOnly) {
+      dotColor = const Color(0xFFF59E0B);
+      label = 'Local Proxy · ${utils.getTimeText(runTime)}';
     } else if (isStart) {
       dotColor = const Color(0xFF22C55E);
       label = '${l.connected} · ${utils.getTimeText(runTime)}';

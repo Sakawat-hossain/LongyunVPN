@@ -1126,7 +1126,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String portTip(Object label) {
-    return '$label должен быть числом от 1024 до 49151';
+    return '$label должен быть числом от 1024 до 65535';
   }
 
   @override
@@ -2937,4 +2937,24 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get countdownMinutes => 'МИН';
+
+  @override
+  String get countdownSeconds => 'СЕК';
+
+  @override
+  String get vpnDisclosureBodyDesktop =>
+      'LongyunVPN создаёт зашифрованный прокси- или TUN-туннель на вашем компьютере для приватного и безопасного подключения. Мы не ведём журналы просмотров и не перенаправляем трафик для рекламы.';
+
+  @override
+  String get systemProxyDescDesktop =>
+      'Настроить системный прокси ОС для маршрутизации трафика через LongyunVPN';
+
+  @override
+  String get systemProxyFailed => 'Не удалось включить системный прокси';
+
+  @override
+  String get invalidFormatTip => 'Неверный формат';
+
+  @override
+  String get loopbackToolMissing => 'Утилита обратной петли не найдена';
 }

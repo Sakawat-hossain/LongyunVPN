@@ -19,6 +19,8 @@ class Request {
   /// Used as a fallback when that proxy refuses, stalls, or fails to relay.
   late final Dio _directDio;
   String? userAgent;
+  String? _cachedGithubEtag;
+  Map<String, dynamic>? _cachedGithubRelease;
 
   // Dio defaults every timeout to null, which means "wait forever".
   // Keep _clashDio short so a stalled or broken proxy fails over quickly to
@@ -328,7 +330,16 @@ class Request {
           if (cancelled) return false;
         }
         if (attempt < retries) {
-          await Future.delayed(const Duration(seconds: 2));
+          if (cancelToken?.isCancelled == true) return false;
+          if (cancelToken != null) {
+            await Future.any<void>([
+              Future<void>.delayed(const Duration(seconds: 2)),
+              cancelToken.whenCancel.then((_) {}, onError: (_) {}),
+            ]);
+            if (cancelToken.isCancelled) return false;
+          } else {
+            await Future.delayed(const Duration(seconds: 2));
+          }
         }
       }
     }
@@ -361,6 +372,47 @@ class Request {
     return null;
   }
 
+  /// Fetches plain-text content from [url] (e.g. release `SHA256SUMS`), falling
+  /// back from the configured proxy client to [_directDio] on proxy failure.
+  Future<String?> fetchTextUrl(String url) async {
+    final options = Options(
+      responseType: ResponseType.plain,
+      sendTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 10),
+      validateStatus: (status) => status == 200,
+    );
+    final wasProxied = _isProxiedUrl(url);
+    try {
+      final response = await dio.get<String>(url, options: options);
+      return response.data;
+    } catch (e) {
+      if (e is DioException && shouldRetryDirect(e, wasProxied: wasProxied)) {
+        try {
+          final response = await _directDio.get<String>(url, options: options);
+          return response.data;
+        } catch (directError) {
+          commonPrint.log(
+            'fetchTextUrl direct fallback failed: $directError',
+            logLevel: LogLevel.warning,
+          );
+          return null;
+        }
+      }
+      commonPrint.log('fetchTextUrl failed: $e', logLevel: LogLevel.warning);
+      return null;
+    }
+  }
+
+  bool _isGithubRateLimited(Response<dynamic> response) {
+    final status = response.statusCode;
+    if (status == 429) return true;
+    if (status != 403) return false;
+    if (response.headers.value('x-ratelimit-remaining') == '0') return true;
+    if (response.headers.value('retry-after') != null) return true;
+    final bodyText = response.data?.toString().toLowerCase() ?? '';
+    return bodyText.contains('rate limit');
+  }
+
   @visibleForTesting
   static Map<String, dynamic>? buildXboardUpdatePayload(
     XboardAppVersion appVersion, {
@@ -368,19 +420,25 @@ class Request {
     bool? isWindows,
     bool? isMacOS,
     bool? isAndroid,
+    bool? isLinux,
   }) {
     final platformInfo = appVersion.forCurrentPlatform(
       isWindows: isWindows,
       isMacOS: isMacOS,
       isAndroid: isAndroid,
+      isLinux: isLinux,
     );
     if (platformInfo == null) return null;
-    final cleanRemote = platformInfo.version.replaceAll(
-      RegExp('^v', caseSensitive: false),
+    final cleanRemote = platformInfo.version.trim().replaceFirst(
+      RegExp(r'^[vV]'),
       '',
     );
     if (cleanRemote.isEmpty) return null;
-    if (utils.compareVersions(cleanRemote, currentVersion) <= 0) {
+    try {
+      if (utils.compareVersions(cleanRemote, currentVersion) <= 0) {
+        return null;
+      }
+    } on FormatException {
       return null;
     }
     return <String, dynamic>{
@@ -402,6 +460,12 @@ class Request {
     const githubUrl = 'https://api.github.com/repos/$repository/releases/latest';
     final githubOptions = Options(
       responseType: ResponseType.json,
+      sendTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 10),
+      headers: {
+        if (_cachedGithubEtag != null && _cachedGithubRelease != null)
+          'If-None-Match': _cachedGithubEtag!,
+      },
       validateStatus: (_) => true,
     );
 
@@ -414,11 +478,7 @@ class Request {
 
     try {
       response = await fetchGithub(dio);
-      final status = response.statusCode;
-      final isRateLimited =
-          status == 403 &&
-          response.headers.value('x-ratelimit-remaining') == '0';
-      if (isRateLimited && wasProxied) {
+      if (_isGithubRateLimited(response) && wasProxied) {
         commonPrint.log(
           'checkForUpdate hit GitHub rate limit via proxy, retrying direct',
           logLevel: LogLevel.warning,
@@ -452,7 +512,10 @@ class Request {
 
     if (response != null) {
       final status = response.statusCode;
-      if (status == 200) {
+      Map<String, dynamic>? releaseData;
+      if (status == 304 && _cachedGithubRelease != null) {
+        releaseData = _cachedGithubRelease;
+      } else if (status == 200) {
         final data = response.data;
         if (data is! Map<String, dynamic>) {
           githubFailure = 'GitHub returned an unexpected response';
@@ -461,24 +524,35 @@ class Request {
           if (remoteVersion is! String || remoteVersion.isEmpty) {
             githubFailure = 'The latest release has no version tag';
           } else {
-            final version = globalState.packageInfo.version;
-            final hasUpdate =
-                utils.compareVersions(
-                  remoteVersion.replaceAll('v', ''),
-                  version,
-                ) >
-                0;
-            return hasUpdate ? data : null;
+            final etag = response.headers.value('etag');
+            if (etag != null && etag.isNotEmpty) {
+              _cachedGithubEtag = etag;
+              _cachedGithubRelease = data;
+            }
+            releaseData = data;
           }
         }
       } else {
-        final isRateLimited =
-            status == 403 &&
-            response.headers.value('x-ratelimit-remaining') == '0';
+        final isRateLimited = _isGithubRateLimited(response);
         githubFailure = isRateLimited
             ? 'GitHub rate limit reached for this IP address. Try again later, '
                   'or disconnect the VPN and retry.'
             : 'GitHub returned HTTP $status';
+      }
+
+      if (releaseData != null) {
+        final remoteVersion = releaseData['tag_name'];
+        if (remoteVersion is String && remoteVersion.isNotEmpty) {
+          final version = globalState.packageInfo.version;
+          try {
+            final hasUpdate = utils.compareVersions(remoteVersion, version) > 0;
+            return hasUpdate ? releaseData : null;
+          } on FormatException {
+            githubFailure = 'Invalid release version tag: $remoteVersion';
+          }
+        } else {
+          githubFailure = 'The latest release has no version tag';
+        }
       }
     }
 
@@ -488,13 +562,14 @@ class Request {
         final appVersion = await xboardApi.getAppVersion(
           subscribeToken: token,
         );
-        if (appVersion != null) {
+        if (appVersion != null && appVersion.forCurrentPlatform() != null) {
           final currentVersion = globalState.packageInfo.version;
-          if (appVersion.forCurrentPlatform() != null) {
-            return buildXboardUpdatePayload(
-              appVersion,
-              currentVersion: currentVersion,
-            );
+          final xboardPayload = buildXboardUpdatePayload(
+            appVersion,
+            currentVersion: currentVersion,
+          );
+          if (xboardPayload != null) {
+            return xboardPayload;
           }
         }
       } catch (e) {
@@ -515,7 +590,6 @@ class Request {
     'https://api.myip.com': IpInfo.fromMyIpJson,
     'https://ipapi.co/json': IpInfo.fromIpApiCoJson,
     'https://ident.me/json': IpInfo.fromIdentMeJson,
-    'http://ip-api.com/json': IpInfo.fromIpAPIJson,
     'https://api.ip.sb/geoip': IpInfo.fromIpSbJson,
     'https://ipinfo.io/json': IpInfo.fromIpInfoIoJson,
   };
@@ -581,17 +655,21 @@ class Request {
     }
   }
 
-  Future<bool> startCoreByHelper(String arg) async {
+  Future<HelperPipeResponse?> startCoreByHelperResult(String arg) async {
     try {
-      final resp = await HelperPipeClient.call(
+      return await HelperPipeClient.call(
         action: 'start',
         token: globalState.coreSHA256,
         arg: arg,
       );
-      return resp != null && resp.ok && resp.data.isEmpty;
     } catch (_) {
-      return false;
+      return null;
     }
+  }
+
+  Future<bool> startCoreByHelper(String arg) async {
+    final resp = await startCoreByHelperResult(arg);
+    return resp != null && resp.ok && resp.data.isEmpty;
   }
 
   Future<bool> stopCoreByHelper() async {

@@ -355,7 +355,7 @@
   "socksPort": "Cổng Socks",
   "redirPort": "Cổng Redir",
   "tproxyPort": "Cổng Tproxy",
-  "portTip": "{label} phải nằm trong khoảng từ 1024 đến 49151",
+  "portTip": "{label} phải nằm trong khoảng từ 1024 đến 65535",
   "portConflictTip": "Vui lòng nhập một cổng khác",
   "import": "Nhập",
   "importFile": "Nhập từ tệp",
@@ -985,5 +985,11 @@
   "subscriptionCountdown": "Thời gian còn lại",
   "countdownDays": "NGÀY",
   "countdownHours": "GIỜ",
-  "countdownMinutes": "PHÚT"
+  "countdownMinutes": "PHÚT",
+  "countdownSeconds": "GIÂY",
+  "vpnDisclosureBodyDesktop": "LongyunVPN tạo đường hầm proxy hoặc TUN được mã hóa trên máy tính của bạn để kết nối internet riêng tư và an toàn. Chúng tôi không ghi lại lịch sử duyệt web hoặc chuyển hướng lưu lượng cho quảng cáo.",
+  "systemProxyDescDesktop": "Cấu hình proxy hệ thống OS để định tuyến lưu lượng qua LongyunVPN",
+  "systemProxyFailed": "Không thể bật proxy hệ thống",
+  "invalidFormatTip": "Định dạng không hợp lệ",
+  "loopbackToolMissing": "Không tìm thấy công cụ loopback"
 }

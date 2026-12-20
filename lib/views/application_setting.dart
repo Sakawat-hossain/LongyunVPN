@@ -327,15 +327,17 @@ class DesktopKillSwitchItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.appLocalizations;
-    final strictRoute = ref.watch(
-      patchClashConfigProvider.select((state) => state.tun.strictRoute),
+    final killSwitchActive = ref.watch(
+      patchClashConfigProvider.select(
+        (state) => state.tun.strictRoute && state.tun.enable,
+      ),
     );
     return ListItem.switchItem(
       leading: const Icon(Icons.gpp_good_outlined),
       title: Text(l.killSwitch),
       subtitle: Text(l.desktopKillSwitchDesc),
       delegate: SwitchDelegate(
-        value: strictRoute,
+        value: killSwitchActive,
         onChanged: (bool value) {
           ref
               .read(patchClashConfigProvider.notifier)
@@ -370,7 +372,7 @@ class ApplicationSettingView extends StatelessWidget {
         const BatteryOptimizationItem(),
       if (system.isAndroid) const KillSwitchItem(),
       if (system.isDesktop) const DesktopKillSwitchItem(),
-      if (!(Platform.isAndroid && isPlayStoreDistribution))
+      if (!Platform.isIOS && !(Platform.isAndroid && isPlayStoreDistribution))
         const AutoCheckUpdateItem(),
     ];
     return BaseScaffold(

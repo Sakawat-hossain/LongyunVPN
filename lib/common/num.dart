@@ -28,7 +28,11 @@ extension NumExt on num {
 
   TrafficShow get traffic {
     const units = TrafficUnit.values;
-    var size = toDouble();
+    final raw = toDouble();
+    if (raw.isNaN || raw.isInfinite || raw <= 0) {
+      return TrafficShow(value: '0', unit: units[0].name);
+    }
+    var size = raw;
     var unitIndex = 0;
     while (size >= 1024 && unitIndex < units.length - 1) {
       size /= 1024;
@@ -42,7 +46,11 @@ extension NumExt on num {
 
   TrafficShow get shortTraffic {
     const units = TrafficUnit.values;
-    var size = toDouble();
+    final raw = toDouble();
+    if (raw.isNaN || raw.isInfinite || raw <= 0) {
+      return TrafficShow(value: '0', unit: ' ${units[0].name}');
+    }
+    var size = raw;
     var unitIndex = 0;
     while (size >= 1024 && unitIndex < units.length - 1) {
       size /= 1024;

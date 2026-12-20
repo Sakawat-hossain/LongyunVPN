@@ -166,7 +166,10 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
         pendingPermissionResult = result
         ActivityCompat.requestPermissions(
             act,
-            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            ),
             REQUEST_CODE_LOCATION,
         )
     }

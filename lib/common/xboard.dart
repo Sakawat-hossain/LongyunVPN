@@ -62,6 +62,30 @@ int? _parseInt(Object? value) {
 
 double? _parseDouble(Object? value) => _parseNum(value)?.toDouble();
 
+Map<String, dynamic>? _asMap(Object? value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) return Map<String, dynamic>.from(value);
+  return null;
+}
+
+List<dynamic> _asList(Object? value) => value is List ? value : const [];
+
+bool _asBool(Object? value, {bool fallback = false}) {
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+  if (value is String) {
+    final text = value.trim().toLowerCase();
+    if (text == '1' || text == 'true') return true;
+    if (text == '0' || text == 'false') return false;
+  }
+  return fallback;
+}
+
+String? _asString(Object? value) => value?.toString();
+
+Object? _responseData(Response<dynamic> response) =>
+    _asMap(response.data)?['data'];
+
 class XboardUserInfo {
   final String email;
   final num balance;
@@ -91,7 +115,7 @@ class XboardUserInfo {
     }
 
     return XboardUserInfo(
-      email: json['email'] as String? ?? '',
+      email: _asString(json['email']) ?? '',
       balance: _parseNum(json['balance']) ?? 0,
       commissionBalance: _parseNum(json['commission_balance']) ?? 0,
       transferEnable: _parseNum(json['transfer_enable']) ?? 0,
@@ -184,8 +208,8 @@ class XboardSubscribeInfo {
   }
 
   factory XboardSubscribeInfo.fromJson(Map<String, dynamic> json) {
-    final subscribeUrl = json['subscribe_url'] as String? ?? '';
-    final rawToken = json['token']?.toString().trim();
+    final subscribeUrl = _asString(json['subscribe_url']) ?? '';
+    final rawToken = _asString(json['token'])?.trim();
     final hasDeviceLimitKey = json.containsKey('device_limit');
     return XboardSubscribeInfo(
       subscribeUrl: subscribeUrl,
@@ -196,7 +220,7 @@ class XboardSubscribeInfo {
       d: _parseNum(json['d']),
       transferEnable: _parseNum(json['transfer_enable']),
       expiredAt: _parseInt(json['expired_at']),
-      plan: json['plan'] as Map<String, dynamic>?,
+      plan: _asMap(json['plan']),
       deviceLimit: _parseInt(json['device_limit']),
       hasAccountDeviceLimit: hasDeviceLimitKey,
       resetDay: _parseInt(json['reset_day']),
@@ -227,6 +251,8 @@ class XboardAppVersion {
   final String? macosDownloadUrl;
   final String? androidVersion;
   final String? androidDownloadUrl;
+  final String? linuxVersion;
+  final String? linuxDownloadUrl;
   final String? version;
   final String? downloadUrl;
 
@@ -237,6 +263,8 @@ class XboardAppVersion {
     this.macosDownloadUrl,
     this.androidVersion,
     this.androidDownloadUrl,
+    this.linuxVersion,
+    this.linuxDownloadUrl,
     this.version,
     this.downloadUrl,
   });
@@ -254,6 +282,8 @@ class XboardAppVersion {
       macosDownloadUrl: readStr('macos_download_url'),
       androidVersion: readStr('android_version'),
       androidDownloadUrl: readStr('android_download_url'),
+      linuxVersion: readStr('linux_version'),
+      linuxDownloadUrl: readStr('linux_download_url'),
       version: readStr('version'),
       downloadUrl: readStr('download_url'),
     );
@@ -263,10 +293,12 @@ class XboardAppVersion {
     bool? isWindows,
     bool? isMacOS,
     bool? isAndroid,
+    bool? isLinux,
   }) {
     final win = isWindows ?? Platform.isWindows;
     final mac = isMacOS ?? Platform.isMacOS;
     final android = isAndroid ?? Platform.isAndroid;
+    final linux = isLinux ?? Platform.isLinux;
     if (win) {
       final v = windowsVersion ?? version;
       if (v == null) return null;
@@ -282,6 +314,11 @@ class XboardAppVersion {
       if (v == null) return null;
       return (version: v, downloadUrl: androidDownloadUrl ?? downloadUrl);
     }
+    if (linux) {
+      final v = linuxVersion ?? version;
+      if (v == null) return null;
+      return (version: v, downloadUrl: linuxDownloadUrl ?? downloadUrl);
+    }
     return null;
   }
 }
@@ -296,8 +333,8 @@ class XboardPlanFeature {
 
   factory XboardPlanFeature.fromJson(Map<String, dynamic> json) {
     return XboardPlanFeature(
-      feature: json['feature'] as String? ?? '',
-      support: json['support'] as bool? ?? true,
+      feature: _asString(json['feature']) ?? '',
+      support: _asBool(json['support'], fallback: true),
     );
   }
 }
@@ -351,10 +388,10 @@ class XboardOrder {
   bool get isPayable => status == 0;
 
   factory XboardOrder.fromJson(Map<String, dynamic> json) {
-    final plan = json['plan'];
+    final plan = _asMap(json['plan']);
     return XboardOrder(
-      tradeNo: json['trade_no']?.toString() ?? '',
-      period: json['period']?.toString() ?? '',
+      tradeNo: _asString(json['trade_no']) ?? '',
+      period: _asString(json['period']) ?? '',
       // Xboard is loose with numeric types here — an amount can arrive as an
       // int, a string, or null on a fully-discounted order — so none of these
       // are cast hard. One unexpected type would take the whole list down.
@@ -362,7 +399,7 @@ class XboardOrder {
       status: _parseInt(json['status']) ?? 0,
       createdAt: _parseInt(json['created_at']),
       paidAt: _parseInt(json['paid_at']),
-      planName: plan is Map<String, dynamic> ? plan['name']?.toString() : null,
+      planName: plan != null ? _asString(plan['name']) : null,
     );
   }
 }
@@ -413,31 +450,22 @@ class XboardPlan {
     if (content is String && content.trim().isNotEmpty) {
       try {
         final decoded = jsonDecode(content);
-        if (decoded is List) {
-          features = decoded
-              .whereType<Map<String, dynamic>>()
-              .map(XboardPlanFeature.fromJson)
-              .toList();
-        }
+        features = _asList(decoded)
+            .map(_asMap)
+            .whereType<Map<String, dynamic>>()
+            .map(XboardPlanFeature.fromJson)
+            .toList();
       } catch (_) {
         // Malformed content — show the plan without feature rows rather than
         // failing the whole list.
       }
     }
-    final rawRenew = json['renew'];
-    final renew = rawRenew == null
-        ? true
-        : (rawRenew == true || rawRenew == 1 || rawRenew == '1');
-    final rawSell = json['sell'];
-    final sell = rawSell == null
-        ? true
-        : (rawSell == true || rawSell == 1 || rawSell == '1');
+    final renew = _asBool(json['renew'], fallback: true);
+    final sell = _asBool(json['sell'], fallback: true);
     return XboardPlan(
       id: _parseInt(json['id']) ?? 0,
-      name: json['name'] as String? ?? '',
-      tags:
-          (json['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
-          const [],
+      name: _asString(json['name']) ?? '',
+      tags: _asList(json['tags']).map((e) => e.toString()).toList(),
       features: features,
       periodPrices: periodPrices,
       transferEnable: _parseNum(json['transfer_enable']),
@@ -470,8 +498,8 @@ class XboardPaymentMethod {
   factory XboardPaymentMethod.fromJson(Map<String, dynamic> json) {
     return XboardPaymentMethod(
       id: _parseInt(json['id']) ?? 0,
-      name: json['name'] as String? ?? '',
-      icon: json['icon'] as String?,
+      name: _asString(json['name']) ?? '',
+      icon: _asString(json['icon']),
       handlingFeeFixed: _parseInt(json['handling_fee_fixed']) ?? 0,
       handlingFeePercent: _parseDouble(json['handling_fee_percent']) ?? 0,
     );
@@ -626,12 +654,12 @@ class XboardCoupon {
       name: json['name']?.toString() ?? '',
       type: _parseInt(json['type']) ?? 1,
       value: _parseNum(json['value']) ?? 0,
-      limitPlanIds:
-          (json['limit_plan_ids'] as List?)?.map((e) => e.toString()).toList() ??
-          const [],
-      limitPeriod:
-          (json['limit_period'] as List?)?.map((e) => e.toString()).toList() ??
-          const [],
+      limitPlanIds: _asList(
+        json['limit_plan_ids'],
+      ).map((e) => e.toString()).toList(),
+      limitPeriod: _asList(
+        json['limit_period'],
+      ).map((e) => e.toString()).toList(),
     );
   }
 }
@@ -652,17 +680,17 @@ class XboardGiftCardCheck {
   });
 
   factory XboardGiftCardCheck.fromJson(Map<String, dynamic> json) {
-    final codeInfo = json['code_info'] as Map<String, dynamic>? ?? const {};
-    final template =
-        codeInfo['template'] as Map<String, dynamic>? ?? const {};
+    final codeInfo = _asMap(json['code_info']) ?? const {};
+    final template = _asMap(codeInfo['template']) ?? const {};
     return XboardGiftCardCheck(
       templateName:
-          template['name']?.toString() ?? codeInfo['template_name']?.toString() ?? '',
-      templateTypeName: template['type_name']?.toString() ?? '',
-      rewardPreview:
-          (json['reward_preview'] as Map?)?.cast<String, dynamic>() ?? const {},
-      canRedeem: json['can_redeem'] == true,
-      reason: json['reason']?.toString(),
+          _asString(template['name']) ??
+          _asString(codeInfo['template_name']) ??
+          '',
+      templateTypeName: _asString(template['type_name']) ?? '',
+      rewardPreview: _asMap(json['reward_preview']) ?? const {},
+      canRedeem: _asBool(json['can_redeem']),
+      reason: _asString(json['reason']),
     );
   }
 }
@@ -686,13 +714,12 @@ class XboardGiftCardUsage {
 
   factory XboardGiftCardUsage.fromJson(Map<String, dynamic> json) {
     return XboardGiftCardUsage(
-      id: (json['id'] as num?)?.toInt() ?? 0,
-      code: json['code']?.toString() ?? '',
-      templateName: json['template_name']?.toString() ?? '',
-      templateTypeName: json['template_type_name']?.toString() ?? '',
-      rewardsGiven:
-          (json['rewards_given'] as Map?)?.cast<String, dynamic>() ?? const {},
-      createdAt: json['created_at']?.toString(),
+      id: _parseInt(json['id']) ?? 0,
+      code: _asString(json['code']) ?? '',
+      templateName: _asString(json['template_name']) ?? '',
+      templateTypeName: _asString(json['template_type_name']) ?? '',
+      rewardsGiven: _asMap(json['rewards_given']) ?? const {},
+      createdAt: _asString(json['created_at']),
     );
   }
 }
@@ -770,16 +797,14 @@ class XboardTicket {
   bool get isClosed => status == 1;
 
   factory XboardTicket.fromJson(Map<String, dynamic> json) {
-    final rawMsgs = json['message'];
-    final messages = rawMsgs is List
-        ? rawMsgs
-              .whereType<Map<String, dynamic>>()
-              .map(XboardTicketMessage.fromJson)
-              .toList()
-        : const <XboardTicketMessage>[];
+    final messages = _asList(json['message'])
+        .map(_asMap)
+        .whereType<Map<String, dynamic>>()
+        .map(XboardTicketMessage.fromJson)
+        .toList();
     return XboardTicket(
       id: _parseInt(json['id']) ?? 0,
-      subject: json['subject']?.toString() ?? '',
+      subject: _asString(json['subject']) ?? '',
       level: _parseInt(json['level']) ?? 0,
       status: _parseInt(json['status']) ?? 0,
       replyStatus: _parseInt(json['reply_status']) ?? 0,
@@ -918,11 +943,12 @@ class XboardInviteSummary {
   });
 
   factory XboardInviteSummary.fromJson(Map<String, dynamic> json) {
-    final codesList = (json['codes'] as List? ?? const [])
+    final codesList = _asList(json['codes'])
+        .map(_asMap)
         .whereType<Map<String, dynamic>>()
         .map(XboardInviteCode.fromJson)
         .toList();
-    final stat = json['stat'] as List? ?? const [];
+    final stat = _asList(json['stat']);
     int statAt(int i) => i < stat.length ? (_parseInt(stat[i]) ?? 0) : 0;
     return XboardInviteSummary(
       codes: codesList,
@@ -964,6 +990,8 @@ class XboardApi {
   String _activeBaseUrl;
   bool _preferProxy = false;
   String? _token;
+  Future<void> Function()? onUnauthorized;
+  bool _notifyingUnauthorized = false;
 
   // Dio's timeouts default to null - wait forever. Every account call went out
   // unbounded, and the one that mattered was session restore at launch: the
@@ -1105,11 +1133,93 @@ class XboardApi {
       error.response == null &&
       error.type != DioExceptionType.cancel;
 
+  bool _isPreTransmissionError(Object error) =>
+      error is DioException &&
+      error.response == null &&
+      (error.type == DioExceptionType.connectionError ||
+          error.type == DioExceptionType.connectionTimeout);
+
+  void _maybeNotifyUnauthorized(Object error, String path) {
+    if (error is! DioException) return;
+    final status = error.response?.statusCode;
+    if (status != 401 && status != 403) return;
+    final currentToken = _token;
+    if (currentToken == null || currentToken.isEmpty) return;
+    if (path.startsWith('/passport/auth/')) return;
+    if (error.requestOptions.headers['Authorization'] != currentToken) return;
+    final cb = onUnauthorized;
+    if (cb == null || _notifyingUnauthorized) return;
+    _notifyingUnauthorized = true;
+    Future<void>(() async {
+      try {
+        await cb();
+      } catch (_) {
+      } finally {
+        _notifyingUnauthorized = false;
+      }
+    });
+  }
+
   Future<Response<dynamic>> _execute(
     String path,
     Future<Response<dynamic>> Function(Dio client, String target) call, {
     bool retryable = false,
+    bool failoverOnConnectError = false,
   }) async {
+    if (!retryable && failoverOnConnectError) {
+      final mirrors = _orderedBaseUrls();
+      Object? lastError;
+
+      for (final baseUrl in mirrors) {
+        try {
+          final response = await call(_dio, _targetFor(_dio, baseUrl, path));
+          _activeBaseUrl = baseUrl;
+          _preferProxy = false;
+          return response;
+        } catch (e) {
+          lastError = e;
+          if (_isPreTransmissionError(e)) continue;
+          if (_isTransportError(e)) {
+            throw XboardApiException(
+              'Connection interrupted while submitting the request. Please refresh and check the latest status before trying again.',
+              isNetworkError: true,
+              isAmbiguousWrite: true,
+            );
+          }
+          _maybeNotifyUnauthorized(e, path);
+          rethrow;
+        }
+      }
+
+      for (final baseUrl in mirrors) {
+        final uri = Uri.tryParse('$baseUrl$path');
+        if (uri == null || _proxyResolver(uri) == 'DIRECT') continue;
+        try {
+          final response = await call(
+            _proxyDio,
+            _targetFor(_proxyDio, baseUrl, path),
+          );
+          _activeBaseUrl = baseUrl;
+          _preferProxy = true;
+          return response;
+        } catch (e) {
+          lastError = e;
+          if (_isPreTransmissionError(e)) continue;
+          if (_isTransportError(e)) {
+            throw XboardApiException(
+              'Connection interrupted while submitting the request. Please refresh and check the latest status before trying again.',
+              isNetworkError: true,
+              isAmbiguousWrite: true,
+            );
+          }
+          _maybeNotifyUnauthorized(e, path);
+          rethrow;
+        }
+      }
+
+      throw lastError!;
+    }
+
     if (!retryable) {
       final baseUrl = _activeBaseUrl;
       final uri = Uri.tryParse('$baseUrl$path');
@@ -1126,6 +1236,7 @@ class XboardApi {
             isAmbiguousWrite: true,
           );
         }
+        _maybeNotifyUnauthorized(e, path);
         rethrow;
       }
     }
@@ -1141,7 +1252,10 @@ class XboardApi {
         return response;
       } catch (e) {
         lastError = e;
-        if (!_isTransportError(e)) rethrow;
+        if (!_isTransportError(e)) {
+          _maybeNotifyUnauthorized(e, path);
+          rethrow;
+        }
       }
     }
 
@@ -1158,7 +1272,10 @@ class XboardApi {
         return response;
       } catch (e) {
         lastError = e;
-        if (!_isTransportError(e)) rethrow;
+        if (!_isTransportError(e)) {
+          _maybeNotifyUnauthorized(e, path);
+          rethrow;
+        }
       }
     }
 
@@ -1204,13 +1321,17 @@ class XboardApi {
           target,
           data: {'email': email, 'password': password},
         ),
+        failoverOnConnectError: true,
       );
-      final data = response.data['data'] as Map<String, dynamic>;
+      final data = _asMap(_responseData(response));
+      if (data == null) {
+        throw XboardApiException('Unexpected server response.');
+      }
       // `auth_data` is the full Authorization header value (already includes
       // the "Bearer " prefix) — `token` is a separate opaque identifier not
       // used for authenticating subsequent requests.
-      final authData = data['auth_data'] as String?;
-      if (authData == null) {
+      final authData = _asString(data['auth_data']);
+      if (authData == null || authData.isEmpty) {
         throw XboardApiException('Login response did not include auth_data.');
       }
       _token = authData;
@@ -1258,7 +1379,10 @@ class XboardApi {
         (client, target) => client.get(target),
         retryable: true,
       );
-      final data = response.data['data'] as Map<String, dynamic>;
+      final data = _asMap(_responseData(response));
+      if (data == null) {
+        throw XboardApiException('Unexpected server response.');
+      }
       return XboardCommConfig.fromJson(data);
     } catch (e) {
       throw _toApiException(e);
@@ -1329,7 +1453,10 @@ class XboardApi {
         (client, target) => client.get(target),
         retryable: true,
       );
-      final data = response.data['data'] as Map<String, dynamic>;
+      final data = _asMap(_responseData(response));
+      if (data == null) {
+        throw XboardApiException('Unexpected server response.');
+      }
       return XboardUserInfo.fromJson(data);
     } catch (e) {
       throw _toApiException(e);
@@ -1343,7 +1470,10 @@ class XboardApi {
         (client, target) => client.get(target),
         retryable: true,
       );
-      final data = response.data['data'] as Map<String, dynamic>;
+      final data = _asMap(_responseData(response));
+      if (data == null) {
+        throw XboardApiException('Unexpected server response.');
+      }
       return XboardSubscribeInfo.fromJson(data);
     } catch (e) {
       throw _toApiException(e);
@@ -1364,8 +1494,8 @@ class XboardApi {
         ),
         retryable: true,
       );
-      final data = response.data is Map ? response.data['data'] : null;
-      if (data is Map<String, dynamic>) {
+      final data = _asMap(_responseData(response));
+      if (data != null) {
         return XboardAppVersion.fromJson(data);
       }
       return null;
@@ -1388,7 +1518,7 @@ class XboardApi {
         '/user/resetSecurity',
         (client, target) => client.get(target),
       );
-      final data = response.data['data'];
+      final data = _responseData(response);
       if (data is String && data.isNotEmpty) return data;
       throw XboardApiException('Reset did not return a subscription URL.');
     } catch (e) {
@@ -1409,8 +1539,8 @@ class XboardApi {
         (client, target) => client.get(target),
         retryable: true,
       );
-      final data = response.data['data'] as List<dynamic>;
-      final plans = data
+      final plans = _asList(_responseData(response))
+          .map(_asMap)
           .whereType<Map<String, dynamic>>()
           .map(XboardPlan.fromJson)
           .toList();
@@ -1427,8 +1557,8 @@ class XboardApi {
             ),
             retryable: true,
           );
-          final currentData = currentRes.data['data'];
-          if (currentData is Map<String, dynamic>) {
+          final currentData = _asMap(_responseData(currentRes));
+          if (currentData != null) {
             plans.add(XboardPlan.fromJson(currentData));
           }
         } catch (_) {
@@ -1450,8 +1580,8 @@ class XboardApi {
         (client, target) => client.get(target),
         retryable: true,
       );
-      final data = response.data['data'] as List<dynamic>;
-      return data
+      return _asList(_responseData(response))
+          .map(_asMap)
           .whereType<Map<String, dynamic>>()
           .map(XboardPaymentMethod.fromJson)
           .toList();
@@ -1480,7 +1610,7 @@ class XboardApi {
           },
         ),
       );
-      final data = response.data['data'];
+      final data = _responseData(response);
       if (data is String) return data;
       throw XboardApiException('Unexpected order response.');
     } catch (e) {
@@ -1507,9 +1637,9 @@ class XboardApi {
           data: {'trade_no': tradeNo, 'method': method},
         ),
       );
-      final body = response.data;
-      final type = body is Map ? _parseInt(body['type']) : null;
-      final data = body is Map ? body['data'] : null;
+      final body = _asMap(response.data);
+      final type = body != null ? _parseInt(body['type']) : null;
+      final data = body != null ? body['data'] : null;
       if (type == -1 && data == true) {
         return const XboardCheckoutResult(type: -1, isPaid: true);
       }
@@ -1531,9 +1661,8 @@ class XboardApi {
         (client, target) => client.get(target),
         retryable: true,
       );
-      final data = response.data['data'];
-      if (data is! List) return const [];
-      return data
+      return _asList(_responseData(response))
+          .map(_asMap)
           .whereType<Map<String, dynamic>>()
           .map(XboardOrder.fromJson)
           .toList();
@@ -1566,7 +1695,7 @@ class XboardApi {
         ),
         retryable: true,
       );
-      return _parseInt(response.data['data']) ?? -1;
+      return _parseInt(_responseData(response)) ?? -1;
     } catch (e) {
       throw _toApiException(e);
     }
@@ -1586,7 +1715,10 @@ class XboardApi {
         ),
         retryable: true,
       );
-      final data = response.data['data'] as Map<String, dynamic>;
+      final data = _asMap(_responseData(response));
+      if (data == null) {
+        throw XboardApiException('Unexpected server response.');
+      }
       return XboardCoupon.fromJson(data);
     } catch (e) {
       throw _toApiException(e);
@@ -1600,7 +1732,10 @@ class XboardApi {
         (client, target) => client.post(target, data: {'code': code}),
         retryable: true,
       );
-      final data = response.data['data'] as Map<String, dynamic>;
+      final data = _asMap(_responseData(response));
+      if (data == null) {
+        throw XboardApiException('Unexpected server response.');
+      }
       return XboardGiftCardCheck.fromJson(data);
     } catch (e) {
       throw _toApiException(e);
@@ -1613,9 +1748,10 @@ class XboardApi {
         '/user/gift-card/redeem',
         (client, target) => client.post(target, data: {'code': code}),
       );
-      final data = response.data['data'];
-      if (data is Map && data['message'] is String) {
-        return data['message'] as String;
+      final data = _asMap(_responseData(response));
+      final message = data != null ? _asString(data['message']) : null;
+      if (message != null && message.isNotEmpty) {
+        return message;
       }
       return 'Redeemed successfully';
     } catch (e) {
@@ -1630,9 +1766,8 @@ class XboardApi {
         (client, target) => client.get(target),
         retryable: true,
       );
-      final data = response.data['data'];
-      if (data is! List) return const [];
-      return data
+      return _asList(_responseData(response))
+          .map(_asMap)
           .whereType<Map<String, dynamic>>()
           .map(XboardGiftCardUsage.fromJson)
           .toList();
@@ -1648,9 +1783,8 @@ class XboardApi {
         (client, target) => client.get(target),
         retryable: true,
       );
-      final data = response.data['data'];
-      if (data is! List) return const [];
-      return data
+      return _asList(_responseData(response))
+          .map(_asMap)
           .whereType<Map<String, dynamic>>()
           .map(XboardActiveSession.fromJson)
           .toList();
@@ -1735,7 +1869,7 @@ class XboardApi {
           },
         ),
       );
-      final data = response.data['data'];
+      final data = _responseData(response);
       if (data is String && data.isNotEmpty) return data;
       throw XboardApiException('Quick login URL not available.');
     } catch (e) {
@@ -1751,7 +1885,7 @@ class XboardApi {
         (client, target) => client.get(target),
         retryable: true,
       );
-      final data = response.data['data'];
+      final data = _responseData(response);
       if (data is List) return XboardAccountStat.fromList(data);
       return const XboardAccountStat(
         pendingOrders: 0,
@@ -1773,9 +1907,8 @@ class XboardApi {
         ),
         retryable: true,
       );
-      final data = response.data['data'];
-      if (data is! List) return const [];
-      return data
+      return _asList(_responseData(response))
+          .map(_asMap)
           .whereType<Map<String, dynamic>>()
           .map(XboardNotice.fromJson)
           .toList();
@@ -1791,9 +1924,8 @@ class XboardApi {
         (client, target) => client.get(target),
         retryable: true,
       );
-      final data = response.data['data'];
-      if (data is! List) return const [];
-      return data
+      return _asList(_responseData(response))
+          .map(_asMap)
           .whereType<Map<String, dynamic>>()
           .map(XboardTicket.fromJson)
           .toList();
@@ -1812,7 +1944,10 @@ class XboardApi {
         ),
         retryable: true,
       );
-      final data = response.data['data'] as Map<String, dynamic>;
+      final data = _asMap(_responseData(response));
+      if (data == null) {
+        throw XboardApiException('Unexpected server response.');
+      }
       return XboardTicket.fromJson(data);
     } catch (e) {
       throw _toApiException(e);
@@ -1872,9 +2007,8 @@ class XboardApi {
         (client, target) => client.get(target),
         retryable: true,
       );
-      final data = response.data['data'];
-      if (data is! List) return const [];
-      return data
+      return _asList(_responseData(response))
+          .map(_asMap)
           .whereType<Map<String, dynamic>>()
           .map(XboardTrafficLog.fromJson)
           .toList();
@@ -1890,7 +2024,10 @@ class XboardApi {
         (client, target) => client.get(target),
         retryable: true,
       );
-      final data = response.data['data'] as Map<String, dynamic>;
+      final data = _asMap(_responseData(response));
+      if (data == null) {
+        throw XboardApiException('Unexpected server response.');
+      }
       return XboardInviteSummary.fromJson(data);
     } catch (e) {
       throw _toApiException(e);
@@ -1921,9 +2058,8 @@ class XboardApi {
         ),
         retryable: true,
       );
-      final data = response.data['data'];
-      if (data is! List) return const [];
-      return data
+      return _asList(_responseData(response))
+          .map(_asMap)
           .whereType<Map<String, dynamic>>()
           .map(XboardCommissionLog.fromJson)
           .toList();

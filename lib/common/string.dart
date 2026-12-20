@@ -6,11 +6,9 @@ import 'package:longyunvpn/common/common.dart';
 
 extension StringExtension on String {
   bool get isUrl {
-    final uri = Uri.tryParse(this);
+    final uri = Uri.tryParse(trim());
     return uri != null &&
-        (uri.scheme == 'http' ||
-            uri.scheme == 'https' ||
-            uri.scheme == 'ftp') &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
         uri.host.isNotEmpty;
   }
 

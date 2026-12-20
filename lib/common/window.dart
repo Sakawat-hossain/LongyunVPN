@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/models/config.dart';
+import 'package:longyunvpn/state.dart';
 import 'package:flutter/material.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
@@ -17,7 +19,9 @@ class Window {
   }
 
   Future<void> init(int version, WindowProps props) async {
-    final acquire = await singleInstanceLock.acquire();
+    final acquire = await singleInstanceLock.acquire(
+      onWakeup: () => unawaited(show()),
+    );
     if (!acquire) {
       exit(0);
     }
@@ -46,24 +50,27 @@ class Window {
     if (!system.isMacOS) {
       final left = props.left ?? 0;
       final top = props.top ?? 0;
-      final right = left + props.width;
-      final bottom = top + props.height;
       if (left == 0 && top == 0) {
         await windowManager.setAlignment(Alignment.center);
       } else {
         final displays = await screenRetriever.getAllDisplays();
+        final titleBarWidth = (props.width - 80).clamp(1.0, props.width);
+        final titleBarBand = Rect.fromLTWH(left + 40, top, titleBarWidth, 40);
         final isPositionValid = displays.any((display) {
+          final origin = display.visiblePosition ?? Offset.zero;
+          final bounds = display.visibleSize ?? display.size;
           final displayBounds = Rect.fromLTWH(
-            display.visiblePosition!.dx,
-            display.visiblePosition!.dy,
-            display.size.width,
-            display.size.height,
+            origin.dx,
+            origin.dy,
+            bounds.width,
+            bounds.height,
           );
-          return displayBounds.contains(Offset(left, top)) ||
-              displayBounds.contains(Offset(right, bottom));
+          return displayBounds.overlaps(titleBarBand);
         });
         if (isPositionValid) {
           await windowManager.setPosition(Offset(left, top));
+        } else {
+          await windowManager.setAlignment(Alignment.center);
         }
       }
     }
@@ -71,9 +78,13 @@ class Window {
 
   Future<void> show() async {
     render?.resume();
+    if (await windowManager.isMinimized()) {
+      await windowManager.restore();
+    }
     await windowManager.show();
     await windowManager.focus();
     await windowManager.setSkipTaskbar(false);
+    globalState.triggerDeferredAutoUpdateCheck();
   }
 
   Future<bool> get isVisible async {
@@ -84,6 +95,11 @@ class Window {
 
   Future<void> close() async {
     await windowManager.close();
+  }
+
+  Future<void> destroy() async {
+    await windowManager.setPreventClose(false);
+    await windowManager.destroy();
   }
 
   void forceExit() {

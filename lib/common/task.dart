@@ -244,8 +244,10 @@ Future<VM2<String, String>> _makeRealProfileTask(
   // process that also has to answer the app, and losing it takes the proxy
   // list with it. Phones can refresh from Tools > Resources on demand.
   if (!system.isAndroid) {
-    rawConfig['geo-auto-update'] = true;
-    rawConfig['geo-update-interval'] = 24;
+    // Dart's unmetered ETag-based CoreController.maybeAutoUpdateGeoData() is
+    // the single desktop geo auto-updater; disable Go's duplicate 24h ticker
+    // to prevent concurrent writes and Windows mmap rename conflicts.
+    rawConfig['geo-auto-update'] = false;
   }
   rawConfig['global-ua'] = realPatchConfig.globalUa ?? defaultUA;
   if (rawConfig['hosts'] == null) {
@@ -267,6 +269,8 @@ Future<VM2<String, String>> _makeRealProfileTask(
       rawConfig['dns']['nameserver-policy'][entry.key] =
           entry.value.splitByMultipleSeparators;
     }
+  } else if (!realPatchConfig.ipv6 && rawConfig['dns'] is Map) {
+    rawConfig['dns']['ipv6'] = false;
   }
   if (appendSystemDns || !isEnableDns) {
     // Route local/DIRECT lookups only via direct-nameserver rather than mixing
@@ -325,7 +329,17 @@ Future<VM2<String, String>> _makeRealProfileTask(
     rules = data.rules.map((item) => item.rawValue).toList();
   }
   if (data.proxyGroups.isNotEmpty) {
-    rawConfig['proxy-groups'] = data.proxyGroups;
+    rawConfig['proxy-groups'] = [
+      for (final group in data.proxyGroups)
+        Map<String, dynamic>.from(group.toJson())
+          ..removeWhere(
+            (key, value) =>
+                value == null ||
+                key == 'id' ||
+                key == 'profileId' ||
+                key == 'order',
+          ),
+    ];
   }
   applyProtocolAndFailoverDefaults(rawConfig);
   final splitTunnel = realPatchConfig.splitTunnel;
@@ -428,6 +442,48 @@ void _mergeEssentialFakeIpFilters(dynamic dnsConfig) {
   if (dnsConfig is! Map) return;
   if (dnsConfig['enable'] != true) return;
   if (dnsConfig['enhanced-mode'] != 'fake-ip') return;
+  final filterMode =
+      dnsConfig['fake-ip-filter-mode']?.toString().toLowerCase() ?? 'blacklist';
+  if (filterMode == 'whitelist') {
+    // In whitelist mode, adding entries to fake-ip-filter would force captive
+    // portals and local domains INTO Fake-IP instead of bypassing it.
+    return;
+  }
+  if (filterMode == 'rule') {
+    const essentialRules = [
+      'DOMAIN,dns.msftncsi.com,real-ip',
+      'DOMAIN-SUFFIX,msftncsi.com,real-ip',
+      'DOMAIN-SUFFIX,msftconnecttest.com,real-ip',
+      'DOMAIN,captive.apple.com,real-ip',
+      'DOMAIN,connectivitycheck.gstatic.com,real-ip',
+      'DOMAIN-SUFFIX,local,real-ip',
+      'DOMAIN-SUFFIX,arpa,real-ip',
+      'DOMAIN-SUFFIX,pool.ntp.org,real-ip',
+      'DOMAIN-WILDCARD,+.stun.*.*,real-ip',
+      'DOMAIN-WILDCARD,+.stun.*.*.*,real-ip',
+    ];
+    final current = List<String>.from(
+      (dnsConfig['fake-ip-filter'] as List?)?.map((e) => e.toString()) ??
+          const [],
+    );
+    final seen = current.map((e) => e.toLowerCase()).toSet();
+    final missing = [
+      for (final rule in essentialRules)
+        if (seen.add(rule.toLowerCase())) rule,
+    ];
+    if (missing.isNotEmpty) {
+      final matchIndex = current.indexWhere(
+        (e) => e.trimLeft().toUpperCase().startsWith('MATCH,'),
+      );
+      if (matchIndex >= 0) {
+        current.insertAll(matchIndex, missing);
+      } else {
+        current.addAll(missing);
+      }
+      dnsConfig['fake-ip-filter'] = current;
+    }
+    return;
+  }
   const essentials = [
     'dns.msftncsi.com',
     '+.msftncsi.com',
@@ -556,13 +612,20 @@ void applyProtocolAndFailoverDefaults(Map<dynamic, dynamic> rawConfig) {
   if (fp == null || (fp is String && fp.trim().isEmpty)) {
     rawConfig['global-client-fingerprint'] = 'chrome';
   }
-  rawConfig['ntp'] ??= {
-    'enable': true,
-    'server': 'time.cloudflare.com',
-    'port': 123,
-    'interval': 30,
-    'write-to-system': false,
-  };
+  final ntp = rawConfig['ntp'];
+  final hasExplicitNtp =
+      ntp is Map &&
+      (ntp['enable'] == true ||
+          (ntp['server']?.toString().trim().isNotEmpty ?? false));
+  if (!hasExplicitNtp) {
+    rawConfig['ntp'] = {
+      'enable': true,
+      'server': 'time.cloudflare.com',
+      'port': 123,
+      'interval': 30,
+      'write-to-system': false,
+    };
+  }
   _injectSmartFailoverGroupIfNeeded(rawConfig);
   _applyGroupHealthCheckDefaults(rawConfig['proxy-groups']);
 }

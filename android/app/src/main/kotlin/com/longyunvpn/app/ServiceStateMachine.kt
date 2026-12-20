@@ -56,6 +56,13 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     private val runTimeMillis: Long
         get() = host.runTimeMillis
 
+    private fun publishRunState(state: RunState) {
+        if (mutableRunState.value != state) {
+            mutableRunState.value = state
+            host.onRunStateChanged()
+        }
+    }
+
     suspend fun handleToggleAction() {
         if (isRunningRequested()) {
             handleStopAction()
@@ -66,7 +73,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
 
     suspend fun refresh(): Long = transitionLock.withLock {
         val current = runTimeMillis
-        mutableRunState.value = if (current == 0L) RunState.STOPPED else RunState.STARTED
+        publishRunState(if (current == 0L) RunState.STOPPED else RunState.STARTED)
         current
     }
 
@@ -84,19 +91,19 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             return@withLock
         }
         activeVpnOptions = null
-        mutableRunState.value = RunState.STOPPED
+        publishRunState(RunState.STOPPED)
     }
 
-    suspend fun handleStartAction() {
+    suspend fun handleStartAction(forceVpn: Boolean = false) {
         if (isRunningRequested()) {
             return
         }
         val tile = host.tile()
-        if (tile != null) {
+        if (tile != null && !forceVpn) {
             tile.handleStart()
             return
         }
-        loadPreferencesAndStart()
+        loadPreferencesAndStart(forceVpn = forceVpn)
     }
 
     suspend fun handleStopAction() {
@@ -116,10 +123,13 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         if (!host.isVpnServiceActive()) {
             return
         }
-        handleStopAction()
+        // Always tear down native service state first so revoked bindings cannot
+        // remain stuck STARTED if Dart's TileManager disagrees on isStart.
+        requestStop().await()
+        host.tile()?.handleStop()
     }
 
-    fun requestStart(): Deferred<Boolean> {
+    fun requestStart(forceVpn: Boolean = false): Deferred<Boolean> {
         val request = createRequest(running = true)
         val result = CompletableDeferred<Boolean>()
         val launchRequest: (Boolean) -> Unit = { shouldStart ->
@@ -129,7 +139,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             } else {
                 host.scope.launch {
                     result.complete(
-                        runCatching { start(request) }
+                        runCatching { start(request, forceVpn = forceVpn) }
                             .onFailure { error ->
                                 host.log("Unable to process service start request: $error")
                                 fail(request)
@@ -169,14 +179,14 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         applySharedState()
     }
 
-    private suspend fun loadPreferencesAndStart() {
+    private suspend fun loadPreferencesAndStart(forceVpn: Boolean = false) {
         sharedState = host.loadSharedState()
         if (sharedState.setupParams == null || sharedState.vpnOptions == null) {
             host.showToast(MISSING_CONFIG_MESSAGE)
             return
         }
         if (setupCore()) {
-            if (!requestStart().await()) {
+            if (!requestStart(forceVpn = forceVpn).await()) {
                 host.showToast(START_FAILED_MESSAGE)
             }
         }
@@ -215,23 +225,24 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         host.showToast(message?.takeIf { it.isNotBlank() } ?: INVALID_CONFIG_MESSAGE)
     }
 
-    private suspend fun start(request: RunRequest): Boolean = startPreparationLock.withLock {
-        val started = runStart(request)
+    private suspend fun start(request: RunRequest, forceVpn: Boolean = false): Boolean = startPreparationLock.withLock {
+        val started = runStart(request, forceVpn = forceVpn)
         if (!started) {
             reconcileStopped()
         }
         started
     }
 
-    private suspend fun runStart(request: RunRequest): Boolean {
+    private suspend fun runStart(request: RunRequest, forceVpn: Boolean = false): Boolean {
         if (!isCurrent(request)) {
             return false
         }
-        val options = sharedState.vpnOptions
-        if (options == null) {
+        val baseOptions = sharedState.vpnOptions
+        if (baseOptions == null) {
             fail(request)
             return false
         }
+        val options = if (forceVpn) baseOptions.copy(enable = true) else baseOptions
         if (!prepareVpn(options)) {
             if (host.app() == null && isCurrent(request)) {
                 host.showToast(VPN_PERMISSION_MESSAGE)
@@ -251,14 +262,14 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
                 host.isVpnServiceActive() == options.enable &&
                 activeVpnOptions == options
             ) {
-                mutableRunState.value = RunState.STARTED
+                publishRunState(RunState.STARTED)
                 return@transition true
             }
-            mutableRunState.value = RunState.STARTING
+            publishRunState(RunState.STARTING)
             val startedAtMillis = host.startService(options)
             if (startedAtMillis == 0L) {
                 activeVpnOptions = null
-                mutableRunState.value = RunState.STOPPED
+                publishRunState(RunState.STOPPED)
                 fail(request)
                 return@transition false
             }
@@ -266,7 +277,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             if (!isCurrent(request)) {
                 return@transition false
             }
-            mutableRunState.value = RunState.STARTED
+            publishRunState(RunState.STARTED)
             true
         }
     }
@@ -275,10 +286,10 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         if (isRunningRequested() || runTimeMillis == 0L) {
             return@withLock
         }
-        mutableRunState.value = RunState.STOPPING
+        publishRunState(RunState.STOPPING)
         activeVpnOptions = null
         host.stopService()
-        mutableRunState.value = RunState.STOPPED
+        publishRunState(RunState.STOPPED)
     }
 
     private suspend fun stop(request: RunRequest): Boolean = transitionLock.withLock {
@@ -290,10 +301,10 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             activeVpnOptions = null
             return@withLock true
         }
-        mutableRunState.value = RunState.STOPPING
+        publishRunState(RunState.STOPPING)
         activeVpnOptions = null
         host.stopService()
-        mutableRunState.value = RunState.STOPPED
+        publishRunState(RunState.STOPPED)
         isCurrent(request)
     }
 

@@ -38,7 +38,7 @@ class _StubAuthNotifier extends AuthNotifier {
   AuthState build() => initial;
 
   @override
-  Future<void> refresh() async {}
+  Future<bool> refresh() async => true;
 }
 
 class _StubPremiumNotifier extends PremiumNotifier {
@@ -52,7 +52,7 @@ class _StubPremiumNotifier extends PremiumNotifier {
   Future<void> loadPlans() async {}
 
   @override
-  Future<void> loadOrders() async {}
+  Future<void> loadOrders({bool reconcileCompleted = true}) async {}
 
   @override
   Future<PendingOrderResult> verifyPendingOrder({bool silent = true}) async =>
@@ -218,10 +218,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Subscription Countdown'), findsOneWidget);
+    expect(find.text('Subscription Countdown'), findsNothing);
     expect(find.text('DAYS'), findsOneWidget);
-    expect(find.text('HOURS'), findsOneWidget);
-    expect(find.text('MINUTES'), findsOneWidget);
+    expect(find.text('HRS'), findsOneWidget);
+    expect(find.text('MIN'), findsOneWidget);
+    expect(find.text('SEC'), findsOneWidget);
     expect(find.text('user@longyunvpn.com'), findsOneWidget);
     expect(find.text('VIP Pro'), findsOneWidget);
     expect(find.text('Renew / Upgrade'), findsOneWidget);
@@ -233,7 +234,7 @@ void main() {
     expect(find.text('Delete Account'), findsNothing);
     expect(find.textContaining('days left'), findsNothing);
 
-    final countdownRect = tester.getRect(find.text('Subscription Countdown'));
+    final countdownRect = tester.getRect(find.text('DAYS'));
     final dataRect = tester.getRect(find.text('Data'));
     final emailRect = tester.getRect(find.text('user@longyunvpn.com'));
     final renewRect = tester.getRect(find.text('Renew / Upgrade'));
@@ -244,19 +245,45 @@ void main() {
     expect(renewRect.bottom, lessThan(resetRect.top));
     expect(tester.takeException(), isNull);
 
-    // Play Store companion mode hides Renew / Upgrade.
-    debugPlayStoreDistributionOverride = true;
+    // Desktop view keeps the Subscription Countdown header alongside all 4 units.
     await tester.pumpWidget(
-      _wrapApp(
-        const SingleChildScrollView(child: AccountSummary()),
-        overrides: [
-          authProvider.overrideWith(() => _StubAuthNotifier(activeAuth)),
-          isMobileViewProvider.overrideWith((_) => true),
-        ],
+      KeyedSubtree(
+        key: const ValueKey('account_desktop'),
+        child: _wrapApp(
+          const SingleChildScrollView(child: AccountSummary()),
+          overrides: [
+            authProvider.overrideWith(() => _StubAuthNotifier(activeAuth)),
+            isMobileViewProvider.overrideWith((_) => false),
+          ],
+        ),
       ),
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Subscription Countdown'), findsOneWidget);
+    expect(find.text('DAYS'), findsOneWidget);
+    expect(find.text('HRS'), findsOneWidget);
+    expect(find.text('MIN'), findsOneWidget);
+    expect(find.text('SEC'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Play Store companion mode hides Renew / Upgrade.
+    debugPlayStoreDistributionOverride = true;
+    await tester.pumpWidget(
+      KeyedSubtree(
+        key: const ValueKey('account_play_mobile'),
+        child: _wrapApp(
+          const SingleChildScrollView(child: AccountSummary()),
+          overrides: [
+            authProvider.overrideWith(() => _StubAuthNotifier(activeAuth)),
+            isMobileViewProvider.overrideWith((_) => true),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Subscription Countdown'), findsNothing);
     expect(find.text('Web Panel (1-Click Login)'), findsNothing);
     expect(find.text('Renew / Upgrade'), findsNothing);
     expect(find.text('Reset Access Key'), findsOneWidget);
@@ -433,7 +460,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ignore Battery Optimization'), findsNothing);
-    expect(find.text('Auto check for updates'), findsNothing);
+    expect(find.text('Auto check updates'), findsNothing);
+  });
+
+  testWidgets('ApplicationSettingView shows Auto check updates on non-Play builds', (
+    tester,
+  ) async {
+    debugPlayStoreDistributionOverride = false;
+    addTearDown(() => debugPlayStoreDistributionOverride = null);
+
+    await tester.pumpWidget(_wrapApp(const ApplicationSettingView()));
+    await tester.pumpAndSettle();
+
+    final target = find.text('Auto check updates');
+    await tester.scrollUntilVisible(
+      target,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(target, findsOneWidget);
   });
 
   test('formatDiagnosticNodeHeader omits raw server host, IP, and port', () {

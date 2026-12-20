@@ -43,8 +43,27 @@ class AppPath {
     return dirname(currentExecutablePath);
   }
 
-  String get corePath {
+  String get bundledCorePath {
     return join(executableDirPath, 'LongyunCore$executableExtension');
+  }
+
+  String get corePath {
+    if (Platform.isLinux) {
+      final appImage = Platform.environment['APPIMAGE']?.trim();
+      if (appImage != null && appImage.isNotEmpty) {
+        final xdgData = Platform.environment['XDG_DATA_HOME']?.trim();
+        final home = Platform.environment['HOME']?.trim();
+        final dataBase = (xdgData != null && xdgData.isNotEmpty)
+            ? xdgData
+            : (home != null && home.isNotEmpty)
+            ? join(home, '.local', 'share')
+            : null;
+        if (dataBase != null) {
+          return join(dataBase, 'longyunvpn', 'bin', 'LongyunCore');
+        }
+      }
+    }
+    return bundledCorePath;
   }
 
   String get helperPath {

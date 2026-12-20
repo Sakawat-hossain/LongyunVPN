@@ -140,8 +140,8 @@ fn start_core(arg: &str) -> HelperResponse {
         None
     };
 
-    stop_child();
     let mut process = PROCESS.lock().unwrap_or_else(|e| e.into_inner());
+    stop_child_locked(&mut process);
     let spawn_result = Command::new(&core_path)
         .stderr(Stdio::piped())
         .arg(arg)
@@ -170,13 +170,17 @@ fn start_core(arg: &str) -> HelperResponse {
     }
 }
 
-pub fn stop_child() {
-    let mut process = PROCESS.lock().unwrap_or_else(|e| e.into_inner());
+fn stop_child_locked(process: &mut Option<std::process::Child>) {
     if let Some(mut child) = process.take() {
         let _ = child.kill();
         let _ = child.wait();
     }
     *process = None;
+}
+
+pub fn stop_child() {
+    let mut process = PROCESS.lock().unwrap_or_else(|e| e.into_inner());
+    stop_child_locked(&mut process);
 }
 
 fn log_message(message: String) {
@@ -221,8 +225,10 @@ mod win_pipe {
     use std::ffi::OsString;
     use std::os::windows::ffi::{OsStrExt, OsStringExt};
     use std::os::windows::io::{AsRawHandle, RawHandle};
+    use std::time::Duration;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
+    use tokio::sync::{OwnedSemaphorePermit, Semaphore};
     use windows_sys::Win32::Foundation::{CloseHandle, LocalFree, HLOCAL};
     use windows_sys::Win32::Security::Authorization::{
         ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
@@ -346,29 +352,37 @@ mod win_pipe {
         }
     }
 
-    async fn serve_client(mut pipe: NamedPipeServer) {
-        if !verify_client_process(pipe.as_raw_handle()) {
-            let _ = write_response(&mut pipe, &HelperResponse::err("unauthorized client")).await;
-            return;
-        }
-        let mut len_buf = [0u8; 4];
-        if pipe.read_exact(&mut len_buf).await.is_err() {
-            return;
-        }
-        let len = u32::from_le_bytes(len_buf) as usize;
-        if len == 0 || len > MAX_FRAME_LEN {
-            let _ = write_response(&mut pipe, &HelperResponse::err("invalid frame length")).await;
-            return;
-        }
-        let mut body = vec![0u8; len];
-        if pipe.read_exact(&mut body).await.is_err() {
-            return;
-        }
-        let response = match serde_json::from_slice::<HelperRequest>(&body) {
-            Ok(req) => handle_request(req),
-            Err(_) => HelperResponse::err("invalid request"),
-        };
-        let _ = write_response(&mut pipe, &response).await;
+    const MAX_CONCURRENT_CLIENTS: usize = 8;
+    const CLIENT_IO_TIMEOUT: Duration = Duration::from_secs(5);
+
+    async fn serve_client(mut pipe: NamedPipeServer, _permit: OwnedSemaphorePermit) {
+        let _ = tokio::time::timeout(CLIENT_IO_TIMEOUT, async {
+            if !verify_client_process(pipe.as_raw_handle()) {
+                let _ = write_response(&mut pipe, &HelperResponse::err("unauthorized client")).await;
+                return;
+            }
+            let mut len_buf = [0u8; 4];
+            if pipe.read_exact(&mut len_buf).await.is_err() {
+                return;
+            }
+            let len = u32::from_le_bytes(len_buf) as usize;
+            if len == 0 || len > MAX_FRAME_LEN {
+                let _ = write_response(&mut pipe, &HelperResponse::err("invalid frame length")).await;
+                return;
+            }
+            let mut body = vec![0u8; len];
+            if pipe.read_exact(&mut body).await.is_err() {
+                return;
+            }
+            let response = match serde_json::from_slice::<HelperRequest>(&body) {
+                Ok(req) => tokio::task::spawn_blocking(move || handle_request(req))
+                    .await
+                    .unwrap_or_else(|_| HelperResponse::err("internal helper error")),
+                Err(_) => HelperResponse::err("invalid request"),
+            };
+            let _ = write_response(&mut pipe, &response).await;
+        })
+        .await;
     }
 
     async fn write_response(pipe: &mut NamedPipeServer, resp: &HelperResponse) -> io::Result<()> {
@@ -379,8 +393,32 @@ mod win_pipe {
         pipe.flush().await
     }
 
+    async fn create_pipe_server_with_retry(
+        first: bool,
+        shutdown: &Arc<Notify>,
+    ) -> Option<NamedPipeServer> {
+        let mut backoff_ms = 50u64;
+        loop {
+            match create_pipe_server(first) {
+                Ok(server) => return Some(server),
+                Err(e) => {
+                    log_message(format!("pipe create error: {e}"));
+                    tokio::select! {
+                        _ = shutdown.notified() => return None,
+                        _ = tokio::time::sleep(Duration::from_millis(backoff_ms)) => {}
+                    }
+                    backoff_ms = (backoff_ms * 2).min(500);
+                }
+            }
+        }
+    }
+
     pub async fn run_pipe_server(shutdown: Arc<Notify>) -> anyhow::Result<()> {
-        let mut server = create_pipe_server(true)?;
+        let mut server = match create_pipe_server_with_retry(true, &shutdown).await {
+            Some(s) => s,
+            None => return Ok(()),
+        };
+        let semaphore = Arc::new(Semaphore::new(MAX_CONCURRENT_CLIENTS));
         loop {
             tokio::select! {
                 _ = shutdown.notified() => {
@@ -390,12 +428,32 @@ mod win_pipe {
                     match res {
                         Ok(()) => {
                             let client = server;
-                            server = create_pipe_server(false)?;
-                            tokio::spawn(serve_client(client));
+                            server = match create_pipe_server_with_retry(false, &shutdown).await {
+                                Some(s) => s,
+                                None => break,
+                            };
+                            match semaphore.clone().try_acquire_owned() {
+                                Ok(permit) => {
+                                    tokio::spawn(serve_client(client, permit));
+                                }
+                                Err(_) => {
+                                    tokio::spawn(async move {
+                                        let mut pipe = client;
+                                        let _ = tokio::time::timeout(
+                                            Duration::from_secs(2),
+                                            write_response(&mut pipe, &HelperResponse::err("server busy")),
+                                        )
+                                        .await;
+                                    });
+                                }
+                            }
                         }
                         Err(e) => {
                             log_message(format!("pipe connect error: {e}"));
-                            server = create_pipe_server(false)?;
+                            server = match create_pipe_server_with_retry(false, &shutdown).await {
+                                Some(s) => s,
+                                None => break,
+                            };
                         }
                     }
                 }

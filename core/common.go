@@ -2,7 +2,6 @@ package main
 
 import (
 	b "bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,7 +9,6 @@ import (
 	"github.com/metacubex/mihomo/adapter/inbound"
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	"github.com/metacubex/mihomo/adapter/provider"
-	"github.com/metacubex/mihomo/common/batch"
 	"github.com/metacubex/mihomo/component/dialer"
 	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/component/updater"
@@ -25,6 +23,9 @@ import (
 	"github.com/metacubex/mihomo/log"
 	rp "github.com/metacubex/mihomo/rules/provider"
 	"github.com/metacubex/mihomo/tunnel"
+	"golang.org/x/sync/semaphore"
+	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -35,10 +36,11 @@ import (
 
 var (
 	currentConfig *config.Config
-	version       = 0
+	version       atomic.Int32
 	isRunning     atomic.Bool
 	runLock       sync.Mutex
-	mBatch, _     = batch.New[bool](context.Background(), batch.WithConcurrencyNum[bool](50))
+	geoMu         sync.Mutex
+	delaySem      = semaphore.NewWeighted(50)
 	debugError    = false
 )
 
@@ -106,6 +108,36 @@ func sideUpdateExternalProvider(p cp.Provider, bytes []byte) error {
 	}
 }
 
+func hasHostGlobalIPv6() bool {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return false
+	}
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			ipNet, ok := addr.(*net.IPNet)
+			if !ok || ipNet.IP == nil {
+				continue
+			}
+			ip := ipNet.IP
+			if ip.To4() != nil {
+				continue
+			}
+			if ip.IsGlobalUnicast() && !ip.IsPrivate() {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func updateListeners() {
 	if !isRunning.Load() {
 		return
@@ -134,7 +166,11 @@ func updateListeners() {
 	listener.ReCreateVmess(general.VmessConfig, activeTunnel)
 	listener.ReCreateTuic(general.TuicServer, activeTunnel)
 	if !features.Android {
-		listener.ReCreateTun(general.Tun, activeTunnel)
+		tunCfg := general.Tun
+		if tunCfg.Enable && !general.IPv6 && len(tunCfg.Inet6Address) == 0 && hasHostGlobalIPv6() {
+			tunCfg.Inet6Address = []netip.Prefix{netip.MustParsePrefix("fdfe:dcba:9876::1/126")}
+		}
+		listener.ReCreateTun(tunCfg, activeTunnel)
 	}
 }
 
@@ -167,6 +203,7 @@ func defaultSetupParams() *SetupParams {
 	return &SetupParams{
 		TestURL:     "https://www.gstatic.com/generate_204",
 		SelectedMap: map[string]string{},
+		BlockQuic:   true,
 	}
 }
 
@@ -239,8 +276,12 @@ func updateConfig(params *UpdateParams) {
 		log.SetLevel(general.LogLevel)
 	}
 	if params.IPv6 != nil {
+		if general.IPv6 != *params.IPv6 && !features.Android && general.Tun.Enable {
+			listenersChanged = true
+		}
 		general.IPv6 = *params.IPv6
 		resolver.DisableIPv6 = !general.IPv6
+		setIPv6Enabled(general.IPv6)
 	}
 	if params.ExternalController != nil {
 		currentConfig.Controller.ExternalController = *params.ExternalController
@@ -379,6 +420,10 @@ func applyConfig(params *SetupParams) error {
 	// exists.
 	cfg, err := executor.ParseWithPath(filepath.Join(constant.Path.HomeDir(), "config.yaml"))
 	if err != nil {
+		if currentConfig != nil {
+			// Preserve the live working config instead of wiping it with DefaultRawConfig().
+			return err
+		}
 		var fallbackErr error
 		cfg, fallbackErr = config.ParseRawConfig(config.DefaultRawConfig())
 		if fallbackErr != nil {
@@ -394,6 +439,7 @@ func applyConfig(params *SetupParams) error {
 
 	currentConfig = cfg
 	setBlockQuic(params.BlockQuic)
+	setIPv6Enabled(cfg.General.IPv6)
 	hub.ApplyConfig(currentConfig)
 	patchSelectGroup(params.SelectedMap)
 	updateListeners()

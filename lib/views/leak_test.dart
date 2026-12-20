@@ -128,10 +128,9 @@ class _LeakTestViewState extends ConsumerState<LeakTestView> {
       return;
     }
 
-    final tunActive =
-        system.isAndroid ||
-        ref.read(realTunEnableProvider) ||
-        ref.read(patchClashConfigProvider.select((s) => s.tun.enable));
+    final tunActive = system.isAndroid
+        ? ref.read(vpnSettingProvider.select((s) => s.enable))
+        : ref.read(realTunEnableProvider);
 
     setState(() {
       _running = true;

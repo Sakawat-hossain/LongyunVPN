@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
@@ -12,11 +13,6 @@ import 'package:intl/intl.dart';
 
 /// Signs out the current account and clears its synced profile(s) from the device.
 Future<void> signOutAndClearAccountProfiles(WidgetRef ref) async {
-  final url = ref.read(authProvider).subscribeInfo?.subscribeUrl;
-  if (url != null && url.isNotEmpty) {
-    await ref.read(profilesActionProvider.notifier).removeProfilesForUrl(url);
-  }
-  ref.invalidate(premiumProvider);
   await ref.read(authProvider.notifier).logout();
 }
 
@@ -59,40 +55,31 @@ class AccountSummary extends ConsumerStatefulWidget {
 
 class _AccountSummaryState extends ConsumerState<AccountSummary> {
   bool _resetting = false;
-  Timer? _countdownTimer;
+  bool _loggingOut = false;
 
   @override
   void initState() {
     super.initState();
-    _countdownTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() {});
-    });
     Future(() {
       if (!mounted) return;
       ref.read(authProvider.notifier).refresh();
     });
   }
 
-  @override
-  void dispose() {
-    _countdownTimer?.cancel();
-    super.dispose();
-  }
-
-  static ({int days, int hours, int minutes}) _computeCountdownParts(
-    int expiryMs,
-    int nowMs,
-  ) {
-    final remainingMs = (expiryMs - nowMs).clamp(0, expiryMs);
-    final totalMinutes = remainingMs ~/ 60000;
-    final days = totalMinutes ~/ (60 * 24);
-    final hours = (totalMinutes % (60 * 24)) ~/ 60;
-    final minutes = totalMinutes % 60;
-    return (days: days, hours: hours, minutes: minutes);
+  static ({int days, int hours, int minutes, int seconds})
+  _computeCountdownParts(int expiryMs, int nowMs) {
+    final remainingMs = math.max(0, expiryMs - nowMs);
+    final totalSeconds = remainingMs ~/ 1000;
+    final days = totalSeconds ~/ (60 * 60 * 24);
+    final hours = (totalSeconds % (60 * 60 * 24)) ~/ 3600;
+    final minutes = (totalSeconds % 3600) ~/ 60;
+    final seconds = totalSeconds % 60;
+    return (days: days, hours: hours, minutes: minutes, seconds: seconds);
   }
 
   /// Regenerates the access key on the panel, then re-imports the profile here.
   Future<void> _handleResetSubscribeUrl() async {
+    if (_resetting) return;
     final l = context.appLocalizations;
     final confirmed = await globalState.showMessage(
       title: l.resetSubscribeUrl,
@@ -104,10 +91,12 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
     try {
       final url = await ref.read(authProvider.notifier).resetSubscribeUrl();
       if (!mounted) return;
-      await ref
+      final adopted = await ref
           .read(profilesActionProvider.notifier)
           .adoptAccountProfile(url, replacedUrl: oldUrl);
-      if (mounted) globalState.showNotifier(l.resetSubscribeUrlSuccess);
+      if (mounted && adopted) {
+        globalState.showNotifier(l.resetSubscribeUrlSuccess);
+      }
     } catch (e) {
       if (e is XboardApiException && e.isAmbiguousWrite) {
         await ref.read(authProvider.notifier).refresh();
@@ -119,13 +108,19 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
   }
 
   Future<void> _handleLogout() async {
+    if (_loggingOut) return;
     final l = context.appLocalizations;
     final confirmed = await globalState.showMessage(
       title: l.logOut,
       message: TextSpan(text: l.logOutConfirm),
     );
     if (confirmed != true || !mounted) return;
-    await signOutAndClearAccountProfiles(ref);
+    _loggingOut = true;
+    try {
+      await signOutAndClearAccountProfiles(ref);
+    } finally {
+      if (mounted) _loggingOut = false;
+    }
   }
 
   static String _fmtBytes(num bytes) {
@@ -169,7 +164,7 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
     final deviceLimit = sub?.effectiveDeviceLimit;
     final total = sub?.transferEnable ?? user.transferEnable;
     final used = (sub?.u ?? 0) + (sub?.d ?? 0);
-    final remaining = (total - used).clamp(0, total);
+    final remaining = math.max(0, total - used);
     final hasTraffic = total > 0;
     final cardBg = isLight ? Colors.white : colors.surfaceContainerLow;
     final cardBorder = colors.outlineVariant.withValues(
@@ -180,9 +175,6 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
             DateTime.fromMillisecondsSinceEpoch(expiryMs),
           )
         : (paidPlan ? l.noExpiry : '—');
-    final countdownParts = expiryMs != null
-        ? _computeCountdownParts(expiryMs, nowMs)
-        : null;
     final devicesValue = (deviceLimit != null || sub?.hasAccountDeviceLimit == true)
         ? (deviceLimit != null ? '$deviceLimit' : l.unlimited)
         : '—';
@@ -228,10 +220,13 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
           daysLabel: l.countdownDays,
           hoursLabel: l.countdownHours,
           minutesLabel: l.countdownMinutes,
+          secondsLabel: l.countdownSeconds,
           noExpiryLabel: l.noExpiry,
           hasLifetimeExpiry: expiryMs == null && paidPlan,
-          parts: countdownParts,
+          expiryMs: expiryMs,
+          shouldTick: paidPlan && expiryMs != null && !expired,
           isMuted: !paidPlan || expired,
+          showHeader: !isMobile,
         ),
         const SizedBox(height: 12),
 
@@ -862,7 +857,7 @@ class _MetricTile extends StatelessWidget {
   }
 }
 
-class _SubscriptionCountdownCard extends StatelessWidget {
+class _SubscriptionCountdownCard extends StatefulWidget {
   final Color backgroundColor;
   final Color borderColor;
   final Widget statusPill;
@@ -870,10 +865,13 @@ class _SubscriptionCountdownCard extends StatelessWidget {
   final String daysLabel;
   final String hoursLabel;
   final String minutesLabel;
+  final String secondsLabel;
   final String noExpiryLabel;
   final bool hasLifetimeExpiry;
-  final ({int days, int hours, int minutes})? parts;
+  final int? expiryMs;
+  final bool shouldTick;
   final bool isMuted;
+  final bool showHeader;
 
   const _SubscriptionCountdownCard({
     required this.backgroundColor,
@@ -883,56 +881,127 @@ class _SubscriptionCountdownCard extends StatelessWidget {
     required this.daysLabel,
     required this.hoursLabel,
     required this.minutesLabel,
+    required this.secondsLabel,
     required this.noExpiryLabel,
     required this.hasLifetimeExpiry,
-    required this.parts,
+    required this.expiryMs,
+    required this.shouldTick,
     required this.isMuted,
+    this.showHeader = true,
   });
+
+  @override
+  State<_SubscriptionCountdownCard> createState() =>
+      _SubscriptionCountdownCardState();
+}
+
+class _SubscriptionCountdownCardState
+    extends State<_SubscriptionCountdownCard> {
+  Timer? _timer;
+  int _nowMs = DateTime.now().millisecondsSinceEpoch;
+
+  bool get _canTick =>
+      widget.shouldTick &&
+      !widget.hasLifetimeExpiry &&
+      widget.expiryMs != null &&
+      widget.expiryMs! > DateTime.now().millisecondsSinceEpoch &&
+      TickerMode.valuesOf(context).enabled;
+
+  void _syncTimer() {
+    if (_canTick) {
+      _timer ??= Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
+        final now = DateTime.now().millisecondsSinceEpoch;
+        setState(() => _nowMs = now);
+        if (widget.expiryMs == null || now >= widget.expiryMs!) {
+          timer.cancel();
+          _timer = null;
+        }
+      });
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SubscriptionCountdownCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.expiryMs != widget.expiryMs ||
+        oldWidget.shouldTick != widget.shouldTick ||
+        oldWidget.hasLifetimeExpiry != widget.hasLifetimeExpiry) {
+      _nowMs = DateTime.now().millisecondsSinceEpoch;
+      _syncTimer();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isLight = theme.brightness == Brightness.light;
+    final parts = widget.expiryMs != null
+        ? _AccountSummaryState._computeCountdownParts(widget.expiryMs!, _nowMs)
+        : null;
     final days = (parts?.days ?? 0).toString().padLeft(2, '0');
     final hours = (parts?.hours ?? 0).toString().padLeft(2, '0');
     final minutes = (parts?.minutes ?? 0).toString().padLeft(2, '0');
+    final seconds = (parts?.seconds ?? 0).toString().padLeft(2, '0');
     final separatorStyle = theme.textTheme.titleLarge?.copyWith(
       color: colors.onSurfaceVariant.withValues(alpha: 0.55),
       fontWeight: FontWeight.w700,
     );
 
     return _AccountSectionCard(
-      backgroundColor: backgroundColor,
-      borderColor: borderColor,
+      backgroundColor: widget.backgroundColor,
+      borderColor: widget.borderColor,
       radius: 20,
-      padding: const EdgeInsets.all(16),
+      padding: widget.showHeader
+          ? const EdgeInsets.all(16)
+          : const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              _AccountIconBadge(
-                icon: Icons.timer_outlined,
-                color: colors.primary,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+          if (widget.showHeader) ...[
+            Row(
+              children: [
+                _AccountIconBadge(
+                  icon: Icons.timer_outlined,
+                  color: colors.primary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              statusPill,
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (hasLifetimeExpiry)
+                const SizedBox(width: 8),
+                widget.statusPill,
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
+          if (widget.hasLifetimeExpiry)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               decoration: BoxDecoration(
@@ -952,7 +1021,7 @@ class _SubscriptionCountdownCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      noExpiryLabel,
+                      widget.noExpiryLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
@@ -969,30 +1038,42 @@ class _SubscriptionCountdownCard extends StatelessWidget {
                 Expanded(
                   child: _CountdownUnitTile(
                     value: days,
-                    label: daysLabel,
-                    muted: isMuted,
+                    label: widget.daysLabel,
+                    muted: widget.isMuted,
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Text(':', style: separatorStyle),
                 ),
                 Expanded(
                   child: _CountdownUnitTile(
                     value: hours,
-                    label: hoursLabel,
-                    muted: isMuted,
+                    label: widget.hoursLabel,
+                    muted: widget.isMuted,
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Text(':', style: separatorStyle),
                 ),
                 Expanded(
                   child: _CountdownUnitTile(
                     value: minutes,
-                    label: minutesLabel,
-                    muted: isMuted,
+                    label: widget.minutesLabel,
+                    muted: widget.isMuted,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(':', style: separatorStyle),
+                ),
+                Expanded(
+                  child: _CountdownUnitTile(
+                    value: seconds,
+                    label: widget.secondsLabel,
+                    muted: widget.isMuted,
+                    highlight: !widget.isMuted,
                   ),
                 ),
               ],
@@ -1007,11 +1088,13 @@ class _CountdownUnitTile extends StatelessWidget {
   final String value;
   final String label;
   final bool muted;
+  final bool highlight;
 
   const _CountdownUnitTile({
     required this.value,
     required this.label,
     required this.muted,
+    this.highlight = false,
   });
 
   @override
@@ -1019,13 +1102,26 @@ class _CountdownUnitTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isLight = theme.brightness == Brightness.light;
+    final bgColor = highlight
+        ? colors.primary.withValues(alpha: isLight ? 0.07 : 0.18)
+        : colors.surfaceContainerHighest.withValues(
+            alpha: isLight ? 0.50 : 0.38,
+          );
+    final valueColor = highlight
+        ? colors.primary
+        : (muted ? colors.onSurfaceVariant : colors.onSurface);
+    final labelColor = highlight ? colors.primary : colors.onSurfaceVariant;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest.withValues(
-          alpha: isLight ? 0.50 : 0.38,
-        ),
+        color: bgColor,
         borderRadius: BorderRadius.circular(14),
+        border: highlight
+            ? Border.all(
+                color: colors.primary.withValues(alpha: isLight ? 0.28 : 0.45),
+                width: 1.1,
+              )
+            : null,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1038,19 +1134,21 @@ class _CountdownUnitTile extends StatelessWidget {
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w800,
                 fontFeatures: const [FontFeature.tabularFigures()],
-                color: muted ? colors.onSurfaceVariant : colors.onSurface,
+                color: valueColor,
               ),
             ),
           ),
           const SizedBox(height: 3),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colors.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.6,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: labelColor,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.6,
+              ),
             ),
           ),
         ],

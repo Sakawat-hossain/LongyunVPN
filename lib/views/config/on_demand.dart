@@ -45,8 +45,17 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
       return;
     }
     final res = await wifiSsidManager.requestPermission();
-    ref.read(locationPermissionsProvider.notifier).value =
-        res;
+    ref.read(locationPermissionsProvider.notifier).value = res;
+    if (res == WifiSsidPermission.granted) {
+      try {
+        final ssid = await wifiSsidManager.getSsid();
+        if (mounted) {
+          ref.read(currentSSIDProvider.notifier).value = ssid;
+        }
+      } catch (e) {
+        commonPrint.log('getSsid after grant failed: $e', logLevel: LogLevel.warning);
+      }
+    }
     if (!mounted || res != WifiSsidPermission.permanentlyDenied) {
       return;
     }

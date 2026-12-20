@@ -62,14 +62,25 @@ end;
 procedure UnregisterHelperServices;
 var
   Services: TArrayOfString;
-  i: Integer;
-  ResultCode: Integer;
+  i, attempt, ResultCode: Integer;
 begin
   Services := ['LongyunVPNHelperService', 'FlClashHelperService'];
 
   for i := 0 to GetArrayLength(Services)-1 do
   begin
     Exec('sc', 'stop ' + Services[i], '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    for attempt := 1 to 10 do
+    begin
+      Exec('sc', 'query ' + Services[i], '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      if ResultCode = 1060 then
+        break;
+      Exec(ExpandConstant('{sys}\cmd.exe'),
+        '/c sc query ' + Services[i] + ' | findstr /I "STOPPED"',
+        '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      if ResultCode = 0 then
+        break;
+      Sleep(300);
+    end;
     Exec('sc', 'delete ' + Services[i], '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
 end;
@@ -98,11 +109,8 @@ end;
 
 function InitializeSetup(): Boolean;
 begin
-  KillProcesses;
-  // The old blocking message box is gone: setup now offers to fetch the
-  // runtime instead of telling the user to go and find it themselves. A
-  // message that names a URL and then does nothing about it is work handed
-  // back to the person least equipped to do it.
+  // Process teardown happens in PrepareToInstall so cancelling the wizard
+  // before installation never kills the user's active VPN session.
   Result := True;
 end;
 
@@ -151,9 +159,14 @@ end;
 // Runs after the install directory is settled but before files are copied, so
 // the old service is gone and its binary unlocked by the time we overwrite it.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
 begin
   UnregisterHelperServices;
   KillProcesses;
+  if FileExists(ExpandConstant('{app}\{{EXECUTABLE_NAME}}')) then
+    Exec(ExpandConstant('{app}\{{EXECUTABLE_NAME}}'),
+      '--clear-system-proxy', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := '';
 end;
 
@@ -215,33 +228,31 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
-begin
-  // Leave nothing behind pointing at a path that will not exist.
-  if CurUninstallStep = usPostUninstall then
-    RemoveFirewallRules;
-end;
-
-function InitializeUninstall(): Boolean;
 var
   ResultCode: Integer;
 begin
-  UnregisterHelperServices;
-  KillProcesses;
-  // Killing the app skips its own exit path, which is what normally takes the
-  // system proxy down. Left as it is, uninstalling would leave every program on
-  // the machine pointed at 127.0.0.1 with nothing listening - "I removed the VPN
-  // and now nothing connects". The app restores only a proxy it set itself, and
-  // puts back whatever the user had before.
-  //
-  // Plain Exec: ExecAsOriginalUser is not supported at uninstall time. Under an
-  // ordinary UAC prompt the elevated uninstaller is still the same user, so
-  // HKCU - where the proxy setting lives - is theirs. Elevating with a
-  // *different* administrator account would act on that account's settings
-  // instead; the user's own next launch of any version of the app would not
-  // help either, since it has been removed. Narrow, and noted rather than
-  // hidden.
-  Exec(ExpandConstant('{app}\{{EXECUTABLE_NAME}}'),
-    '--clear-system-proxy', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if CurUninstallStep = usUninstall then
+  begin
+    UnregisterHelperServices;
+    KillProcesses;
+    Exec(ExpandConstant('{app}\{{EXECUTABLE_NAME}}'),
+      '--clear-system-proxy', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end
+  else if CurUninstallStep = usPostUninstall then
+  begin
+    // Leave nothing behind pointing at a path that will not exist.
+    RemoveFirewallRules;
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', '{{DISPLAY_NAME}}');
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', '{{DISPLAY_NAME}}');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\longyunvpn');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\clash');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\clashmeta');
+  end;
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  // Teardown runs in CurUninstallStepChanged(usUninstall) after confirmation.
   Result := True;
 end;
 
@@ -302,7 +313,7 @@ Name: "{autodesktop}\\{{DISPLAY_NAME}}"; Filename: "{app}\\{{EXECUTABLE_NAME}}";
 ; nothing when a newer runtime turns out to be present already.
 Filename: "{tmp}\\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "{cm:InstallWebView2}"; Flags: waituntilterminated; Tasks: webview2; Check: WebView2Downloaded
 ; Interactive install: the usual "Launch LongyunVPN" tick box on the last page.
-Filename: "{app}\\{{EXECUTABLE_NAME}}"; Description: "{cm:LaunchProgram,{{DISPLAY_NAME}}}"; Flags: {% if PRIVILEGES_REQUIRED == 'admin' %}runascurrentuser{% endif %} nowait postinstall skipifsilent
+Filename: "{app}\\{{EXECUTABLE_NAME}}"; Description: "{cm:LaunchProgram,{{DISPLAY_NAME}}}"; Flags: {% if PRIVILEGES_REQUIRED == 'admin' %}runasoriginaluser{% endif %} nowait postinstall skipifsilent
 ; Silent install: the in-app updater runs setup with /SILENT, and postinstall
 ; entries are skipped in that mode, so without this the app would be closed by
 ; the installer and never come back. runasoriginaluser matters here - setup is

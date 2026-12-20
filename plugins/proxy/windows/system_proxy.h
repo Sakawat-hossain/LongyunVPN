@@ -104,7 +104,6 @@ inline bool SetForConnection(INTERNET_PER_CONN_OPTION_LISTW &list,
 // proxy settings.
 inline bool ApplyToAllConnections(INTERNET_PER_CONN_OPTION_LISTW &list) {
   const bool lanSuccess = SetForConnection(list, nullptr);
-  bool success = lanSuccess;
 
   DWORD size = 0;
   DWORD count = 0;
@@ -117,14 +116,14 @@ inline bool ApplyToAllConnections(INTERNET_PER_CONN_OPTION_LISTW &list) {
     ret = RasEnumEntriesW(nullptr, nullptr, entries.data(), &size, &count);
     if (ret == ERROR_SUCCESS) {
       for (DWORD i = 0; i < count; i++) {
-        success = SetForConnection(list, entries[i].szEntryName) && success;
+        // Apply to dial-up/VPN entries best-effort so a stale or restricted
+        // RAS entry never prevents NotifyChanged() / WriteRecord() when the
+        // primary LAN proxy succeeded.
+        SetForConnection(list, entries[i].szEntryName);
       }
     }
-    // If RAS enumeration fails (e.g. RasMan disabled on hardened Windows),
-    // treat it as non-fatal when the primary LAN connection succeeded so
-    // WriteRecord still persists for crash/uninstall cleanup.
   }
-  return success;
+  return lanSuccess;
 }
 
 inline bool NotifyChanged() {
@@ -136,7 +135,7 @@ inline bool NotifyChanged() {
   return changed && refreshed;
 }
 
-inline bool Apply(DWORD flags, std::wstring server, std::wstring bypass) {
+inline bool ApplyDefault(DWORD flags, std::wstring server, std::wstring bypass) {
   INTERNET_PER_CONN_OPTIONW options[3] = {};
   options[0].dwOption = INTERNET_PER_CONN_FLAGS;
   options[0].Value.dwValue = flags;
@@ -149,7 +148,14 @@ inline bool Apply(DWORD flags, std::wstring server, std::wstring bypass) {
   list.dwSize = sizeof(list);
   list.dwOptionCount = 3;
   list.pOptions = options;
-  return ApplyToAllConnections(list) && NotifyChanged();
+  // Apply only to the default LAN connection so per-RAS/VPN dial-up proxy
+  // profiles (which QueryDefaultConnection does not snapshot) are never clobbered.
+  return SetForConnection(list, nullptr);
+}
+
+inline bool Apply(DWORD flags, std::wstring server, std::wstring bypass) {
+  return ApplyDefault(flags, std::move(server), std::move(bypass)) &&
+         NotifyChanged();
 }
 
 // ── The record ──────────────────────────────────────────────────────────────
@@ -261,10 +267,13 @@ inline bool Set(int port, const std::wstring &bypass) {
   // script before a manual proxy, so leaving either enabled lets a network's
   // WPAD answer route the browser around us. They are switched off only for
   // as long as we are on - Restore puts back whatever the user had.
-  if (!Apply(PROXY_TYPE_DIRECT | PROXY_TYPE_PROXY, ours, bypass)) {
+  if (!ApplyDefault(PROXY_TYPE_DIRECT | PROXY_TYPE_PROXY, ours, bypass)) {
     return false;
   }
+  // Persist immediately after LAN apply succeeds so a NotifyChanged failure or
+  // crash still leaves a valid recovery record.
   WriteRecord(ours, previous);
+  NotifyChanged();
   return true;
 }
 
@@ -294,11 +303,13 @@ inline bool Restore(int fallbackPort) {
                                             : ConnectionState{};
   if (!record.present) previous.flags = kWindowsDefaultFlags;
 
-  const bool applied =
-      Apply(previous.flags | PROXY_TYPE_DIRECT, previous.server,
-            previous.bypass);
-  if (applied) DeleteRecord();
-  return applied;
+  if (!ApplyDefault(previous.flags | PROXY_TYPE_DIRECT, previous.server,
+                    previous.bypass)) {
+    return false;
+  }
+  DeleteRecord();
+  NotifyChanged();
+  return true;
 }
 
 }  // namespace system_proxy

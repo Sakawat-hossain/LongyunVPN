@@ -35,7 +35,7 @@ gradle.projectsLoaded {
         val dirPath = projectDir.toPath().toAbsolutePath().normalize()
         if (!dirPath.startsWith(repoRoot)) {
             val buildFile = file("build.gradle")
-            if (buildFile.isFile) {
+            if (buildFile.isFile && buildFile.canWrite()) {
                 val text = buildFile.readText()
                 val updated = text
                     .replace(

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -20,11 +21,13 @@ class ProxyCommand {
   final String executable;
   final List<String> args;
   final bool runInShell;
+  final bool ignoreError;
 
   const ProxyCommand(
     this.executable,
     this.args, {
     this.runInShell = false,
+    this.ignoreError = false,
   });
 }
 
@@ -51,13 +54,68 @@ class Proxy extends ProxyPlatform {
 
   final ProxyProcessRunner _processRunner;
   final ProxyExecutableChecker _executableChecker;
+  final String? _macosBypassStatePath;
   final Map<String, List<String>> _savedMacosBypassDomains = {};
+  bool _macosBypassLoaded = false;
 
   Proxy({
     ProxyProcessRunner? processRunner,
     ProxyExecutableChecker? executableChecker,
+    String? macosBypassStatePath,
   })  : _processRunner = processRunner ?? Process.run,
-        _executableChecker = executableChecker ?? _hasExecutable;
+        _executableChecker = executableChecker ?? _hasExecutable,
+        _macosBypassStatePath = macosBypassStatePath ??
+            _defaultMacosBypassStatePath();
+
+  static String? _defaultMacosBypassStatePath() {
+    if (!Platform.isMacOS) return null;
+    final home = Platform.environment['HOME'];
+    if (home == null || home.isEmpty) return null;
+    return join(
+      home,
+      'Library',
+      'Application Support',
+      'com.longyunvpn.app',
+      'macos_proxy_bypass.json',
+    );
+  }
+
+  Future<void> _loadMacosBypassDomainsIfNeeded() async {
+    if (_macosBypassLoaded) return;
+    _macosBypassLoaded = true;
+    final path = _macosBypassStatePath;
+    if (path == null) return;
+    try {
+      final file = File(path);
+      if (!file.existsSync()) return;
+      final decoded = json.decode(await file.readAsString());
+      if (decoded is! Map) return;
+      for (final entry in decoded.entries) {
+        if (entry.value is List) {
+          _savedMacosBypassDomains.putIfAbsent(
+            entry.key.toString(),
+            () => (entry.value as List).map((e) => e.toString()).toList(),
+          );
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _persistMacosBypassDomains() async {
+    final path = _macosBypassStatePath;
+    if (path == null) return;
+    try {
+      final file = File(path);
+      if (_savedMacosBypassDomains.isEmpty) {
+        if (file.existsSync()) {
+          await file.delete();
+        }
+        return;
+      }
+      await file.parent.create(recursive: true);
+      await file.writeAsString(json.encode(_savedMacosBypassDomains));
+    } catch (_) {}
+  }
 
   @override
   Future<bool?> startProxy(
@@ -160,6 +218,7 @@ class Proxy extends ProxyPlatform {
           ports: ports,
         );
         commands = _buildKdeStopCommands(homeDir: homeDir, executable: writer);
+        commands.addAll(await _buildKdeNotifyCommands());
     }
     if (!ours) {
       _appliedPort = null;
@@ -280,9 +339,11 @@ class Proxy extends ProxyPlatform {
   }
 
   Future<bool> _startProxyWithMacos(int port, List<String> bypassDomain) async {
+    await _loadMacosBypassDomainsIfNeeded();
     final devices = await _getNetworkDeviceListWithMacos();
     final normalizedBypass = normalizeBypassDomainsForPosix(bypassDomain);
     var anySucceeded = false;
+    var bypassChanged = false;
     for (final dev in devices) {
       if (!_savedMacosBypassDomains.containsKey(dev)) {
         final out = await _read(
@@ -291,6 +352,7 @@ class Proxy extends ProxyPlatform {
         );
         if (out != null) {
           _savedMacosBypassDomains[dev] = _parseMacosBypassDomains(out);
+          bypassChanged = true;
         }
       }
       final ok = await _runCommands(
@@ -300,12 +362,16 @@ class Proxy extends ProxyPlatform {
         anySucceeded = true;
       }
     }
+    if (bypassChanged) {
+      await _persistMacosBypassDomains();
+    }
     if (anySucceeded) _appliedPort = port;
     return anySucceeded;
   }
 
   @visibleForTesting
   Future<bool> stopMacosProxy(int? port) async {
+    await _loadMacosBypassDomainsIfNeeded();
     final ports = _ownedPorts(port);
     if (ports.isEmpty) {
       return true;
@@ -313,6 +379,7 @@ class Proxy extends ProxyPlatform {
     final devices = await _getNetworkDeviceListWithMacos();
     var allCleared = true;
     var touchedAny = false;
+    var bypassChanged = false;
     for (final dev in devices) {
       final owned = <MacosProxyKind>[];
       for (final kind in MacosProxyKind.values) {
@@ -326,13 +393,20 @@ class Proxy extends ProxyPlatform {
       }
       touchedAny = true;
       final restoreBypass =
-          _savedMacosBypassDomains.remove(dev) ?? _defaultMacosBypassDomains;
+          _savedMacosBypassDomains[dev] ?? _defaultMacosBypassDomains;
       final ok = await _runCommands(
         _buildMacosStopCommands(dev, owned, restoreBypass: restoreBypass),
       );
-      if (!ok) {
+      if (ok) {
+        if (_savedMacosBypassDomains.remove(dev) != null) {
+          bypassChanged = true;
+        }
+      } else {
         allCleared = false;
       }
+    }
+    if (bypassChanged) {
+      await _persistMacosBypassDomains();
     }
     if (!touchedAny || allCleared) {
       _appliedPort = null;
@@ -372,7 +446,7 @@ class Proxy extends ProxyPlatform {
           command.args,
           runInShell: command.runInShell,
         );
-        if (result.exitCode != 0) {
+        if (result.exitCode != 0 && !command.ignoreError) {
           return false;
         }
       }
@@ -380,6 +454,42 @@ class Proxy extends ProxyPlatform {
     } catch (_) {
       return false;
     }
+  }
+
+  Future<List<ProxyCommand>> _buildKdeNotifyCommands() async {
+    final commands = <ProxyCommand>[];
+    if (await _executableChecker('dbus-send')) {
+      commands.add(
+        const ProxyCommand(
+          'dbus-send',
+          [
+            '--type=signal',
+            '/KIO/Scheduler',
+            'org.kde.KIO.Scheduler.reparseSlaveConfiguration',
+            'string:',
+          ],
+          ignoreError: true,
+        ),
+      );
+    }
+    if (await _executableChecker('gdbus')) {
+      commands.add(
+        const ProxyCommand(
+          'gdbus',
+          [
+            'emit',
+            '--session',
+            '--object-path',
+            '/kioslaverc',
+            '--signal',
+            'org.kde.kconfig.notify.ConfigChanged',
+            "{'Proxy Settings': [b'ProxyType', b'httpProxy', b'httpsProxy', b'socksProxy', b'NoProxyFor', b'ReversedException']}",
+          ],
+          ignoreError: true,
+        ),
+      );
+    }
+    return commands;
   }
 
   Future<List<ProxyCommand>> _resolveLinuxStartCommands(
@@ -402,26 +512,34 @@ class Proxy extends ProxyPlatform {
           ? await _resolveKdeConfigWriter()
           : 'kwriteconfig5',
     );
-    if (backend == LinuxProxyBackend.kde &&
-        await _executableChecker('dbus-send')) {
-      commands.add(
-        const ProxyCommand(
-          'dbus-send',
-          [
-            '--type=signal',
-            '/KIO/Scheduler',
-            'org.kde.KIO.Scheduler.reparseSlaveConfiguration',
-            'string:',
-          ],
-        ),
-      );
+    if (backend == LinuxProxyBackend.kde) {
+      commands.addAll(await _buildKdeNotifyCommands());
     }
     return commands;
   }
 
+  Future<bool> _hasGSettingsSchema(String schema) async {
+    if (!await _executableChecker('gsettings')) {
+      return false;
+    }
+    final output = await _read('gsettings', ['list-schemas']);
+    if (output == null) {
+      return false;
+    }
+    return hasGSettingsSchemaForTest(output, schema);
+  }
+
+  @visibleForTesting
+  static bool hasGSettingsSchemaForTest(String listSchemasOutput, String schema) {
+    return listSchemasOutput
+        .split('\n')
+        .any((line) => line.trim() == schema);
+  }
+
   Future<LinuxProxyBackend?> _resolveLinuxBackend(String? desktop) async {
     final preferredBackend = _preferredLinuxBackend(desktop);
-    if (preferredBackend != null) {
+    if (preferredBackend != null &&
+        await _isLinuxBackendAvailable(preferredBackend)) {
       return preferredBackend;
     }
     for (final backend in LinuxProxyBackend.values) {
@@ -434,8 +552,10 @@ class Proxy extends ProxyPlatform {
 
   Future<bool> _isLinuxBackendAvailable(LinuxProxyBackend backend) async {
     return switch (backend) {
-      LinuxProxyBackend.gnome => await _executableChecker('gsettings'),
-      LinuxProxyBackend.mate => await _executableChecker('gsettings'),
+      LinuxProxyBackend.gnome =>
+        await _hasGSettingsSchema('org.gnome.system.proxy'),
+      LinuxProxyBackend.mate =>
+        await _hasGSettingsSchema('org.mate.system.proxy'),
       LinuxProxyBackend.kde => await _executableChecker('kwriteconfig6') ||
           await _executableChecker('kwriteconfig5'),
     };
@@ -644,8 +764,23 @@ class Proxy extends ProxyPlatform {
           bypassDomain.join(','),
         ],
       ),
+      ProxyCommand(
+        executable,
+        [
+          '--file',
+          join(configDir, 'kioslaverc'),
+          '--group',
+          'Proxy Settings',
+          '--key',
+          'ReversedException',
+          'false',
+        ],
+      ),
     ];
     for (final type in ProxyTypes.values) {
+      // Mihomo's mixed-port serves plain HTTP CONNECT for both httpProxy and
+      // httpsProxy (not TLS-to-proxy).
+      final scheme = type == ProxyTypes.socks ? 'socks' : 'http';
       commands.add(
         ProxyCommand(
           executable,
@@ -656,7 +791,7 @@ class Proxy extends ProxyPlatform {
             'Proxy Settings',
             '--key',
             '${type.name}Proxy',
-            '${type.name}://$url:$port',
+            '$scheme://$url:$port',
           ],
         ),
       );
@@ -703,7 +838,9 @@ class Proxy extends ProxyPlatform {
     if (values.isEmpty) {
       return '[]';
     }
-    final escaped = values.map((value) => "'${value.replaceAll("'", "\\'")}'");
+    final escaped = values.map(
+      (value) => "'${value.replaceAll(r'\', r'\\').replaceAll("'", r"\'")}'",
+    );
     return '[${escaped.join(', ')}]';
   }
 
@@ -713,6 +850,9 @@ class Proxy extends ProxyPlatform {
     List<String> bypassDomain,
   ) {
     return [
+      // Apply bypass domains first so apps never observe an active proxy with
+      // stale bypass rules.
+      _buildMacosProxyBypassCommand(dev, bypassDomain),
       ProxyCommand(
         '/usr/sbin/networksetup',
         ['-setwebproxy', dev, url, '$port'],
@@ -737,7 +877,6 @@ class Proxy extends ProxyPlatform {
         '/usr/sbin/networksetup',
         ['-setsocksfirewallproxystate', dev, 'on'],
       ),
-      _buildMacosProxyBypassCommand(dev, bypassDomain),
     ];
   }
 
@@ -833,6 +972,15 @@ class Proxy extends ProxyPlatform {
   @visibleForTesting
   static List<String> parseMacosNetworkServicesForTest(String stdout) {
     return _parseMacosNetworkServices(stdout);
+  }
+
+  @visibleForTesting
+  static List<ProxyCommand> buildMacosStartCommandsForTest(
+    String dev,
+    int port,
+    List<String> bypassDomain,
+  ) {
+    return _buildMacosStartCommands(dev, port, bypassDomain);
   }
 
   @visibleForTesting

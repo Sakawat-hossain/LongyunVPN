@@ -317,7 +317,7 @@ static gchar* get_ssid_from_nmcli() {
 
     // Parse "yes:SSID" or "no:SSID"
     char* colon = strchr(line, ':');
-    if (colon != nullptr && strncmp(line, "yes", colon - line) == 0) {
+    if (colon != nullptr && (colon - line) == 3 && strncmp(line, "yes", 3) == 0) {
       ssid = unescape_nmcli_value(colon + 1);
       break;
     }

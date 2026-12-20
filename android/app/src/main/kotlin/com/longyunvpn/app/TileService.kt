@@ -1,6 +1,8 @@
 package com.longyunvpn.app
 
 import android.annotation.SuppressLint
+import android.content.ComponentName
+import android.content.Context
 import android.os.Build
 import android.service.quicksettings.Tile
 import com.longyunvpn.app.common.QuickAction
@@ -28,7 +30,11 @@ class TileService : android.service.quicksettings.TileService() {
 
     override fun onClick() {
         super.onClick()
-        openQuickAction()
+        if (isLocked) {
+            unlockAndRun { openQuickAction() }
+        } else {
+            openQuickAction()
+        }
     }
 
     override fun onStopListening() {
@@ -56,6 +62,14 @@ class TileService : android.service.quicksettings.TileService() {
         } else {
             @Suppress("DEPRECATION")
             startActivityAndCollapse(intent)
+        }
+    }
+
+    companion object {
+        fun requestListening(context: Context) {
+            runCatching {
+                requestListeningState(context, ComponentName(context, TileService::class.java))
+            }
         }
     }
 }

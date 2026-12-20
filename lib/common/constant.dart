@@ -85,17 +85,25 @@ const packageName = 'com.longyunvpn.app';
 String _buildUnixSocketPath() {
   final suffix = Random.secure().nextInt(0x7fffffff).toRadixString(16);
   final runtimeDir = Platform.environment['XDG_RUNTIME_DIR'];
-  final baseDir = (runtimeDir != null && runtimeDir.isNotEmpty)
-      ? runtimeDir
-      : Directory.systemTemp.path;
-  final sep = baseDir.endsWith('/') ? '' : '/';
-  return '$baseDir${sep}LongyunSocket_$suffix.sock';
+  final user =
+      (Platform.environment['USER'] ?? Platform.environment['LOGNAME'] ?? '')
+          .replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+  final String baseDir;
+  if (runtimeDir != null && runtimeDir.isNotEmpty) {
+    final sep = runtimeDir.endsWith('/') ? '' : '/';
+    baseDir = '$runtimeDir${sep}longyunvpn';
+  } else {
+    final tmp = Directory.systemTemp.path;
+    final sep = tmp.endsWith('/') ? '' : '/';
+    final dirName = user.isEmpty ? 'longyunvpn' : 'longyunvpn-$user';
+    baseDir = '$tmp$sep$dirName';
+  }
+  return '$baseDir/LongyunSocket_$suffix.sock';
 }
 
 final unixSocketPath = _buildUnixSocketPath();
 final windowsPipeName =
     '\\\\.\\pipe\\LongyunCore_${Random.secure().nextInt(0x7fffffff)}';
-const helperPort = 47890;
 const maxTextScale = 1.4;
 const minTextScale = 0.8;
 final baseInfoEdgeInsets = EdgeInsets.symmetric(

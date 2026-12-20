@@ -81,8 +81,8 @@ void main() {
     });
   });
 
-  group('SystemAction desktop TUN and System Proxy mutual exclusion', () {
-    test('enabling TUN disables System Proxy and enabling System Proxy disables TUN', () {
+  group('SystemAction desktop TUN and System Proxy coexistence', () {
+    test('TUN and System Proxy can both stay enabled or toggle independently', () {
       if (!system.isDesktop) {
         return;
       }
@@ -97,23 +97,25 @@ void main() {
           .update((state) => state.copyWith(systemProxy: true));
       expect(container.read(networkSettingProvider).systemProxy, isTrue);
 
+      // Enabling TUN must keep System Proxy enabled.
       container.read(systemActionProvider.notifier).setTun(true);
       expect(container.read(patchClashConfigProvider).tun.enable, isTrue);
-      expect(container.read(networkSettingProvider).systemProxy, isFalse);
-
-      container.read(systemActionProvider.notifier).setSystemProxy(true);
       expect(container.read(networkSettingProvider).systemProxy, isTrue);
-      expect(container.read(patchClashConfigProvider).tun.enable, isFalse);
 
-      // Disabling one does not re-enable the other.
+      // Disabling System Proxy leaves TUN enabled.
       container.read(systemActionProvider.notifier).setSystemProxy(false);
       expect(container.read(networkSettingProvider).systemProxy, isFalse);
-      expect(container.read(patchClashConfigProvider).tun.enable, isFalse);
+      expect(container.read(patchClashConfigProvider).tun.enable, isTrue);
 
-      container.read(systemActionProvider.notifier).setTun(true);
+      // Re-enabling System Proxy keeps TUN enabled.
+      container.read(systemActionProvider.notifier).setSystemProxy(true);
+      expect(container.read(networkSettingProvider).systemProxy, isTrue);
+      expect(container.read(patchClashConfigProvider).tun.enable, isTrue);
+
+      // Disabling TUN leaves System Proxy enabled.
       container.read(systemActionProvider.notifier).setTun(false);
       expect(container.read(patchClashConfigProvider).tun.enable, isFalse);
-      expect(container.read(networkSettingProvider).systemProxy, isFalse);
+      expect(container.read(networkSettingProvider).systemProxy, isTrue);
     });
   });
 }

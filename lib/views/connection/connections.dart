@@ -18,13 +18,19 @@ class ConnectionsView extends ConsumerStatefulWidget {
   ConsumerState<ConnectionsView> createState() => _ConnectionsViewState();
 }
 
-class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
+class _ConnectionsViewState extends ConsumerState<ConnectionsView>
+    with WidgetsBindingObserver {
   final _connectionsStateNotifier = ValueNotifier<TrackerInfosState>(
     const TrackerInfosState(),
   );
   final ScrollController _scrollController = ScrollController();
 
   Timer? timer;
+  bool _isTickerEnabled = true;
+  bool _isAppResumed = true;
+  bool _pollScheduled = false;
+
+  bool get _shouldPoll => mounted && _isTickerEnabled && _isAppResumed;
 
   List<Widget> _buildActions() {
     return [
@@ -50,21 +56,62 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
     );
   }
 
+  void _stopPolling() {
+    timer?.cancel();
+    timer = null;
+    _pollScheduled = false;
+  }
+
+  void _startPollingIfNeeded() {
+    if (!_shouldPoll || _pollScheduled || timer != null) return;
+    _pollScheduled = true;
+    _updateConnectionsTask();
+  }
+
   Future<void> _updateConnectionsTask() async {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (mounted) {
-        await _updateConnections();
-        timer = Timer(const Duration(seconds: 1), () async {
+      _pollScheduled = false;
+      if (!_shouldPoll) return;
+      await _updateConnections();
+      if (!_shouldPoll) return;
+      timer?.cancel();
+      timer = Timer(const Duration(seconds: 1), () {
+        timer = null;
+        if (_shouldPoll) {
           _updateConnectionsTask();
-        });
-      }
+        }
+      });
     });
   }
 
   @override
   void initState() {
     super.initState();
-    _updateConnectionsTask();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final enabled = TickerMode.valuesOf(context).enabled;
+    if (enabled != _isTickerEnabled) {
+      _isTickerEnabled = enabled;
+    }
+    if (_shouldPoll) {
+      _startPollingIfNeeded();
+    } else {
+      _stopPolling();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _isAppResumed = state == AppLifecycleState.resumed;
+    if (_shouldPoll) {
+      _startPollingIfNeeded();
+    } else {
+      _stopPolling();
+    }
   }
 
   Future<void> _updateConnections() async {
@@ -92,10 +139,10 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
 
   @override
   void dispose() {
-    timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _stopPolling();
     _connectionsStateNotifier.dispose();
     _scrollController.dispose();
-    timer = null;
     super.dispose();
   }
 

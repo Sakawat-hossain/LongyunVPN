@@ -75,13 +75,14 @@ class _GeoDataListItemState extends State<GeoDataListItem> {
       ),
     );
     if (newUrl != null && newUrl != url && mounted) {
+      final trimmed = newUrl.trim();
       try {
-        if (!newUrl.isUrl) {
-          throw 'Invalid url';
+        if (!trimmed.isUrl) {
+          throw context.appLocalizations.urlTip(geoItem.label);
         }
         ref.read(patchClashConfigProvider.notifier).update((state) {
           final map = state.geoXUrl.toJson();
-          map[geoItem.key] = newUrl;
+          map[geoItem.key] = trimmed;
           return state.copyWith(geoXUrl: GeoXUrl.fromJson(map));
         });
       } catch (e) {
@@ -257,7 +258,7 @@ class _UpdateGeoUrlFormDialogState extends State<UpdateGeoUrlFormDialog> {
   }
 
   Future<void> _handleUpdate() async {
-    final url = _urlController.value.text;
+    final url = _urlController.value.text.trim();
     if (url.isEmpty) return;
     Navigator.of(context).pop<String>(url);
   }

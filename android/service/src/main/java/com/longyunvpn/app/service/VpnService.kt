@@ -157,7 +157,7 @@ class VpnService : SystemVpnService(), ManagedService {
                     if (options.allowBypass) {
                         allowBypass()
                     }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && options.systemProxy) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && options.systemProxy && options.port > 0) {
                         GlobalState.log("Enable VPN HTTP proxy")
                         setHttpProxy(
                             ProxyInfo.buildDirectProxy(

@@ -6,6 +6,7 @@ class SetupAction extends _$SetupAction {
   DateTime? startTime;
   String? _lastRuleGroupName;
   int _statusOpId = 0;
+  bool _desiredStart = false;
 
   bool get isStart => startTime != null && startTime!.isBeforeNow;
 
@@ -29,6 +30,7 @@ class SetupAction extends _$SetupAction {
 
   void fullSetup() {
     if (!ref.read(initProvider)) return;
+    cancelDelayTests();
     ref.read(delayDataSourceProvider.notifier).value = {};
     applyProfile(force: true);
     ref.read(logsProvider.notifier).value = FixedList(500);
@@ -72,10 +74,22 @@ class SetupAction extends _$SetupAction {
     // the confirmation below to wait on.
     final didRequestStart = !ref.read(suspendProvider);
     if (didRequestStart) {
-      await coreController.startListener();
+      final started = await coreController.startListener();
+      if (!started) {
+        commonPrint.log(
+          'core failed to start listener',
+          logLevel: LogLevel.error,
+        );
+        globalState.showNotifier(currentAppLocalizations.coreStartFailed);
+        await handleStop();
+        ref.read(runTimeProvider.notifier).value = null;
+        return;
+      }
     }
     if (expectedOpId != null && expectedOpId != _statusOpId) {
-      await handleStop();
+      if (!_desiredStart) {
+        await handleStop();
+      }
       return;
     }
     if (didRequestStart && Platform.isAndroid) {
@@ -90,9 +104,12 @@ class SetupAction extends _$SetupAction {
         return;
       }
       if (expectedOpId != null && expectedOpId != _statusOpId) {
-        await handleStop();
+        if (!_desiredStart) {
+          await handleStop();
+        }
         return;
       }
+      globalState.lastVpnState = ref.read(vpnStateProvider);
     } else {
       startTime ??= DateTime.now();
     }
@@ -135,11 +152,40 @@ class SetupAction extends _$SetupAction {
     startTime = await service?.getRunTime();
   }
 
+  void clearRunStateOnCrash() {
+    startTime = null;
+    _updateTimer?.cancel();
+    _updateTimer = null;
+    ref.read(runTimeProvider.notifier).value = null;
+  }
+
+  Future<void> syncAndroidRunState() async {
+    if (!system.isAndroid) return;
+    await _updateStartTime();
+    ref.read(commonActionProvider.notifier).updateRunTime();
+    if (!isStart) {
+      pausePolling();
+    }
+  }
+
   Future handleStop() async {
+    final shouldFlushWindowsDns =
+        Platform.isWindows &&
+        (ref.read(realTunEnableProvider) ||
+            ref.read(patchClashConfigProvider).tun.enable);
     startTime = null;
     _updateTimer?.cancel();
     _updateTimer = null;
     await coreController.stopListener();
+    if (shouldFlushWindowsDns) {
+      unawaited(
+        Process.run(
+          'ipconfig',
+          const ['/flushdns'],
+          runInShell: false,
+        ).catchError((_) => ProcessResult(0, 1, '', '')),
+      );
+    }
   }
 
   Future<void> initStatus() async {
@@ -163,6 +209,7 @@ class SetupAction extends _$SetupAction {
 
   Future<void> updateStatus(bool isStart, {bool isInit = false}) async {
     final opId = ++_statusOpId;
+    _desiredStart = isStart;
     if (isStart) {
       ref.read(isConnectingProvider.notifier).value = true;
       try {
@@ -177,12 +224,6 @@ class SetupAction extends _$SetupAction {
               ref
                   .read(networkSettingProvider.notifier)
                   .update((state) => state.copyWith(systemProxy: true));
-            } else if (tunEnable && systemProxy) {
-              // Auto-heal persisted configs that had both TUN and System Proxy
-              // enabled so desktop traffic is not routed through the proxy twice.
-              ref
-                  .read(networkSettingProvider.notifier)
-                  .update((state) => state.copyWith(systemProxy: false));
             }
           }
           final res = await ref
@@ -206,15 +247,26 @@ class SetupAction extends _$SetupAction {
             }
           }
           if (globalState.lastConfigMd5 == null) {
-            await applyProfile(force: true, silence: true);
-            if (opId != _statusOpId) return;
+            final applied = await applyProfile(force: true, silence: true);
+            if (!applied || opId != _statusOpId) {
+              if (!applied && opId == _statusOpId) {
+                ref.read(runTimeProvider.notifier).value = null;
+              }
+              return;
+            }
           }
           await _handleStart(expectedOpId: opId);
         } else {
           globalState.needInitStatus = false;
           try {
-            await applyProfile(force: true, silence: true);
-            if (opId != _statusOpId) return;
+            final applied = await applyProfile(force: true, silence: true);
+            if (!applied || opId != _statusOpId) {
+              if (!applied && opId == _statusOpId) {
+                await handleStop();
+                ref.read(runTimeProvider.notifier).value = null;
+              }
+              return;
+            }
             await _handleStart(expectedOpId: opId);
           } catch (e) {
             // Resetting the run time is right, but throwing the reason away left
@@ -250,7 +302,6 @@ class SetupAction extends _$SetupAction {
       ref.read(trafficsProvider.notifier).clear();
       ref.read(totalTrafficProvider.notifier).value = const Traffic();
       ref.read(runTimeProvider.notifier).value = null;
-      ref.read(checkIpNumProvider.notifier).add();
     }
   }
 
@@ -261,6 +312,7 @@ class SetupAction extends _$SetupAction {
   Future<void> updateConfigNow({bool closeActiveConnections = false}) async {
     await globalState.safeRun(() async {
       final updateParams = ref.read(updateParamsProvider);
+      final wasTunEnabled = ref.read(realTunEnableProvider);
       final res = await _resolveEffectiveTun(updateParams.tun.enable);
       if (res.isError) return;
       final realTunEnable = res.data ?? false;
@@ -268,13 +320,23 @@ class SetupAction extends _$SetupAction {
         updateParams.copyWith.tun(enable: realTunEnable),
       );
       if (message.isNotEmpty) throw message;
+      if (Platform.isWindows && wasTunEnabled && !realTunEnable) {
+        // Drop cached 198.18.x.x fake-IP DNS entries when TUN shuts down so
+        // System Proxy / direct connections resolve immediately.
+        unawaited(
+          Process.run(
+            'ipconfig',
+            const ['/flushdns'],
+            runInShell: false,
+          ).catchError((_) => ProcessResult(0, 1, '', '')),
+        );
+      }
       if (closeActiveConnections) {
         if (ref.read(appSettingProvider).closeConnections) {
           await coreController.closeConnections();
         } else {
           await coreController.resetConnections();
         }
-        ref.read(checkIpNumProvider.notifier).add();
       }
     });
   }
@@ -295,7 +357,7 @@ class SetupAction extends _$SetupAction {
     }, args: [silence, force]);
   }
 
-  void changeMode(Mode mode) {
+  Future<void> changeMode(Mode mode) async {
     final currentMode = ref.read(patchClashConfigProvider).mode;
     final currentGroup = ref.read(currentProfileProvider)?.currentGroupName;
     if (currentMode == Mode.rule &&
@@ -320,14 +382,10 @@ class SetupAction extends _$SetupAction {
           ref
               .read(profilesActionProvider.notifier)
               .updateCurrentSelectedMap(GroupName.GLOBAL.name, target);
-          unawaited(
-            Future.sync(
-              () => coreController.changeProxy(
-                ChangeProxyParams(
-                  groupName: GroupName.GLOBAL.name,
-                  proxyName: target,
-                ),
-              ),
+          await coreController.changeProxy(
+            ChangeProxyParams(
+              groupName: GroupName.GLOBAL.name,
+              proxyName: target,
             ),
           );
         }
@@ -355,9 +413,6 @@ class SetupAction extends _$SetupAction {
     ref
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: mode));
-    if (currentMode == mode) {
-      ref.read(checkIpNumProvider.notifier).add();
-    }
   }
 
   void autoApplyProfile() {
@@ -366,12 +421,12 @@ class SetupAction extends _$SetupAction {
     });
   }
 
-  Future<void> applyProfile({
+  Future<bool> applyProfile({
     bool silence = false,
     bool force = false,
     VoidCallback? preloadInvoke,
   }) async {
-    await _setupConfig(
+    return _setupConfig(
       force: force,
       silence: silence,
       preloadInvoke: preloadInvoke,
@@ -401,11 +456,12 @@ class SetupAction extends _$SetupAction {
     final List<Rule> addedRules = [];
     final List<ProxyGroup> proxyGroups = [];
     final List<Rule> rules = [];
-    if (setupState.overwriteType == OverwriteType.standard) {
-      addedRules.addAll(setupState.addedRules);
-    } else if (setupState.overwriteType == OverwriteType.custom) {
+    if (setupState.overwriteType == OverwriteType.custom) {
       proxyGroups.addAll(setupState.proxyGroups);
       rules.addAll(setupState.rules);
+    } else {
+      // OverwriteType.script is unsupported/hidden; treat legacy entries as standard.
+      addedRules.addAll(setupState.addedRules);
     }
     final realPatchConfig = patchConfig.copyWith(
       tun: patchConfig.tun.getRealTun(routeMode),
@@ -474,7 +530,12 @@ class SetupAction extends _$SetupAction {
           if (ref.read(patchClashConfigProvider).tun.enable) {
             ref
                 .read(patchClashConfigProvider.notifier)
-                .update((state) => state.copyWith.tun(enable: false));
+                .update(
+                  (state) => state.copyWith.tun(
+                    enable: false,
+                    strictRoute: false,
+                  ),
+                );
           }
           if (system.isDesktop &&
               (ref.read(isStartProvider) || ref.read(isConnectingProvider)) &&
@@ -490,7 +551,7 @@ class SetupAction extends _$SetupAction {
     return Result.success(enableTun);
   }
 
-  Future<void> _setupConfig({
+  Future<bool> _setupConfig({
     bool force = false,
     bool silence = false,
     VoidCallback? preloadInvoke,
@@ -505,7 +566,7 @@ class SetupAction extends _$SetupAction {
     commonPrint.log('setup ===> ${profile?.id}');
     final patchConfig = ref.read(patchClashConfigProvider);
     final res = await _resolveEffectiveTun(patchConfig.tun.enable);
-    if (res.isError) return;
+    if (res.isError) return false;
     final realTunEnable = res.data ?? false;
     final realPatchConfig = patchConfig.copyWith.tun(enable: realTunEnable);
     final setupState = await ref.read(setupStateProvider(profile?.id).future);
@@ -521,19 +582,14 @@ class SetupAction extends _$SetupAction {
     final yamlString = vm2.a;
     final yamlMd5 = vm2.b;
     if (yamlMd5 == globalState.lastConfigMd5 && force == false) {
-      // The config is byte-identical, so there is nothing to hand the core —
-      // but the caller still asked for a refresh. Returning here skipped
-      // onUpdated, which is what reloads the proxy groups, so once the server
-      // list had come up empty no amount of pulling to refresh could ever
-      // repopulate it: the md5 matched every time and the reload never ran.
       await onUpdated?.call();
-      return;
+      return true;
     }
+    var succeeded = false;
     await globalState.loadingRun(
       () async {
         final configFilePath = await appPath.configFilePath;
         await File(configFilePath).safeWriteAsString(yamlString);
-        globalState.lastConfigMd5 = yamlMd5;
         final message = await coreController.setupConfig(
           setupState: setupState,
           params: _setupParams,
@@ -542,11 +598,13 @@ class SetupAction extends _$SetupAction {
         if (message.isNotEmpty && !message.endsWith('is empty')) {
           throw message;
         }
-        ref.read(checkIpNumProvider.notifier).add();
+        globalState.lastConfigMd5 = yamlMd5;
+        succeeded = true;
         await onUpdated?.call();
       },
       silence: true,
       tag: !silence ? LoadingTag.proxies : null,
     );
+    return succeeded;
   }
 }

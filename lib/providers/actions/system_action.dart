@@ -2,6 +2,8 @@ part of '../action.dart';
 
 @Riverpod(keepAlive: true)
 class SystemAction extends _$SystemAction {
+  bool _isExiting = false;
+
   @override
   void build() {}
 
@@ -16,11 +18,17 @@ class SystemAction extends _$SystemAction {
     return ref.read(packagesProvider);
   }
 
-  Future<void> handleExit([bool needSave = false]) async {
-    Future.delayed(const Duration(seconds: 3), () {
+  Future<void> handleExit([bool needSave = true]) async {
+    if (_isExiting) return;
+    _isExiting = true;
+    Future.delayed(const Duration(seconds: 8), () {
       system.exit();
     });
     try {
+      final shouldFlushWindowsDns =
+          Platform.isWindows &&
+          (ref.read(realTunEnableProvider) ||
+              ref.read(patchClashConfigProvider).tun.enable);
       await Future.wait([
         if (needSave) preferences.saveConfig(ref.read(configProvider)),
         if (macOS != null) macOS!.updateDns(true),
@@ -29,9 +37,19 @@ class SystemAction extends _$SystemAction {
             ref.read(patchClashConfigProvider.select((s) => s.mixedPort)),
           ),
         if (tray != null) tray!.destroy(),
+        if (system.isDesktop) hotKeyManager.unregisterAll().catchError((_) {}),
       ]);
-      await window?.close();
       await coreController.destroy();
+      if (shouldFlushWindowsDns) {
+        try {
+          await Process.run(
+            'ipconfig',
+            const ['/flushdns'],
+            runInShell: false,
+          );
+        } catch (_) {}
+      }
+      await window?.destroy();
       commonPrint.log('exit');
     } finally {
       system.exit();
@@ -62,27 +80,17 @@ class SystemAction extends _$SystemAction {
   void setTun(bool enable) {
     ref
         .read(patchClashConfigProvider.notifier)
-        .update((state) => state.copyWith.tun(enable: enable));
-    if (system.isDesktop &&
-        enable &&
-        ref.read(networkSettingProvider).systemProxy) {
-      ref
-          .read(networkSettingProvider.notifier)
-          .update((state) => state.copyWith(systemProxy: false));
-    }
+        .update(
+          (state) => enable
+              ? state.copyWith.tun(enable: true)
+              : state.copyWith.tun(enable: false, strictRoute: false),
+        );
   }
 
   void setSystemProxy(bool enable) {
     ref
         .read(networkSettingProvider.notifier)
         .update((state) => state.copyWith(systemProxy: enable));
-    if (system.isDesktop &&
-        enable &&
-        ref.read(patchClashConfigProvider).tun.enable) {
-      ref
-          .read(patchClashConfigProvider.notifier)
-          .update((state) => state.copyWith.tun(enable: false));
-    }
   }
 
   void updateTun() {

@@ -6,6 +6,9 @@ class CommonAction extends _$CommonAction {
   void build() {}
 
   void updateStart() {
+    if (ref.read(isConnectingProvider)) {
+      return;
+    }
     ref
         .read(setupActionProvider.notifier)
         .updateStatus(!ref.read(isStartProvider));
@@ -107,7 +110,21 @@ class CommonAction extends _$CommonAction {
         await preferences.getSkippedUpdateVersion() == tagName) {
       return;
     }
-    checkUpdateResultHandle(data: res);
+    if (res == null) return;
+    await checkUpdateResultHandle(data: res);
+  }
+
+  /// Sweeps leftover installers/partials from the private app data directory
+  /// on startup once the app has started cleanly.
+  Future<void> cleanStaleUpdateArtifacts() async {
+    if (Platform.isIOS || (Platform.isAndroid && isPlayStoreDistribution)) {
+      return;
+    }
+    try {
+      await _cleanStaleDownloads(await appPath.homeDirPath, null);
+    } catch (_) {
+      // Best-effort housekeeping.
+    }
   }
 
   Future<void> checkUpdateResultHandle({
@@ -121,7 +138,8 @@ class CommonAction extends _$CommonAction {
       final submits = utils.parseReleaseBody(body);
       final currentVersion = globalState.packageInfo.version;
 
-      final context = globalState.navigatorKey.currentContext!;
+      final context = globalState.navigatorKey.currentContext;
+      if (context == null) return;
       final textTheme = context.textTheme;
 
       final installerAsset = await _installerAssetFor(data['assets']);
@@ -130,40 +148,85 @@ class CommonAction extends _$CommonAction {
           ? ' (${_formatSize((installerAsset['size'] as num).toInt())})'
           : '';
       final canInstall = installerAsset != null;
-      final res = await globalState.showMessage(
-        title: l.discoverNewVersion,
-        message: TextSpan(
-          style: textTheme.bodyMedium,
-          children: [
-            TextSpan(text: '${l.currentVersion}: v$currentVersion\n'),
-            TextSpan(
-              text: '${l.latestVersion}: $tagName$sizeText\n\n',
-              style: textTheme.titleSmall,
-            ),
-            for (final submit in submits) TextSpan(text: '• $submit \n'),
-          ],
-        ),
-        confirmText: canInstall ? l.updateNow : l.goDownload,
-        cancelText: isUser ? null : l.skipThisVersion,
+      final messageSpan = TextSpan(
+        style: textTheme.bodyMedium,
+        children: [
+          TextSpan(text: '${l.currentVersion}: v$currentVersion\n'),
+          TextSpan(
+            text: '${l.latestVersion}: $tagName$sizeText\n\n',
+            style: textTheme.titleSmall,
+          ),
+          for (final submit in submits) TextSpan(text: '• $submit \n'),
+        ],
       );
-      if (res == true) {
+
+      final bool shouldUpdate;
+      if (isUser) {
+        final res = await globalState.showMessage(
+          title: l.discoverNewVersion,
+          message: messageSpan,
+          confirmText: canInstall ? l.updateNow : l.goDownload,
+        );
+        shouldUpdate = res == true;
+      } else {
+        final action = await globalState.showCommonDialog<String>(
+          child: Builder(
+            builder: (dialogContext) => CommonDialog(
+              title: l.discoverNewVersion,
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop('skip'),
+                  child: Text(l.skipThisVersion),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop('later'),
+                  child: Text(l.notNow),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop('update'),
+                  child: Text(canInstall ? l.updateNow : l.goDownload),
+                ),
+              ],
+              child: Container(
+                width: 300,
+                constraints: const BoxConstraints(maxHeight: 200),
+                child: SingleChildScrollView(
+                  child: SelectableText.rich(
+                    TextSpan(
+                      style: Theme.of(dialogContext).textTheme.labelLarge,
+                      children: [messageSpan],
+                    ),
+                    style: const TextStyle(overflow: TextOverflow.visible),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        shouldUpdate = action == 'update';
+        if (action == 'skip' && tagName.isNotEmpty) {
+          // Only explicit "Skip this version" suppresses this tag on future
+          // auto-checks — pressing Back or "Not now" leaves it eligible.
+          await preferences.setSkippedUpdateVersion(tagName);
+        }
+      }
+
+      if (shouldUpdate) {
         if (canInstall) {
           await _downloadAndLaunchInstaller(
             installerAsset,
+            assets: data['assets'],
             fallbackUrl: fallbackUrl,
           );
         } else {
           _openReleasesPage(fallbackUrl);
         }
-      } else if (!isUser && res == false && tagName.isNotEmpty) {
-        // "Skip this version": suppress only this tag on future auto-checks —
-        // auto-update stays on (users can still turn it off in Settings).
-        await preferences.setSkippedUpdateVersion(tagName);
       }
     } else if (isUser) {
       globalState.showMessage(
         title: currentAppLocalizations.checkUpdate,
         message: TextSpan(text: currentAppLocalizations.checkUpdateError),
+        cancelable: false,
       );
     }
   }
@@ -178,83 +241,206 @@ class CommonAction extends _$CommonAction {
     }
   }
 
-  /// Picks the release asset that can update *this* build in place: the Windows
-  /// installer for the running architecture, the APK for the device's ABI, or
-  /// the AppImage when the app is running as one.
-  ///
-  /// Returns null where there is no in-app install path — macOS, Linux deb/rpm
-  /// installs, and anywhere the right asset simply isn't in the release — and
-  /// the dialog then offers the releases page instead of an install button.
-  Future<Map<String, dynamic>?> _installerAssetFor(Object? assets) async {
+  /// Returns true only for HTTPS download URLs served by GitHub or its asset
+  /// CDN (`*.githubusercontent.com`).
+  @visibleForTesting
+  static bool isTrustedReleaseDownloadUrl(String? rawUrl) {
+    if (rawUrl == null || rawUrl.trim().isEmpty) return false;
+    final uri = Uri.tryParse(rawUrl.trim());
+    if (uri == null || uri.scheme != 'https' || uri.path.isEmpty) {
+      return false;
+    }
+    final host = uri.host.toLowerCase();
+    return host == 'github.com' || host.endsWith('.githubusercontent.com');
+  }
+
+  /// Extracts the lowercase 64-char SHA-256 hex digest for [assetName] from a
+  /// standard `sha256sum` text file.
+  @visibleForTesting
+  static String? parseSha256Sums(String content, String assetName) {
+    final targetLower = p.basename(assetName.trim()).toLowerCase();
+    if (targetLower.isEmpty) return null;
+    final lineRegex = RegExp(r'^([a-fA-F0-9]{64})\s+\*?(.+)$');
+    for (final rawLine in content.split(RegExp(r'\r?\n'))) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+      final match = lineRegex.firstMatch(line);
+      if (match == null) continue;
+      final hex = match.group(1)!.toLowerCase();
+      final file = p.basename(match.group(2)!.trim()).toLowerCase();
+      if (file == targetLower) return hex;
+    }
+    return null;
+  }
+
+  /// Pure asset selector matching platform, architecture, and install mode.
+  @visibleForTesting
+  static Map<String, dynamic>? selectInstallerAsset(
+    Object? assets, {
+    required String platform,
+    Abi? abi,
+    Map<String, String>? environment,
+    bool isPlayStore = false,
+    bool isWindowsInstalledBuild = true,
+    List<String> androidSupportedAbis = const [],
+    bool isLinuxAppImageWritable = false,
+  }) {
     if (assets is! List) return null;
     final candidates = assets.whereType<Map<String, dynamic>>();
     String nameOf(Map<String, dynamic> a) =>
         (a['name'] ?? '').toString().toLowerCase();
+    final currentAbi = abi ?? Abi.current();
+    final env = environment ?? Platform.environment;
 
-    if (Platform.isWindows) {
+    if (platform == 'windows') {
+      // Portable .zip builds have no unins000.exe; send them to Releases
+      // instead of spawning a second Program Files installation.
+      if (!isWindowsInstalledBuild) return null;
       final exeAssets = candidates
           .where((a) => nameOf(a).endsWith('.exe'))
           .toList();
       if (exeAssets.isEmpty) return null;
-      // Releases ship both amd64 and arm64 installers. An arm64 machine runs
-      // the amd64 build under emulation, so falling back to whatever .exe
-      // exists still produces a working install.
-      final procArch = (Platform.environment['PROCESSOR_ARCHITECTURE'] ?? '')
-          .toLowerCase();
-      final archTag = procArch.contains('arm') ? 'arm64' : 'amd64';
-      return exeAssets.firstWhere(
-        (a) => nameOf(a).contains(archTag),
-        orElse: () => exeAssets.first,
-      );
-    }
-
-    if (Platform.isAndroid) {
-      if (isPlayStoreDistribution) return null;
-      final apkAssets = candidates
-          .where((a) => nameOf(a).endsWith('.apk'))
-          .toList();
-      if (apkAssets.isEmpty) return null;
-      // Releases ship one APK per ABI, and unlike Windows there is no viable
-      // fallback: an APK for the wrong ABI carries the wrong native core, so
-      // if this device's ABI isn't published we send the user to the releases
-      // page rather than install something that can't run.
-      final abi = (await app?.getAbi() ?? '').toLowerCase();
-      if (abi.isEmpty) return null;
-      // Bounded match so a 32-bit "x86" device doesn't claim the "x86_64" APK.
-      final abiPattern = RegExp(
-        '(^|[^a-z0-9])${RegExp.escape(abi)}([^a-z0-9_]|\$)',
-      );
-      for (final asset in apkAssets) {
-        if (abiPattern.hasMatch(nameOf(asset))) return asset;
+      final envArch =
+          '${env['PROCESSOR_ARCHITEW6432'] ?? ''} '
+                  '${env['PROCESSOR_ARCHITECTURE'] ?? ''}'
+              .toLowerCase();
+      final isArm64 =
+          currentAbi == Abi.windowsArm64 || envArch.contains('arm64');
+      final isX64 = currentAbi == Abi.windowsX64;
+      if (isArm64) {
+        for (final asset in exeAssets) {
+          if (nameOf(asset).contains('arm64')) return asset;
+        }
+        // Windows on ARM runs amd64 installers under emulation.
+        for (final asset in exeAssets) {
+          if (nameOf(asset).contains('amd64')) return asset;
+        }
+        return null;
+      }
+      if (isX64) {
+        // Never fall back from amd64 to arm64.
+        for (final asset in exeAssets) {
+          if (nameOf(asset).contains('amd64')) return asset;
+        }
+        return null;
       }
       return null;
     }
 
-    if (Platform.isLinux) {
-      // Only an AppImage can replace itself. deb and rpm installs belong to the
-      // package manager and need root, so those users get the releases page and
-      // their distro's normal upgrade path instead. APPIMAGE is set by the
-      // AppImage runtime and holds the path of the running image, so its
-      // absence also covers running from source.
-      final appImagePath = _runningAppImagePath();
-      if (appImagePath == null) return null;
+    if (platform == 'android') {
+      if (isPlayStore) return null;
+      final apkAssets = candidates
+          .where((a) => nameOf(a).endsWith('.apk'))
+          .toList();
+      if (apkAssets.isEmpty) return null;
+      for (final rawAbi in androidSupportedAbis) {
+        final candidateAbi = rawAbi.trim().toLowerCase();
+        if (candidateAbi.isEmpty) continue;
+        // Bounded match so a 32-bit "x86" device doesn't claim "x86_64".
+        final abiPattern = RegExp(
+          '(^|[^a-z0-9])${RegExp.escape(candidateAbi)}([^a-z0-9_]|\$)',
+        );
+        for (final asset in apkAssets) {
+          if (abiPattern.hasMatch(nameOf(asset))) return asset;
+        }
+      }
+      return null;
+    }
+
+    if (platform == 'linux') {
+      if (!isLinuxAppImageWritable) return null;
       final images = candidates
           .where((a) => nameOf(a).endsWith('.appimage'))
           .toList();
       if (images.isEmpty) return null;
-      // Releases only build linux-amd64 today, but match the running
-      // architecture anyway so an arm64 image can never be handed to an amd64
-      // machine once one is published.
-      final archTag = Platform.version.contains('linux_arm64')
-          ? 'arm64'
-          : 'amd64';
+      final archTag = switch (currentAbi) {
+        Abi.linuxX64 => 'amd64',
+        Abi.linuxArm64 => 'arm64',
+        _ => null,
+      };
+      if (archTag == null) return null;
       for (final image in images) {
         if (nameOf(image).contains(archTag)) return image;
       }
       return null;
     }
 
+    if (platform == 'macos') {
+      final dmgs = candidates
+          .where((a) => nameOf(a).endsWith('.dmg'))
+          .toList();
+      if (dmgs.isEmpty) return null;
+      final archTag = switch (currentAbi) {
+        Abi.macosArm64 => 'arm64',
+        Abi.macosX64 => 'amd64',
+        _ => null,
+      };
+      if (archTag == null) return null;
+      for (final dmg in dmgs) {
+        if (nameOf(dmg).contains(archTag)) return dmg;
+      }
+      return null;
+    }
+
     return null;
+  }
+
+  /// Picks the release asset that can update *this* build in place: the Windows
+  /// installed setup EXE, the APK for a supported Android ABI, a writable Linux
+  /// AppImage, or the arch-matched macOS DMG (downloaded, verified, and opened).
+  Future<Map<String, dynamic>?> _installerAssetFor(Object? assets) async {
+    if (Platform.isWindows) {
+      final hasUninstaller = File(
+        p.join(appPath.executableDirPath, 'unins000.exe'),
+      ).existsSync();
+      return selectInstallerAsset(
+        assets,
+        platform: 'windows',
+        isWindowsInstalledBuild: hasUninstaller,
+      );
+    }
+
+    if (Platform.isAndroid) {
+      if (isPlayStoreDistribution) return null;
+      final supportedAbis = await app?.getSupportedAbis() ?? const [];
+      return selectInstallerAsset(
+        assets,
+        platform: 'android',
+        isPlayStore: isPlayStoreDistribution,
+        androidSupportedAbis: supportedAbis,
+      );
+    }
+
+    if (Platform.isLinux) {
+      final appImagePath = _runningAppImagePath();
+      if (appImagePath == null) return null;
+      final writable = await _isDirectoryWritable(p.dirname(appImagePath));
+      return selectInstallerAsset(
+        assets,
+        platform: 'linux',
+        isLinuxAppImageWritable: writable,
+      );
+    }
+
+    if (Platform.isMacOS) {
+      return selectInstallerAsset(assets, platform: 'macos');
+    }
+
+    return null;
+  }
+
+  Future<bool> _isDirectoryWritable(String dirPath) async {
+    final probe = File(
+      p.join(dirPath, '.longyunvpn-write-probe-$pid'),
+    );
+    try {
+      await probe.writeAsBytes(const <int>[], flush: true);
+      await probe.delete();
+      return true;
+    } catch (_) {
+      await probe.safeDelete();
+      return false;
+    }
   }
 
   /// Path of the running AppImage, or null when this isn't one (a deb/rpm
@@ -270,22 +456,44 @@ class CommonAction extends _$CommonAction {
   /// megabytes each and nothing else ever cleans them up, so without this the
   /// data directory grows by one installer per release. Only ever touches the
   /// extensions the updater itself writes.
-  Future<void> _cleanStaleDownloads(String dirPath, String keepPath) async {
+  Future<void> _cleanStaleDownloads(String dirPath, String? keepPath) async {
     try {
       await for (final entity in Directory(dirPath).list(followLinks: false)) {
         if (entity is! File) continue;
-        if (entity.path == keepPath) continue;
+        if (keepPath != null && entity.path == keepPath) continue;
         final lower = entity.path.toLowerCase();
         if (lower.endsWith('.exe') ||
             lower.endsWith('.apk') ||
+            lower.endsWith('.dmg') ||
             lower.endsWith('.exe.part') ||
-            lower.endsWith('.apk.part')) {
+            lower.endsWith('.apk.part') ||
+            lower.endsWith('.dmg.part')) {
           await entity.safeDelete();
         }
       }
     } catch (_) {
       // Best-effort housekeeping — never let it block an update.
     }
+  }
+
+  Future<String?> _resolveExpectedSha256(
+    Map<String, dynamic> asset,
+    String assetName,
+    Object? allAssets,
+  ) async {
+    final inline = _expectedSha256(asset['digest']);
+    if (inline != null) return inline;
+    if (allAssets is! List) return null;
+    for (final candidate in allAssets.whereType<Map<String, dynamic>>()) {
+      final candidateName = (candidate['name'] ?? '').toString();
+      if (candidateName.toUpperCase() != 'SHA256SUMS') continue;
+      final sumsUrl = candidate['browser_download_url']?.toString();
+      if (!isTrustedReleaseDownloadUrl(sumsUrl)) continue;
+      final text = await request.fetchTextUrl(sumsUrl!);
+      if (text == null) return null;
+      return parseSha256Sums(text, assetName);
+    }
+    return null;
   }
 
   String _formatSize(int bytes) {
@@ -299,6 +507,7 @@ class CommonAction extends _$CommonAction {
   /// the installer doesn't touch. Falls back to the releases page on failure.
   Future<void> _downloadAndLaunchInstaller(
     Map<String, dynamic> asset, {
+    Object? assets,
     String? fallbackUrl,
   }) async {
     final l = currentAppLocalizations;
@@ -306,69 +515,99 @@ class CommonAction extends _$CommonAction {
     final rawName = asset['name']?.toString();
     final name = rawName == null ? null : p.basename(rawName.trim());
     if (url == null ||
+        !isTrustedReleaseDownloadUrl(url) ||
         name == null ||
         name.isEmpty ||
         name == '.' ||
         name == '..') {
+      commonPrint.log(
+        'Refusing untrusted or invalid release asset URL: $url',
+        logLevel: LogLevel.warning,
+      );
       _openReleasesPage(fallbackUrl);
       return;
     }
+    // Resolve expected digest BEFORE downloading a large binary (inline GitHub
+    // digest with SHA256SUMS asset fallback).
+    final expectedSha = await _resolveExpectedSha256(asset, name, assets);
+    if (expectedSha == null) {
+      commonPrint.log(
+        'installer verification failed: missing SHA-256 digest for $name',
+        logLevel: LogLevel.warning,
+      );
+      globalState.showNotifier(l.updateVerificationFailed);
+      _openReleasesPage(fallbackUrl);
+      return;
+    }
+
     // Save to the app's private data dir rather than the world-writable system
     // temp, so no other user/process can swap the file between verification and
     // launch (closes the TOCTOU window).
-    // Download to a `.part` staging path first so an interrupted or tampered
-    // transfer never replaces the target before digest/signature verification.
     final appImagePath = _runningAppImagePath();
-    final savePath = appImagePath ??
-        p.join(await appPath.homeDirPath, name);
-    final partPath = '$savePath.part';
+    final savePath = appImagePath ?? p.join(await appPath.homeDirPath, name);
+    final partPath = appImagePath == null
+        ? '$savePath.part'
+        : p.join(
+            p.dirname(appImagePath),
+            '.${p.basename(appImagePath)}.$pid.part',
+          );
+
+    var reuseExisting = false;
     if (appImagePath == null) {
-      // Only sweep our own data directory. The AppImage's directory belongs to
-      // the user and may hold anything.
       await _cleanStaleDownloads(p.dirname(savePath), savePath);
+      final existing = File(savePath);
+      if (existing.existsSync()) {
+        final existingSha = await _sha256OfFile(savePath);
+        if (existingSha != null &&
+            existingSha.toLowerCase() == expectedSha.toLowerCase() &&
+            (!Platform.isWindows ||
+                await _verifyWindowsInstallerSignature(savePath))) {
+          reuseExisting = true;
+        } else {
+          await existing.safeDelete();
+        }
+      }
     } else {
       await File(partPath).safeDelete();
     }
-    final cancelToken = CancelToken();
-    final ok = await globalState.showCommonDialog<bool>(
-      dismissible: false,
-      child: UpdateProgressDialog(
-        url: url,
-        savePath: partPath,
-        cancelToken: cancelToken,
-      ),
-    );
-    if (ok != true) {
-      await File(partPath).safeDelete();
-      if (!cancelToken.isCancelled) {
-        globalState.showNotifier(l.updateDownloadFailed);
-        _openReleasesPage(fallbackUrl);
-      }
-      return;
-    }
-    // Never execute an unverified binary. GitHub publishes a server-side SHA256
-    // for each asset ("sha256:<hex>"); the download must match it. If the hash
-    // differs (tampering / MITM / a truncated file), or GitHub gave us no digest
-    // to check against, delete the staged file and hand off to the browser.
-    final expectedSha = _expectedSha256(asset['digest']);
-    final actualSha = await _sha256OfFile(partPath);
-    if (expectedSha == null ||
-        actualSha == null ||
-        actualSha.toLowerCase() != expectedSha.toLowerCase()) {
-      commonPrint.log(
-        'installer verification failed: expected=$expectedSha actual=$actualSha',
-        logLevel: LogLevel.warning,
+
+    if (!reuseExisting) {
+      final cancelToken = CancelToken();
+      final ok = await globalState.showCommonDialog<bool>(
+        dismissible: false,
+        child: UpdateProgressDialog(
+          url: url,
+          savePath: partPath,
+          cancelToken: cancelToken,
+        ),
       );
-      await File(partPath).safeDelete();
-      globalState.showNotifier(l.updateVerificationFailed);
-      _openReleasesPage(fallbackUrl);
-      return;
-    }
-    if (Platform.isWindows && !await _verifyWindowsInstallerSignature(partPath)) {
-      await File(partPath).safeDelete();
-      globalState.showNotifier(l.updateVerificationFailed);
-      _openReleasesPage(fallbackUrl);
-      return;
+      if (ok != true) {
+        await File(partPath).safeDelete();
+        if (!cancelToken.isCancelled) {
+          globalState.showNotifier(l.updateDownloadFailed);
+          _openReleasesPage(fallbackUrl);
+        }
+        return;
+      }
+      final actualSha = await _sha256OfFile(partPath);
+      if (actualSha == null ||
+          actualSha.toLowerCase() != expectedSha.toLowerCase()) {
+        commonPrint.log(
+          'installer verification failed: expected=$expectedSha actual=$actualSha',
+          logLevel: LogLevel.warning,
+        );
+        await File(partPath).safeDelete();
+        globalState.showNotifier(l.updateVerificationFailed);
+        _openReleasesPage(fallbackUrl);
+        return;
+      }
+      if (Platform.isWindows &&
+          !await _verifyWindowsInstallerSignature(partPath)) {
+        await File(partPath).safeDelete();
+        globalState.showNotifier(l.updateVerificationFailed);
+        _openReleasesPage(fallbackUrl);
+        return;
+      }
     }
     if (appImagePath != null) {
       // Replace the running AppImage with the verified one and relaunch. The
@@ -377,8 +616,11 @@ class CommonAction extends _$CommonAction {
       try {
         final chmod = await Process.run('chmod', ['+x', partPath]);
         if (chmod.exitCode != 0) {
-          throw ProcessException('chmod', ['+x', partPath], chmod.stderr
-              .toString());
+          throw ProcessException(
+            'chmod',
+            ['+x', partPath],
+            chmod.stderr.toString(),
+          );
         }
         await File(partPath).rename(appImagePath);
       } catch (e) {
@@ -393,10 +635,45 @@ class CommonAction extends _$CommonAction {
       }
       globalState.showNotifier(l.installerLaunched);
       try {
+        await ref.read(setupActionProvider.notifier).updateStatus(false);
+      } catch (_) {}
+      try {
+        await proxy?.stopProxy(
+          ref.read(patchClashConfigProvider.select((s) => s.mixedPort)),
+        );
+      } catch (_) {}
+      try {
+        await coreController.destroy();
+      } catch (_) {}
+      try {
+        await preferences.saveConfig(ref.read(configProvider));
+      } catch (_) {}
+      await singleInstanceLock.release();
+      try {
+        final env = Map<String, String>.from(Platform.environment);
+        final oldAppDir = env.remove('APPDIR');
+        env.remove('APPIMAGE');
+        env.remove('ARGV0');
+        env.remove('OWD');
+        env.remove('APPIMAGE_EXTRACT_AND_RUN');
+        final ldPath = env['LD_LIBRARY_PATH'];
+        if (oldAppDir != null && oldAppDir.isNotEmpty && ldPath != null) {
+          final cleaned = ldPath
+              .split(':')
+              .where((entry) => entry.isNotEmpty && !entry.startsWith(oldAppDir))
+              .join(':');
+          if (cleaned.isEmpty) {
+            env.remove('LD_LIBRARY_PATH');
+          } else {
+            env['LD_LIBRARY_PATH'] = cleaned;
+          }
+        }
         await Process.start(
           appImagePath,
           const [],
           mode: ProcessStartMode.detached,
+          includeParentEnvironment: false,
+          environment: env,
         );
       } catch (e) {
         commonPrint.log(
@@ -405,38 +682,64 @@ class CommonAction extends _$CommonAction {
         );
         return;
       }
-      await ref.read(systemActionProvider.notifier).handleExit(true);
-      return;
+      await window?.destroy();
+      exit(0);
     }
 
-    try {
-      await File(partPath).rename(savePath);
-    } catch (e) {
-      commonPrint.log(
-        'installer rename failed: $e',
-        logLevel: LogLevel.warning,
-      );
-      await File(partPath).safeDelete();
-      globalState.showNotifier(l.updateDownloadFailed);
-      _openReleasesPage(fallbackUrl);
-      return;
+    if (!reuseExisting) {
+      try {
+        await File(partPath).rename(savePath);
+      } catch (e) {
+        commonPrint.log(
+          'installer rename failed: $e',
+          logLevel: LogLevel.warning,
+        );
+        await File(partPath).safeDelete();
+        globalState.showNotifier(l.updateDownloadFailed);
+        _openReleasesPage(fallbackUrl);
+        return;
+      }
     }
 
     if (Platform.isAndroid) {
-      final handedOff = await app!.installApk(savePath);
-      if (!handedOff) {
+      final status = await app!.installApkStatus(savePath);
+      if (status == InstallApkStatus.permissionRequired) {
         globalState.showNotifier(l.installPermissionRequired);
+      } else if (status == InstallApkStatus.error) {
+        globalState.showNotifier(l.updateDownloadFailed);
+        _openReleasesPage(fallbackUrl);
       }
       return;
     }
-    try {
-      await Process.start(savePath, const [
-        '/SILENT',
-        '/SUPPRESSMSGBOXES',
-        '/NORESTART',
-      ], mode: ProcessStartMode.detached);
+
+    if (Platform.isMacOS) {
+      try {
+        await Process.start('open', [savePath], mode: ProcessStartMode.detached);
+        globalState.showNotifier(l.installerLaunched);
+      } catch (e) {
+        commonPrint.log(
+          'macOS DMG open failed: $e',
+          logLevel: LogLevel.warning,
+        );
+        globalState.showNotifier(l.updateDownloadFailed);
+        _openReleasesPage(fallbackUrl);
+      }
+      return;
+    }
+
+    final code = windows!.runasResult(
+      savePath,
+      '/SILENT /SUPPRESSMSGBOXES /NORESTART',
+    );
+    if (code > 32) {
       globalState.showNotifier(l.installerLaunched);
-    } catch (_) {
+    } else if (code == 5 || code == 1223) {
+      // User cancelled UAC elevation; do not misreport as a download failure.
+      commonPrint.log(
+        'Windows installer UAC cancelled (code=$code)',
+        logLevel: LogLevel.info,
+      );
+    } else {
       globalState.showNotifier(l.updateDownloadFailed);
       _openReleasesPage(fallbackUrl);
     }
@@ -446,17 +749,21 @@ class CommonAction extends _$CommonAction {
   ///
   /// Rejects corrupted/tampered signatures outright; when the currently running
   /// executable itself carries a valid Authenticode signature, also requires
-  /// the downloaded installer to carry a matching valid signature.
+  /// the downloaded installer to carry a valid signature from the same
+  /// publisher Subject.
   Future<bool> _verifyWindowsInstallerSignature(String filePath) async {
     try {
-      final result = await Process.run('powershell', [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        r'''
+      final result = await Process.run(
+        'powershell',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          r'''
 $ErrorActionPreference = 'Stop'
 $target = Get-AuthenticodeSignature -LiteralPath $env:LONGYUN_VERIFY_TARGET
-if ($target.Status -eq 'HashMismatch' -or $target.Status -eq 'UnknownError' -or $target.Status -eq 'NotTrusted') {
+$badStatuses = @('HashMismatch', 'UnknownError', 'NotTrusted', 'NotSupportedFileFormat', 'Incompatible')
+if ($badStatuses -contains $target.Status.ToString()) {
   Write-Error "Invalid Authenticode status: $($target.Status)"
   exit 2
 }
@@ -466,17 +773,21 @@ if ($self.Status -eq 'Valid') {
     Write-Error "Signed build refuses unsigned update ($($target.Status))"
     exit 3
   }
-  if ($self.SignerCertificate.Thumbprint -ne $target.SignerCertificate.Thumbprint) {
-    Write-Error "Signer mismatch"
+  $selfSubject = $self.SignerCertificate.Subject
+  $targetSubject = $target.SignerCertificate.Subject
+  if ([string]::IsNullOrWhiteSpace($selfSubject) -or ($selfSubject -ne $targetSubject)) {
+    Write-Error "Signer publisher mismatch"
     exit 4
   }
 }
 exit 0
 ''',
-      ], environment: {
-        'LONGYUN_VERIFY_TARGET': filePath,
-        'LONGYUN_VERIFY_SELF': Platform.resolvedExecutable,
-      });
+        ],
+        environment: {
+          'LONGYUN_VERIFY_TARGET': filePath,
+          'LONGYUN_VERIFY_SELF': Platform.resolvedExecutable,
+        },
+      ).timeout(const Duration(seconds: 20));
       if (result.exitCode != 0) {
         commonPrint.log(
           'Windows Authenticode check failed (${result.exitCode}): ${result.stderr}',

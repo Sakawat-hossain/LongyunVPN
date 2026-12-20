@@ -9,7 +9,7 @@ import 'package:rust_api/rust_api.dart';
 import 'application.dart';
 import 'common/common.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   // Capture uncaught framework/async errors to a persistent rolling log before
   // anything else runs, so field crashes leave a trace even on a hard exit.
@@ -23,7 +23,7 @@ Future<void> main() async {
       await RustLib.init();
     }
     final version = await system.version;
-    final container = await globalState.init(version);
+    final container = await globalState.init(version, launchArgs: args);
     HttpOverrides.global = LongyunHttpOverrides();
     runApp(
       UncontrolledProviderScope(

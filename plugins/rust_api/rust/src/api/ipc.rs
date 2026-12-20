@@ -273,8 +273,160 @@ fn clear_shutdown_fd() {
     }
 }
 
+#[cfg(unix)]
+fn verify_peer_credentials(stream: &LocalSocketStream) -> bool {
+    use std::os::unix::io::AsFd;
+    let LocalSocketStream::UdSocket(ref s) = stream;
+    let fd = s.as_fd();
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::fd::AsRawFd;
+        let mut ucred = libc::ucred {
+            pid: 0,
+            uid: u32::MAX,
+            gid: u32::MAX,
+        };
+        let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+        let rc = unsafe {
+            libc::getsockopt(
+                fd.as_raw_fd(),
+                libc::SOL_SOCKET,
+                libc::SO_PEERCRED,
+                (&mut ucred as *mut libc::ucred).cast(),
+                &mut len,
+            )
+        };
+        if rc != 0 {
+            return false;
+        }
+        let my_uid = unsafe { libc::geteuid() };
+        return ucred.uid == my_uid || ucred.uid == 0;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::fd::AsRawFd;
+        let mut euid: libc::uid_t = u32::MAX;
+        let mut egid: libc::gid_t = u32::MAX;
+        let rc = unsafe { libc::getpeereid(fd.as_raw_fd(), &mut euid, &mut egid) };
+        if rc != 0 {
+            return false;
+        }
+        let my_uid = unsafe { libc::geteuid() };
+        return euid == my_uid || euid == 0;
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        let _ = fd;
+        true
+    }
+}
+
+#[cfg(windows)]
+fn current_user_sid_string() -> Option<String> {
+    use std::ffi::c_void;
+
+    const TOKEN_QUERY: u32 = 0x0008;
+    const TOKEN_USER_CLASS: u32 = 1;
+
+    #[repr(C)]
+    struct SidAndAttributes {
+        sid: *mut c_void,
+        attributes: u32,
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentProcess() -> *mut c_void;
+        fn CloseHandle(handle: *mut c_void) -> i32;
+        fn LocalFree(mem: *mut c_void) -> *mut c_void;
+    }
+
+    #[link(name = "advapi32")]
+    extern "system" {
+        fn OpenProcessToken(
+            process_handle: *mut c_void,
+            desired_access: u32,
+            token_handle: *mut *mut c_void,
+        ) -> i32;
+        fn GetTokenInformation(
+            token_handle: *mut c_void,
+            token_information_class: u32,
+            token_information: *mut c_void,
+            token_information_length: u32,
+            return_length: *mut u32,
+        ) -> i32;
+        fn ConvertSidToStringSidW(sid: *mut c_void, string_sid: *mut *mut u16) -> i32;
+    }
+
+    unsafe {
+        let mut token: *mut c_void = std::ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
+            return None;
+        }
+        let mut needed: u32 = 0;
+        let _ = GetTokenInformation(token, TOKEN_USER_CLASS, std::ptr::null_mut(), 0, &mut needed);
+        if needed == 0 {
+            CloseHandle(token);
+            return None;
+        }
+        let mut buf = vec![0u8; needed as usize];
+        let ok = GetTokenInformation(
+            token,
+            TOKEN_USER_CLASS,
+            buf.as_mut_ptr().cast(),
+            needed,
+            &mut needed,
+        );
+        CloseHandle(token);
+        if ok == 0 {
+            return None;
+        }
+        let token_user = &*(buf.as_ptr().cast::<SidAndAttributes>());
+        let mut sid_ptr: *mut u16 = std::ptr::null_mut();
+        if ConvertSidToStringSidW(token_user.sid, &mut sid_ptr) == 0 || sid_ptr.is_null() {
+            return None;
+        }
+        let mut len = 0usize;
+        while *sid_ptr.add(len) != 0 {
+            len += 1;
+        }
+        let slice = std::slice::from_raw_parts(sid_ptr, len);
+        let sid_str = String::from_utf16_lossy(slice);
+        LocalFree(sid_ptr.cast());
+        Some(sid_str)
+    }
+}
+
+#[cfg(windows)]
+fn build_windows_pipe_sddl() -> String {
+    if let Some(sid) = current_user_sid_string() {
+        format!("D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;{sid})")
+    } else {
+        "D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;IU)".to_string()
+    }
+}
+
 fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>, gen: u64) {
     ipc_debug!("[IPC] io_loop[{gen}]: started");
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+        if let Some(parent) = Path::new(&name).parent() {
+            if !parent.as_os_str().is_empty() && !parent.exists() {
+                let _ = std::fs::DirBuilder::new()
+                    .recursive(true)
+                    .mode(0o700)
+                    .create(parent);
+            } else if parent
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("longyunvpn"))
+            {
+                let _ = std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
+            }
+        }
+    }
 
     let fs_name = match name.clone().to_fs_name::<GenericFilePath>() {
         Ok(n) => n,
@@ -288,7 +440,26 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>, gen: u64) {
         }
     };
 
-    let listener = match ListenerOptions::new().name(fs_name).create_sync() {
+    let mut listener_opts = ListenerOptions::new().name(fs_name);
+    #[cfg(unix)]
+    {
+        use interprocess::os::unix::local_socket::ListenerOptionsExt;
+        listener_opts = listener_opts.mode(0o600);
+    }
+    #[cfg(windows)]
+    {
+        use interprocess::os::windows::local_socket::ListenerOptionsExt;
+        use interprocess::os::windows::security_descriptor::SecurityDescriptor;
+        use widestring::U16CString;
+        let sddl = build_windows_pipe_sddl();
+        if let Ok(wide) = U16CString::from_str(&sddl) {
+            if let Ok(sd) = SecurityDescriptor::deserialize(&wide) {
+                listener_opts = listener_opts.security_descriptor(sd);
+            }
+        }
+    }
+
+    let listener = match listener_opts.create_sync() {
         Ok(l) => l,
         Err(e) => {
             ipc_debug!("[IPC] io_loop[{gen}]: bind error: {e}");
@@ -346,6 +517,12 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>, gen: u64) {
 
         if !RUNNING.load(Ordering::SeqCst) {
             break;
+        }
+
+        #[cfg(unix)]
+        if !verify_peer_credentials(&stream) {
+            ipc_debug!("[IPC] io_loop[{gen}]: rejected unauthorized peer");
+            continue;
         }
 
         if let Err(e) = stream.set_nonblocking(false) {
@@ -499,5 +676,23 @@ mod tests {
             .expect("stop_ipc_server timed out (possible STATE lock deadlock)");
         assert!(res.is_ok(), "unexpected error: {res:?}");
         assert!(!RUNNING.load(Ordering::SeqCst));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_pipe_sddl_deserializes_with_restrictive_dacl() {
+        use interprocess::os::windows::security_descriptor::SecurityDescriptor;
+        use widestring::U16CString;
+        let sddl = build_windows_pipe_sddl();
+        assert!(
+            sddl.starts_with("D:(A;;GA;;;SY)(A;;GA;;;BA)"),
+            "unexpected SDDL: {sddl}"
+        );
+        assert!(
+            !sddl.contains(";;;WD") && !sddl.contains(";;;AN") && !sddl.contains(";;;BG"),
+            "SDDL must not grant Everyone/Anonymous/Guest access: {sddl}"
+        );
+        let wide = U16CString::from_str(&sddl).expect("utf16 sddl");
+        SecurityDescriptor::deserialize(&wide).expect("SDDL must deserialize");
     }
 }

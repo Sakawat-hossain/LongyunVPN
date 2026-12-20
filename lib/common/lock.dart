@@ -1,4 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
@@ -6,6 +9,9 @@ import 'package:longyunvpn/enum/enum.dart';
 class SingleInstanceLock {
   static SingleInstanceLock? _instance;
   RandomAccessFile? _accessFile;
+  ServerSocket? _wakeupServer;
+  String? _wakeupFilePath;
+  String? _wakeupToken;
 
   SingleInstanceLock._internal();
 
@@ -14,30 +20,125 @@ class SingleInstanceLock {
     return _instance!;
   }
 
-  /// Takes the single-instance lock, retrying for a few seconds.
-  ///
-  /// An instance that is on its way out holds this lock until the process
-  /// actually dies, and exit is deliberately delayed by a few seconds to let
-  /// the core shut down. Relaunching inside that window — which is exactly what
-  /// happens after "Clear Data" restarts the app, or when a user reopens it
-  /// straight after quitting — used to fail on the first try and take the new
-  /// instance down silently, so the app appeared to open and immediately close.
-  /// Retrying covers the handover; a genuine second instance still gives up
-  /// once the window has passed.
-  Future<bool> acquire() async {
+  static String _wakeupPathForLock(String lockFilePath) {
+    if (lockFilePath.endsWith('.lock')) {
+      return '${lockFilePath.substring(0, lockFilePath.length - 5)}.wakeup';
+    }
+    return '$lockFilePath.wakeup';
+  }
+
+  static Future<bool> _tryWakeExistingInstance(String wakeupFilePath) async {
+    try {
+      final file = File(wakeupFilePath);
+      if (!file.existsSync()) return false;
+      final content = (await file.readAsString()).trim();
+      final sep = content.indexOf(':');
+      if (sep <= 0 || sep + 1 >= content.length) return false;
+      final port = int.tryParse(content.substring(0, sep));
+      final token = content.substring(sep + 1);
+      if (port == null || port <= 0 || port > 65535 || token.isEmpty) {
+        return false;
+      }
+      final socket = await Socket.connect(
+        InternetAddress.loopbackIPv4,
+        port,
+        timeout: const Duration(milliseconds: 500),
+      );
+      try {
+        socket.write('$token\n');
+        await socket.flush();
+        final reply = await utf8.decoder
+            .bind(socket)
+            .first
+            .timeout(const Duration(milliseconds: 500));
+        return reply.trim() == 'OK';
+      } finally {
+        await socket.close().catchError((_) {});
+        socket.destroy();
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _startWakeupServer(
+    String wakeupFilePath,
+    void Function()? onWakeup,
+  ) async {
+    if (onWakeup == null) return;
+    try {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final token = List.generate(
+        16,
+        (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ).join();
+      _wakeupServer = server;
+      _wakeupFilePath = wakeupFilePath;
+      _wakeupToken = token;
+
+      final file = File(wakeupFilePath);
+      await file.writeAsString('${server.port}:$token', flush: true);
+      if (!Platform.isWindows) {
+        await Process.run('chmod', ['0600', wakeupFilePath]).catchError(
+          (_) => ProcessResult(0, 1, '', ''),
+        );
+      }
+
+      server.listen(
+        (socket) async {
+          try {
+            final line = await utf8.decoder
+                .bind(socket)
+                .transform(const LineSplitter())
+                .first
+                .timeout(const Duration(milliseconds: 500));
+            if (line.trim() == _wakeupToken) {
+              socket.write('OK\n');
+              await socket.flush();
+              onWakeup();
+            }
+          } catch (_) {
+            // Ignore malformed or timed-out probes.
+          } finally {
+            await socket.close().catchError((_) {});
+            socket.destroy();
+          }
+        },
+        onError: (_) {},
+      );
+    } catch (e) {
+      commonPrint.log(
+        'single-instance wakeup server unavailable: $e',
+        logLevel: LogLevel.info,
+      );
+    }
+  }
+
+  /// Takes the single-instance lock, retrying for a few seconds during clean
+  /// restart handovers while waking up any live primary instance immediately.
+  Future<bool> acquire({
+    void Function()? onWakeup,
+    String? lockFilePathOverride,
+  }) async {
+    final lockFilePath = lockFilePathOverride ?? await appPath.lockFilePath;
+    final wakeupFilePath = _wakeupPathForLock(lockFilePath);
     final deadline = DateTime.now().add(const Duration(seconds: 6));
     var attempt = 0;
     while (true) {
+      RandomAccessFile? candidateFile;
       try {
-        final lockFilePath = await appPath.lockFilePath;
         final lockFile = File(lockFilePath);
-        await lockFile.create();
-        _accessFile = await lockFile.open(mode: FileMode.write);
-        await _accessFile?.lock();
+        await lockFile.create(recursive: true);
+        candidateFile = await lockFile.open(mode: FileMode.write);
+        await candidateFile.lock();
+        _accessFile = candidateFile;
+        await _startWakeupServer(wakeupFilePath, onWakeup);
         return true;
       } catch (e) {
-        await _accessFile?.close().catchError((_) {});
-        _accessFile = null;
+        await candidateFile?.close().catchError((_) {});
+        if (attempt == 0 && await _tryWakeExistingInstance(wakeupFilePath)) {
+          return false;
+        }
         if (DateTime.now().isAfter(deadline)) {
           commonPrint.log(
             'single-instance lock unavailable after ${attempt + 1} attempts: $e',
@@ -49,6 +150,25 @@ class SingleInstanceLock {
         await Future.delayed(const Duration(milliseconds: 250));
       }
     }
+  }
+
+  Future<void> release() async {
+    final server = _wakeupServer;
+    _wakeupServer = null;
+    if (server != null) {
+      await server.close().catchError((_) => server);
+    }
+    final wakeupPath = _wakeupFilePath;
+    _wakeupFilePath = null;
+    _wakeupToken = null;
+    if (wakeupPath != null) {
+      await File(wakeupPath).safeDelete();
+    }
+    final file = _accessFile;
+    _accessFile = null;
+    if (file == null) return;
+    await file.unlock().catchError((_) => file);
+    await file.close().catchError((_) {});
   }
 }
 

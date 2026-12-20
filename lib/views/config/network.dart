@@ -112,7 +112,11 @@ class SystemProxyItem extends ConsumerWidget {
 
     return ListItem.switchItem(
       title: Text(appLocalizations.systemProxy),
-      subtitle: Text(appLocalizations.systemProxyDesc),
+      subtitle: Text(
+        system.isDesktop
+            ? appLocalizations.systemProxyDescDesktop
+            : appLocalizations.systemProxyDesc,
+      ),
       delegate: SwitchDelegate(
         value: systemProxy,
         onChanged: (bool value) async {
@@ -241,6 +245,13 @@ class BypassDomainItem extends ConsumerWidget {
           title: appLocalizations.bypassDomain,
           items: bypassDomain,
           titleBuilder: (item) => Text(item),
+          validator: (value) {
+            final trimmed = value?.trim() ?? '';
+            if (trimmed.isEmpty || RegExp(r'\s').hasMatch(trimmed)) {
+              return appLocalizations.invalidFormatTip;
+            }
+            return null;
+          },
         ),
         onChanged: (items) {
           ref
@@ -342,6 +353,10 @@ class RouteAddressItem extends ConsumerWidget {
           title: appLocalizations.routeAddress,
           items: routeAddress,
           titleBuilder: (item) => Text(item),
+          validator: (value) =>
+              value != null && isValidCidr(value)
+              ? null
+              : appLocalizations.invalidFormatTip,
         ),
         onChanged: (items) {
           ref
@@ -355,28 +370,42 @@ class RouteAddressItem extends ConsumerWidget {
   }
 }
 
-class NetworkListView extends StatelessWidget {
+class NetworkListView extends ConsumerWidget {
   const NetworkListView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
+    final vpnEnabled = ref.watch(
+      vpnSettingProvider.select((state) => state.enable),
+    );
     return generateListView([
       if (system.isAndroid) const VPNItem(),
       if (system.isAndroid)
         ...generateSection(
           title: 'VPN',
           items: [
-            const VpnSystemProxyItem(),
-            const BypassDomainItem(),
-            const AllowBypassItem(),
-            const DNSHijackingItem(),
+            DisabledMask(
+              status: !vpnEnabled,
+              child: const Column(
+                children: [
+                  VpnSystemProxyItem(),
+                  BypassDomainItem(),
+                  AllowBypassItem(),
+                  DNSHijackingItem(),
+                ],
+              ),
+            ),
           ],
         ),
       if (system.isDesktop)
         ...generateSection(
           title: appLocalizations.system,
-          items: [const BypassDomainItem()],
+          items: [
+            const TUNItem(),
+            const SystemProxyItem(),
+            const BypassDomainItem(),
+          ],
         ),
       ...generateSection(
         title: appLocalizations.options,

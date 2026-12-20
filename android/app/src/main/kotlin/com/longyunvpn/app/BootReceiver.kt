@@ -94,7 +94,7 @@ class BootReceiver : BroadcastReceiver() {
         )
 
         val profileName = try {
-            GlobalState.application.sharedState.currentProfileName
+            GlobalState.application.sharedState.currentProfileName.ifBlank { "LongyunVPN" }
         } catch (_: Exception) {
             "LongyunVPN"
         }

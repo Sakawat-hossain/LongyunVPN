@@ -96,6 +96,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
   void didUpdateWidget(covariant oldWidget) {
     super.didUpdateWidget(oldWidget);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final content = widget.content;
       if (content != null && oldWidget.content != content) {
         _controller.text = content;
@@ -109,6 +110,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     _toolbarController.hide(context);
     _findController.dispose();
     _controller.dispose();
+    _titleController.dispose();
     _focusNode.dispose();
     super.dispose();
   }

@@ -6,13 +6,12 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"strconv"
+	"path/filepath"
 )
 
 func dial(arg string) (io.ReadWriteCloser, error) {
-	_, err := strconv.Atoi(arg)
-	if err != nil {
-		return net.Dial("unix", arg)
+	if arg == "" || !filepath.IsAbs(arg) {
+		return nil, fmt.Errorf("invalid unix socket path: %q", arg)
 	}
-	return net.Dial("tcp", fmt.Sprintf("127.0.0.1:%s", arg))
+	return net.Dial("unix", arg)
 }

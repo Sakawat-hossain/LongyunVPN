@@ -177,9 +177,12 @@ class DonutChartPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final strokeWidth = 10.0.ap;
     final radius = min(size.width / 2, size.height / 2) - strokeWidth / 2;
+    if (radius <= 0 || strokeWidth <= 0) return;
 
-    final gapAngle = 2 * asin(strokeWidth * 1 / (2 * radius)) * 1.2;
-    final availableAngle = 2 * pi - (data.length * gapAngle);
+    final sinArg = (strokeWidth / (2 * radius)).clamp(-1.0, 1.0);
+    final gapAngle = 2 * asin(sinArg) * 1.2;
+    final availableAngle = max(0.0, 2 * pi - (data.length * gapAngle));
+    if (availableAngle <= 0) return;
     final totalInv = 1.0 / total;
 
     double startAngle = -pi / 2 + gapAngle / 2;

@@ -335,7 +335,7 @@ abstract class AppLocalizations {
   /// No description provided for @allowLan.
   ///
   /// In en, this message translates to:
-  /// **'AllowLan'**
+  /// **'Allow LAN'**
   String get allowLan;
 
   /// No description provided for @allowLanDesc.
@@ -383,7 +383,7 @@ abstract class AppLocalizations {
   /// No description provided for @silentLaunch.
   ///
   /// In en, this message translates to:
-  /// **'SilentLaunch'**
+  /// **'Silent Launch'**
   String get silentLaunch;
 
   /// No description provided for @silentLaunchDesc.
@@ -395,13 +395,13 @@ abstract class AppLocalizations {
   /// No description provided for @autoRun.
   ///
   /// In en, this message translates to:
-  /// **'AutoRun'**
+  /// **'Auto Run'**
   String get autoRun;
 
   /// No description provided for @autoRunDesc.
   ///
   /// In en, this message translates to:
-  /// **'Auto run when the application is opened'**
+  /// **'Automatically connect when the application opens'**
   String get autoRunDesc;
 
   /// No description provided for @logcat.
@@ -431,7 +431,7 @@ abstract class AppLocalizations {
   /// No description provided for @accessControl.
   ///
   /// In en, this message translates to:
-  /// **'AccessControl'**
+  /// **'Access Control'**
   String get accessControl;
 
   /// No description provided for @accessControlDesc.
@@ -695,7 +695,7 @@ abstract class AppLocalizations {
   /// No description provided for @proxyPort.
   ///
   /// In en, this message translates to:
-  /// **'ProxyPort'**
+  /// **'Proxy Port'**
   String get proxyPort;
 
   /// No description provided for @port.
@@ -785,7 +785,7 @@ abstract class AppLocalizations {
   /// No description provided for @tip.
   ///
   /// In en, this message translates to:
-  /// **'tip'**
+  /// **'Tip'**
   String get tip;
 
   /// No description provided for @account.
@@ -1415,7 +1415,7 @@ abstract class AppLocalizations {
   /// No description provided for @overrideDnsDesc.
   ///
   /// In en, this message translates to:
-  /// **'Turning it on will override the DNS options in the profile'**
+  /// **'Override profile DNS settings with the options below'**
   String get overrideDnsDesc;
 
   /// No description provided for @status.
@@ -2249,7 +2249,7 @@ abstract class AppLocalizations {
   /// No description provided for @portTip.
   ///
   /// In en, this message translates to:
-  /// **'{label} must be between 1024 and 49151'**
+  /// **'{label} must be between 1024 and 65535'**
   String portTip(Object label);
 
   /// No description provided for @portConflictTip.
@@ -2429,7 +2429,7 @@ abstract class AppLocalizations {
   /// No description provided for @appendSystemDnsTip.
   ///
   /// In en, this message translates to:
-  /// **'Forcefully append system DNS to the configuration'**
+  /// **'Append the device\'s system DNS servers alongside configured DNS'**
   String get appendSystemDnsTip;
 
   /// No description provided for @editRule.
@@ -5411,14 +5411,50 @@ abstract class AppLocalizations {
   /// No description provided for @countdownHours.
   ///
   /// In en, this message translates to:
-  /// **'HOURS'**
+  /// **'HRS'**
   String get countdownHours;
 
   /// No description provided for @countdownMinutes.
   ///
   /// In en, this message translates to:
-  /// **'MINUTES'**
+  /// **'MIN'**
   String get countdownMinutes;
+
+  /// No description provided for @countdownSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'SEC'**
+  String get countdownSeconds;
+
+  /// No description provided for @vpnDisclosureBodyDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'LongyunVPN creates an encrypted proxy or TUN tunnel on your computer for private and secure internet connectivity. We do not log your browsing activity or redirect traffic for advertising. Account email and subscription metadata are processed only to authenticate your account and deliver service.'**
+  String get vpnDisclosureBodyDesktop;
+
+  /// No description provided for @systemProxyDescDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure the OS system proxy to route traffic through LongyunVPN'**
+  String get systemProxyDescDesktop;
+
+  /// No description provided for @systemProxyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to enable system proxy'**
+  String get systemProxyFailed;
+
+  /// No description provided for @invalidFormatTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid format'**
+  String get invalidFormatTip;
+
+  /// No description provided for @loopbackToolMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Loopback utility not found'**
+  String get loopbackToolMissing;
 }
 
 class _AppLocalizationsDelegate

@@ -36,6 +36,7 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
   String? _configError;
 
   bool _isSendingCode = false;
+  bool _submitting = false;
   String? _sendCodeError;
   int _cooldownSeconds = 0;
   Timer? _cooldownTimer;
@@ -125,6 +126,7 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
   }
 
   Future<void> _handleSendCode() async {
+    if (_isSendingCode || _cooldownSeconds > 0) return;
     final emailError = _validateEmail(_emailController.text);
     if (emailError != null) {
       setState(() => _sendCodeError = emailError);
@@ -168,6 +170,10 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
     setState(() => _cooldownSeconds = 60);
     _cooldownTimer?.cancel();
     _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
       if (_cooldownSeconds <= 1) {
         timer.cancel();
         setState(() => _cooldownSeconds = 0);
@@ -178,6 +184,7 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
   }
 
   Future<void> _handleSignUp() async {
+    if (_submitting || ref.read(authProvider).isLoading) return;
     setState(() => _submitError = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (!_agreedToPolicies) {
@@ -187,29 +194,36 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
       return;
     }
 
-    String? captchaToken;
-    var captchaField = 'recaptcha_data';
-    if (_config?.isCaptcha == true) {
-      captchaField = _config!.captchaRequestField;
-      captchaToken = await showCaptchaChallengeDialog(
-        context,
-        config: _config!,
-      );
-      if (captchaToken == null || !mounted) return;
-    }
-
-    // On success, AuthGate reacts to the auth state change and swaps to
-    // HomePage automatically — no navigation needed here.
-    await ref
-        .read(authProvider.notifier)
-        .register(
-          _emailController.text.trim(),
-          _passwordController.text,
-          emailCode: _emailCodeController.text.trim(),
-          inviteCode: _inviteCodeController.text.trim(),
-          captchaField: captchaField,
-          captchaToken: captchaToken,
+    _submitting = true;
+    try {
+      String? captchaToken;
+      var captchaField = 'recaptcha_data';
+      if (_config?.isCaptcha == true) {
+        captchaField = _config!.captchaRequestField;
+        captchaToken = await showCaptchaChallengeDialog(
+          context,
+          config: _config!,
         );
+        if (captchaToken == null || !mounted) return;
+      }
+
+      // On success, AuthGate reacts to the auth state change and swaps to
+      // HomePage automatically — no navigation needed here.
+      await ref
+          .read(authProvider.notifier)
+          .register(
+            _emailController.text.trim(),
+            _passwordController.text,
+            emailCode: _emailCodeController.text.trim(),
+            inviteCode: _inviteCodeController.text.trim(),
+            captchaField: captchaField,
+            captchaToken: captchaToken,
+          );
+    } finally {
+      if (mounted) {
+        _submitting = false;
+      }
+    }
   }
 
   @override

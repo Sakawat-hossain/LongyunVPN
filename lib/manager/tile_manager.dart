@@ -35,7 +35,7 @@ class _TileContainerState extends ConsumerState<TileManager> with TileListener {
 
   @override
   Future<void> onStop() async {
-    if (!isStart) {
+    if (!isStart && !ref.read(isConnectingProvider)) {
       return;
     }
     ref.read(setupActionProvider.notifier).updateStatus(false);

@@ -256,12 +256,21 @@ class AboutView extends StatelessWidget {
 }
 
 /// Update check and community links, rendered at the bottom of Tools or inside [AboutView].
-class AboutLinks extends StatelessWidget {
+class AboutLinks extends StatefulWidget {
   final bool showLeadingIcons;
 
   const AboutLinks({super.key, this.showLeadingIcons = false});
 
+  @override
+  State<AboutLinks> createState() => _AboutLinksState();
+}
+
+class _AboutLinksState extends State<AboutLinks> {
+  bool _checkingUpdate = false;
+
   Future<void> _checkUpdate(BuildContext context) async {
+    if (_checkingUpdate) return;
+    setState(() => _checkingUpdate = true);
     final l = context.appLocalizations;
     try {
       final data = await request.checkForUpdate();
@@ -270,32 +279,24 @@ class AboutLinks extends StatelessWidget {
           .checkUpdateResultHandle(data: data, isUser: true);
     } catch (e) {
       // A check that could not be made is not the same as being up to date.
-      // Routing the failure through checkUpdateResultHandle's null branch told
-      // people on an old build they had the newest one, which is how a release
-      // can sit unnoticed.
       globalState.showMessage(
         title: l.checkUpdate,
         message: TextSpan(text: '${l.checkUpdateFailed}\n$e'),
+        cancelable: false,
       );
+    } finally {
+      if (mounted) {
+        setState(() => _checkingUpdate = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
+    final showLeadingIcons = widget.showLeadingIcons;
     // Everywhere except iOS, which has no sideload path and so nothing it could
     // do with an update it found.
-    //
-    // This used to hide on Android too, on the reasoning that mobile updates
-    // come from Play. The app is not on Play - it ships APKs from GitHub
-    // Releases, the manifest carries REQUEST_INSTALL_PACKAGES, the updater
-    // already picks the APK matching the device's ABI, and the automatic check
-    // has been running on Android all along. Only this button was missing, so
-    // an Android user could never ask the question themselves.
-    //
-    // It matters more than a convenience: a manual check passes isUser, which
-    // is what bypasses "Skip this version". Without it, an Android user who
-    // skipped a release could never be offered it again.
     final showUpdate =
         !Platform.isIOS && !(Platform.isAndroid && isPlayStoreDistribution);
     return Column(
@@ -308,10 +309,16 @@ class AboutLinks extends StatelessWidget {
                 ? const Icon(Icons.update_rounded, size: 21)
                 : null,
             title: Text(appLocalizations.checkUpdate),
-            trailing: Icon(
-              showLeadingIcons ? Icons.chevron_right : Icons.update,
-            ),
-            onTap: () => _checkUpdate(context),
+            trailing: _checkingUpdate
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    showLeadingIcons ? Icons.chevron_right : Icons.update,
+                  ),
+            onTap: _checkingUpdate ? null : () => _checkUpdate(context),
           ),
           const Divider(height: 0),
         ],

@@ -17,7 +17,7 @@ object ServiceState {
 
     suspend fun handleToggleAction() = machine.handleToggleAction()
 
-    suspend fun handleStartAction() = machine.handleStartAction()
+    suspend fun handleStartAction(forceVpn: Boolean = false) = machine.handleStartAction(forceVpn)
 
     suspend fun handleStopAction() = machine.handleStopAction()
 
@@ -25,7 +25,7 @@ object ServiceState {
 
     suspend fun refresh(): Long = machine.refresh()
 
-    fun requestStart(): Deferred<Boolean> = machine.requestStart()
+    fun requestStart(forceVpn: Boolean = false): Deferred<Boolean> = machine.requestStart(forceVpn)
 
     fun requestStop(): Deferred<Boolean> = machine.requestStop()
 

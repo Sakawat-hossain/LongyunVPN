@@ -29,7 +29,7 @@ class GlobalState {
   Function? updateCurrentDelayDebounce;
   late Measure measure;
   late CommonTheme theme;
-  late Color accentColor;
+  Color accentColor = const Color(defaultPrimaryColor);
   late ProviderContainer container;
 
   /// The app-root [ProviderContainer], for **out-of-widget code only** —
@@ -48,6 +48,9 @@ class GlobalState {
   String? lastConfigMd5;
   VpnState? lastVpnState;
   bool isAttach = false;
+  bool _deferredAutoUpdateCheckPending = false;
+  bool _posixSignalHandlersInstalled = false;
+  bool launchedFromAutostart = false;
 
   GlobalState._internal();
 
@@ -56,7 +59,11 @@ class GlobalState {
     return _instance!;
   }
 
-  Future<ProviderContainer> init(int version) async {
+  Future<ProviderContainer> init(
+    int version, {
+    List<String> launchArgs = const [],
+  }) async {
+    launchedFromAutostart = launchArgs.contains(kSilentLaunchArg);
     coreSHA256 = const String.fromEnvironment('CORE_SHA256');
     isPre = const String.fromEnvironment('APP_ENV') != 'stable';
     await _initDynamicColor();
@@ -310,11 +317,13 @@ class GlobalState {
   }
 
   Future<void> _initApp() async {
+    final previousOnError = FlutterError.onError;
     FlutterError.onError = (details) {
       commonPrint.log(
         'exception: ${details.exception} stack: ${details.stack}',
         logLevel: LogLevel.warning,
       );
+      previousOnError?.call(details);
     };
     container.read(systemActionProvider.notifier).updateTray();
     // From a translocated copy this would register a login item at a path
@@ -322,8 +331,12 @@ class GlobalState {
     if (!system.isTranslocated) {
       autoLaunch?.updateStatus(container.read(appSettingProvider).autoLaunch);
     }
-    if (!container.read(appSettingProvider).silentLaunch ||
-        system.isTranslocated) {
+    final shouldStartHidden =
+        system.isDesktop &&
+        container.read(appSettingProvider).silentLaunch &&
+        launchedFromAutostart &&
+        !system.isTranslocated;
+    if (!shouldStartHidden) {
       window?.show();
     } else {
       window?.hide();
@@ -331,19 +344,63 @@ class GlobalState {
     await _handleFailedPreference();
     await _handlerDisclaimer();
     await _warnIfTranslocated();
+    _installPosixSignalHandlers();
+    if (system.isMacOS && !container.read(isStartProvider)) {
+      final savedDnsMap = await preferences.getMacosOriginDnsMap();
+      final legacyDns = await preferences.getMacosOriginDns();
+      if (savedDnsMap.isNotEmpty || legacyDns != null) {
+        unawaited(macOS?.updateDns(true));
+      }
+    }
     await container.read(coreActionProvider.notifier).connectCore();
-    await container.read(coreActionProvider.notifier).initCore();
-    await container.read(setupActionProvider.notifier).initStatus();
+    if (container.read(coreStatusProvider) == CoreStatus.connected) {
+      await container.read(coreActionProvider.notifier).initCore();
+      await container.read(setupActionProvider.notifier).initStatus();
+    }
     container.read(initProvider.notifier).value = true;
     container.read(profilesActionProvider.notifier).autoUpdateProfiles();
-    container.read(commonActionProvider.notifier).autoCheckUpdate();
+    unawaited(
+      container
+          .read(commonActionProvider.notifier)
+          .cleanStaleUpdateArtifacts(),
+    );
+    final launchedHidden = shouldStartHidden;
+    if (launchedHidden) {
+      _deferredAutoUpdateCheckPending = true;
+    } else {
+      container.read(commonActionProvider.notifier).autoCheckUpdate();
+    }
     permissions.check();
+  }
+
+  void triggerDeferredAutoUpdateCheck() {
+    if (!_deferredAutoUpdateCheckPending) return;
+    _deferredAutoUpdateCheckPending = false;
+    container.read(commonActionProvider.notifier).autoCheckUpdate();
+  }
+
+  void _installPosixSignalHandlers() {
+    if (_posixSignalHandlersInstalled ||
+        (!Platform.isLinux && !Platform.isMacOS)) {
+      return;
+    }
+    _posixSignalHandlersInstalled = true;
+    for (final signal in [ProcessSignal.sigterm, ProcessSignal.sigint]) {
+      try {
+        signal.watch().listen((_) {
+          unawaited(container.read(systemActionProvider.notifier).handleExit(true));
+        });
+      } catch (_) {
+        // Signal watching may be unsupported in embedded test runners.
+      }
+    }
   }
 
   // Asked on every launch until the app is moved: nothing else explains why
   // TUN fails to authorise, or why launch at startup forgets itself.
   Future<void> _warnIfTranslocated() async {
     if (!system.isTranslocated) return;
+    await window?.show();
     final quit = await showMessage(
       title: currentAppLocalizations.appTranslocatedTitle,
       message: TextSpan(text: currentAppLocalizations.appTranslocatedMessage),
@@ -358,6 +415,7 @@ class GlobalState {
 
   Future<void> _handleFailedPreference() async {
     if (await preferences.isInit) return;
+    await window?.show();
     final res = await showMessage(
       title: currentAppLocalizations.tip,
       message: TextSpan(text: currentAppLocalizations.cacheCorrupt),
@@ -441,7 +499,9 @@ class GlobalState {
                                       borderRadius: BorderRadius.circular(14),
                                     ),
                                     child: Text(
-                                      l.vpnDisclosureBody,
+                                      system.isAndroid
+                                          ? l.vpnDisclosureBody
+                                          : l.vpnDisclosureBodyDesktop,
                                       textAlign: TextAlign.justify,
                                       style: theme.textTheme.bodyMedium
                                           ?.copyWith(
@@ -563,9 +623,11 @@ class GlobalState {
     )) {
       return;
     }
+    await window?.show();
     final isDisclaimerAccepted = await showDisclaimer();
     if (!isDisclaimerAccepted) {
       await container.read(systemActionProvider.notifier).handleExit();
+      return;
     }
     container
         .read(appSettingProvider.notifier)

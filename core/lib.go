@@ -8,11 +8,11 @@ package main
 import "C"
 
 import (
-	"context"
 	"core/platform"
 	t "core/tun"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/metacubex/mihomo/component/dialer"
 	"github.com/metacubex/mihomo/component/process"
 	"github.com/metacubex/mihomo/component/resolver"
@@ -20,76 +20,118 @@ import (
 	"github.com/metacubex/mihomo/dns"
 	"github.com/metacubex/mihomo/listener/sing_tun"
 	"github.com/metacubex/mihomo/log"
-	"golang.org/x/sync/semaphore"
 	"net"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"unsafe"
 )
 
 var (
-	eventListener   unsafe.Pointer
-	eventListenerMu sync.RWMutex
+	eventListener    unsafe.Pointer
+	eventListenerMu  sync.RWMutex
+	activeTun        atomic.Pointer[TunHandler]
+	hooksInitOnce    sync.Once
+	errProtectFailed = errors.New("vpn protect failed")
 )
 
 type TunHandler struct {
 	listener *sing_tun.Listener
 	callback unsafe.Pointer
+	closed   atomic.Bool
+	mu       sync.RWMutex
+}
 
-	limit *semaphore.Weighted
+func ensureHooksInstalled() {
+	hooksInitOnce.Do(func() {
+		dialer.DefaultSocketHook = func(network, address string, conn syscall.RawConn) error {
+			if platform.ShouldBlockConnection() {
+				return errBlocked
+			}
+			th := activeTun.Load()
+			if th == nil {
+				return nil
+			}
+			var protectErr error
+			ctrlErr := conn.Control(func(fd uintptr) {
+				if !th.handleProtect(int(fd)) {
+					protectErr = errProtectFailed
+				}
+			})
+			if ctrlErr != nil {
+				return ctrlErr
+			}
+			return protectErr
+		}
+		process.DefaultPackageNameResolver = func(metadata *constant.Metadata) (string, error) {
+			th := activeTun.Load()
+			if th == nil {
+				return "", nil
+			}
+			src, dst := metadata.RawSrcAddr, metadata.RawDstAddr
+			if src == nil || dst == nil {
+				return "", process.ErrInvalidNetwork
+			}
+			return th.handleResolveProcess(src, dst), nil
+		}
+	})
 }
 
 func (th *TunHandler) start(fd int, stack, address, dns string) bool {
 	runLock.Lock()
 	defer runLock.Unlock()
-	_ = th.limit.Acquire(context.TODO(), 4)
-	defer th.limit.Release(4)
-	th.initHook()
+	ensureHooksInstalled()
+	activeTun.Store(th)
 	tunListener := t.Start(fd, stack, address, dns, activeTunnel)
 	if tunListener != nil {
 		log.Infoln("TUN address: %v", tunListener.Address())
+		th.mu.Lock()
 		th.listener = tunListener
+		th.mu.Unlock()
 		return true
 	}
-	th.clear()
+	activeTun.CompareAndSwap(th, nil)
+	th.close()
 	return false
 }
 
 func (th *TunHandler) close() {
-	_ = th.limit.Acquire(context.TODO(), 4)
-	defer th.limit.Release(4)
-	th.clear()
-}
+	th.closed.Store(true)
+	activeTun.CompareAndSwap(th, nil)
 
-func (th *TunHandler) clear() {
-	th.removeHook()
-	if th.listener != nil {
-		_ = th.listener.Close()
+	// Close the listener BEFORE acquiring th.mu.Lock() so any in-flight
+	// dialer blocked on network I/O unblocks immediately instead of deadlocking.
+	th.mu.RLock()
+	listener := th.listener
+	th.mu.RUnlock()
+	if listener != nil {
+		_ = listener.Close()
 	}
-	if th.callback != nil {
-		releaseObject(th.callback)
-	}
+
+	th.mu.Lock()
+	cb := th.callback
 	th.callback = nil
 	th.listener = nil
+	th.mu.Unlock()
+	if cb != nil {
+		releaseObject(cb)
+	}
 }
 
-func (th *TunHandler) handleProtect(fd int) {
-	_ = th.limit.Acquire(context.Background(), 1)
-	defer th.limit.Release(1)
-
-	if th.listener == nil {
-		return
+func (th *TunHandler) handleProtect(fd int) bool {
+	th.mu.RLock()
+	defer th.mu.RUnlock()
+	if th.closed.Load() || th.callback == nil {
+		return false
 	}
-
-	protect(th.callback, fd)
+	return protect(th.callback, fd)
 }
 
 func (th *TunHandler) handleResolveProcess(source, target net.Addr) string {
-	_ = th.limit.Acquire(context.Background(), 1)
-	defer th.limit.Release(1)
-
-	if th.listener == nil {
+	th.mu.RLock()
+	defer th.mu.RUnlock()
+	if th.closed.Load() || th.listener == nil || th.callback == nil {
 		return ""
 	}
 	var protocol int
@@ -100,33 +142,10 @@ func (th *TunHandler) handleResolveProcess(source, target net.Addr) string {
 	case "tcp", "tcp4", "tcp6":
 		protocol = syscall.IPPROTO_TCP
 	}
-	if version < 29 {
+	if version.Load() < 29 {
 		uid = platform.QuerySocketUidFromProcFs(source, target)
 	}
 	return resolveProcess(th.callback, protocol, source.String(), target.String(), uid)
-}
-
-func (th *TunHandler) initHook() {
-	dialer.DefaultSocketHook = func(network, address string, conn syscall.RawConn) error {
-		if platform.ShouldBlockConnection() {
-			return errBlocked
-		}
-		return conn.Control(func(fd uintptr) {
-			th.handleProtect(int(fd))
-		})
-	}
-	process.DefaultPackageNameResolver = func(metadata *constant.Metadata) (string, error) {
-		src, dst := metadata.RawSrcAddr, metadata.RawDstAddr
-		if src == nil || dst == nil {
-			return "", process.ErrInvalidNetwork
-		}
-		return th.handleResolveProcess(src, dst), nil
-	}
-}
-
-func (th *TunHandler) removeHook() {
-	dialer.DefaultSocketHook = nil
-	process.DefaultPackageNameResolver = nil
 }
 
 var (
@@ -152,7 +171,6 @@ func handleStartTun(callback unsafe.Pointer, fd int, stack, address, dns string)
 	if fd > 0 {
 		tunHandler = &TunHandler{
 			callback: callback,
-			limit:    semaphore.NewWeighted(4),
 		}
 		if !tunHandler.start(fd, stack, address, dns) {
 			tunHandler = nil
@@ -189,6 +207,10 @@ func (result ActionResult) send() {
 	data, err := result.Json()
 	if err != nil {
 		logError("ActionResult marshal error: method=%s id=%s err=%v", result.Method, result.Id, err)
+		fallback := fmt.Sprintf(`{"id":%q,"method":%q,"code":-1,"data":"marshal error"}`, result.Id, result.Method)
+		if result.callback != nil {
+			invokeResult(result.callback, fallback)
+		}
 		return
 	}
 	if result.callback != nil {
@@ -209,6 +231,15 @@ func nextHandle(action *Action, result ActionResult) bool {
 
 //export invokeAction
 func invokeAction(callback unsafe.Pointer, paramsChar *C.char) {
+	defer func() {
+		if r := recover(); r != nil {
+			logError("panic in invokeAction: %v", r)
+			if callback != nil {
+				invokeResult(callback, fmt.Sprintf(`{"code":-1,"data":"internal panic: %v"}`, r))
+				releaseObject(callback)
+			}
+		}
+	}()
 	params := takeCString(paramsChar)
 	var action = &Action{}
 	err := json.Unmarshal([]byte(params), action)
@@ -228,7 +259,13 @@ func invokeAction(callback unsafe.Pointer, paramsChar *C.char) {
 }
 
 //export startTUN
-func startTUN(callback unsafe.Pointer, fd C.int, stackChar, addressChar, dnsChar *C.char) bool {
+func startTUN(callback unsafe.Pointer, fd C.int, stackChar, addressChar, dnsChar *C.char) (started bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			logError("panic in startTUN: %v", r)
+			started = false
+		}
+	}()
 	ok := handleStartTun(callback, int(fd), takeCString(stackChar), takeCString(addressChar), takeCString(dnsChar))
 	if !ok {
 		return false
@@ -265,6 +302,11 @@ func quickSetup(callback unsafe.Pointer, initParamsChar *C.char, setupParamsChar
 
 //export setEventListener
 func setEventListener(listener unsafe.Pointer) {
+	defer func() {
+		if r := recover(); r != nil {
+			logError("panic in setEventListener: %v", r)
+		}
+	}()
 	eventListenerMu.Lock()
 	prev := eventListener
 	eventListener = listener
@@ -275,15 +317,25 @@ func setEventListener(listener unsafe.Pointer) {
 }
 
 //export getTotalTraffic
-func getTotalTraffic(onlyStatisticsProxy bool) *C.char {
+func getTotalTraffic(onlyStatisticsProxy bool) (res *C.char) {
+	defer func() {
+		if r := recover(); r != nil {
+			logError("panic in getTotalTraffic: %v", r)
+			res = C.CString("{}")
+		}
+	}()
 	// Ownership transfers to the caller, which frees it via scoped_string.
-	// Freeing here released the buffer before the JNI bridge had copied it,
-	// so every poll read memory Go had already handed back.
 	return C.CString(handleGetTotalTraffic(onlyStatisticsProxy))
 }
 
 //export getTraffic
-func getTraffic(onlyStatisticsProxy bool) *C.char {
+func getTraffic(onlyStatisticsProxy bool) (res *C.char) {
+	defer func() {
+		if r := recover(); r != nil {
+			logError("panic in getTraffic: %v", r)
+			res = C.CString("{}")
+		}
+	}()
 	// See getTotalTraffic: the caller owns and frees this string.
 	return C.CString(handleGetTraffic(onlyStatisticsProxy))
 }
@@ -304,6 +356,11 @@ func sendMessage(message Message) {
 
 //export stopTun
 func stopTun() {
+	defer func() {
+		if r := recover(); r != nil {
+			logError("panic in stopTun: %v", r)
+		}
+	}()
 	handleStopTun()
 	if isRunning.Load() {
 		handleStopListener()
@@ -312,15 +369,30 @@ func stopTun() {
 
 //export suspend
 func suspend(suspended bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			logError("panic in suspend: %v", r)
+		}
+	}()
 	handleSuspend(suspended)
 }
 
 //export forceGC
 func forceGC() {
+	defer func() {
+		if r := recover(); r != nil {
+			logError("panic in forceGC: %v", r)
+		}
+	}()
 	handleForceGC()
 }
 
 //export updateDns
 func updateDns(s *C.char) {
+	defer func() {
+		if r := recover(); r != nil {
+			logError("panic in updateDns: %v", r)
+		}
+	}()
 	handleUpdateDns(takeCString(s))
 }

@@ -1,5 +1,5 @@
 display_name: LongyunVPN
-package_name: LongyunVPN
+package_name: longyunvpn
 maintainer:
   name: Sakawat Hossain
   email: sakawathossain2000@gmail.com
@@ -11,8 +11,8 @@ essential: false
 icon: ./assets/images/icon.png
 
 dependencies:
-  - libayatana-appindicator3-dev
-  - libkeybinder-3.0-dev
+  - libayatana-appindicator3-1
+  - libkeybinder-3.0-0
   # flutter_secure_storage_linux links libsecret; without it the app fails to
   # start on a clean system instead of just losing saved credentials.
   - libsecret-1-0

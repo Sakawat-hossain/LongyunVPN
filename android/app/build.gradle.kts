@@ -59,17 +59,23 @@ android {
         // com.follow.clash → com.longyunvpn.app migration the Kotlin namespace
         // matches this id.
         applicationId = applicationIdBase
-        minSdk = flutter.minSdkVersion
+        minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        // LongyunVPN ships a plain semantic version (e.g. 1.0.1) with no Flutter
-        // build suffix, matching the desktop build. Keep versionName identical
-        // and derive a monotonic Android versionCode from it (1.0.1 -> 10001).
+        // LongyunVPN ships a plain semantic version (e.g. 1.6.5) with optional +build.
+        // Strip pre-release/build suffixes before numeric parsing and use wider
+        // multipliers so minor/patch >= 100 never collide and versionCode stays
+        // strictly above prior Play (10605) and direct (11602) builds.
         versionName = flutter.versionName
-        versionCode = flutter.versionName.split(".").let { parts ->
-            (parts.getOrNull(0)?.toIntOrNull() ?: 1) * 10000 +
-                (parts.getOrNull(1)?.toIntOrNull() ?: 0) * 100 +
-                (parts.getOrNull(2)?.toIntOrNull() ?: 0)
+        val cleanVersion = flutter.versionName.substringBefore("-").substringBefore("+")
+        val vParts = cleanVersion.split(".")
+        val vMajor = vParts.getOrNull(0)?.toIntOrNull() ?: 1
+        val vMinor = vParts.getOrNull(1)?.toIntOrNull() ?: 0
+        val vPatch = vParts.getOrNull(2)?.toIntOrNull() ?: 0
+        val vBuild = flutter.versionCode.coerceIn(0, 99)
+        require(vMinor in 0..99 && vPatch in 0..99) {
+            "versionName minor/patch must be 0..99 (got ${flutter.versionName})"
         }
+        versionCode = vMajor * 1_000_000 + vMinor * 10_000 + vPatch * 100 + vBuild
     }
 
     signingConfigs {
@@ -109,6 +115,7 @@ android {
             if (isRelease) {
                 signingConfig = signingConfigs.getByName("release")
             } else {
+                logger.warn("WARNING: Release signing keystore/credentials missing; falling back to debug signing.")
                 signingConfig = signingConfigs.getByName("debug")
             }
 

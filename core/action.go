@@ -114,7 +114,7 @@ func handleAction(action *Action, result ActionResult) {
 		path := action.Data.(string)
 		config, err := handleGetConfig(path)
 		if err != nil {
-			result.error(err)
+			result.error(err.Error())
 			return
 		}
 		result.success(config)
@@ -214,6 +214,8 @@ func handleAction(action *Action, result ActionResult) {
 		handleDelFile(path, result)
 		return
 	default:
-		nextHandle(action, result)
+		if !nextHandle(action, result) {
+			result.error("unknown method: " + string(action.Method))
+		}
 	}
 }

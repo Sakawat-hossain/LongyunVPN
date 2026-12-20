@@ -6,6 +6,8 @@ import 'package:longyunvpn/models/models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+enum InstallApkStatus { launched, permissionRequired, error }
+
 class App {
   static App? _instance;
   late MethodChannel methodChannel;
@@ -52,15 +54,6 @@ class App {
     return packageNamesRaw.map((e) => e.toString()).toList();
   }
 
-  Future<bool?> requestNotificationsPermission() async {
-    return methodChannel.invokeMethod<bool>('requestNotificationsPermission');
-  }
-
-  Future<bool> openFile(String path) async {
-    return await methodChannel.invokeMethod<bool>('openFile', {'path': path}) ??
-        false;
-  }
-
   /// Opens the system VPN settings (Always-on VPN / "Block connections without
   /// VPN" — the OS-level kill switch). Android only.
   Future<bool> openVpnSettings() async {
@@ -71,6 +64,26 @@ class App {
   /// matching APK instead of guessing. Empty when unavailable.
   Future<String> getAbi() async {
     return await methodChannel.invokeMethod<String>('getAbi') ?? '';
+  }
+
+  /// All ABIs supported by the device in preference order. Falls back to
+  /// [getAbi] on older hosts that do not implement `getSupportedAbis`.
+  Future<List<String>> getSupportedAbis() async {
+    try {
+      final list = await methodChannel.invokeListMethod<String>(
+        'getSupportedAbis',
+      );
+      if (list != null) {
+        final filtered = list.where((e) => e.isNotEmpty).toList();
+        if (filtered.isNotEmpty) return filtered;
+      }
+    } on MissingPluginException {
+      // Fallback below.
+    } catch (_) {
+      // Fallback below.
+    }
+    final single = await getAbi();
+    return single.isEmpty ? const [] : [single];
   }
 
   /// Hands a downloaded APK to Android's package installer.
@@ -84,6 +97,20 @@ class App {
           'path': path,
         }) ??
         false;
+  }
+
+  /// Hands a downloaded APK to Android's package installer and reports whether
+  /// the system installer launched, permission is required, or launching failed.
+  Future<InstallApkStatus> installApkStatus(String path) async {
+    final status = await methodChannel.invokeMethod<String>(
+      'installApkStatus',
+      {'path': path},
+    );
+    return switch (status) {
+      'launched' => InstallApkStatus.launched,
+      'permissionRequired' => InstallApkStatus.permissionRequired,
+      _ => InstallApkStatus.error,
+    };
   }
 
   /// Why Android last ended this app's process — an OEM battery manager, low

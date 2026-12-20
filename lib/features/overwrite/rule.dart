@@ -245,6 +245,13 @@ class _AddOrEditRuleDialogState extends State<AddOrEditRuleDialog> {
     }
   }
 
+  @override
+  void dispose() {
+    _ruleTargetController.dispose();
+    _contentController.dispose();
+    super.dispose();
+  }
+
   void _handleSubmit() {
     final res = _formKey.currentState?.validate();
     if (res == false) {
@@ -253,10 +260,11 @@ class _AddOrEditRuleDialogState extends State<AddOrEditRuleDialog> {
     final rule = Rule(
       id: widget.rule?.id ?? -1,
       ruleAction: _ruleAction,
-      content: _contentController.text,
-      ruleTarget: _ruleTargetController.text,
+      content: _contentController.text.trim(),
+      ruleTarget: _ruleTargetController.text.trim(),
       noResolve: _noResolve,
       src: _src,
+      order: widget.rule?.order,
     );
     Navigator.of(context).pop(rule);
   }
@@ -303,6 +311,7 @@ class _AddOrEditRuleDialogState extends State<AddOrEditRuleDialog> {
                             ),
                           ) ??
                           _ruleAction;
+                      if (!mounted) return;
                       setState(() {});
                     },
                     child: Text(_ruleAction.value),
@@ -319,10 +328,16 @@ class _AddOrEditRuleDialogState extends State<AddOrEditRuleDialog> {
                       labelText: appLocalizations.content,
                     ),
                     validator: (_) {
-                      if (_contentController.text.isEmpty) {
+                      final text = _contentController.text.trim();
+                      if (text.isEmpty) {
                         return appLocalizations.emptyTip(
                           appLocalizations.content,
                         );
+                      }
+                      if (text.contains(',') ||
+                          text.contains('\n') ||
+                          text.contains('\r')) {
+                        return '${appLocalizations.content} cannot contain commas or line breaks';
                       }
                       return null;
                     },

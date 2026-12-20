@@ -21,4 +21,6 @@ data class SetupParams(
     val testUrl: String = "",
     @SerializedName("selected-map")
     val selectedMap: Map<String, String> = emptyMap(),
+    @SerializedName("block-quic")
+    val blockQuic: Boolean = true,
 )

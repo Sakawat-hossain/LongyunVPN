@@ -58,6 +58,21 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
               label: appLocalizations.quickConnect,
               onPressed: () => _quickConnect(context),
             ),
+            if (!_isTab)
+              PopupMenuItemData(
+                icon: Icons.monitor_heart_outlined,
+                label: appLocalizations.nodeStatus,
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CommonScaffold(
+                        title: appLocalizations.nodeStatus,
+                        body: const NodeStatusView(),
+                      ),
+                    ),
+                  );
+                },
+              ),
             PopupMenuItemData(
               icon: Icons.tune,
               label: appLocalizations.settings,
@@ -95,7 +110,12 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
 
   Future<void> _quickConnect(BuildContext context) async {
     final l = context.appLocalizations;
-    final group = getGroups().getGroup(getCurrentGroupName() ?? '');
+    final groups = getGroups();
+    final currentName = getCurrentGroupName() ?? '';
+    final group =
+        groups.getGroup(currentName) ??
+        groups.where((g) => g.type == GroupType.Selector).firstOrNull ??
+        groups.firstOrNull;
     if (group == null) return;
     final selected = await globalState.loadingRun<String?>(
       () => quickSelectFastest(group),
