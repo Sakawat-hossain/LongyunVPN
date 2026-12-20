@@ -1,3 +1,12 @@
+## v1.6.6
+
+- Hardened Go core & routing (IPv6 leak guard, QUIC filter, safe config/MMDB locking, reliable listener/shutdown/DNS lifecycle)
+- Hardened Android native VPN/Tile/Foreground services, JNI/TUN safety, Gradle versioning, and Google Play compliance
+- Upgraded auto-updater and release pipeline (SemVer 2.0.0, SHA-256 & Authenticode verification, DMG/AppImage/Inno Setup clean teardown, atomic draft release publishing)
+- Hardened desktop IPC/pipe/socket permissions, Rust helper & FFI, macOS/Linux/Windows proxy & DNS cleanup, and cross-platform single-instance wakeup
+- Improved account security & reliability (secure storage migration, log redaction, centralized logout teardown, payment/order reconciliation, lifecycle/memory leak fixes)
+- Added strict input validation across Settings, kill-switch & proxy failure rollback, autostart `--silent` launch, Split Tunnel/DNS/Network polish, and 9-locale localization updates
+
 ## v1.6.5
 
 - Fixed a Go core TUN startup panic (`provider.Tunnel` on `quicFilterTunnel`) so TUN Mode connects reliably across desktop and Android
