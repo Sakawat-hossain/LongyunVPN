@@ -2435,6 +2435,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get rememberMe => 'Ghi nhớ đăng nhập';
 
   @override
+  String get subscriptionApplyFailed =>
+      'Đã tải gói đăng ký nhưng không thể áp dụng cấu hình mới. Vui lòng thử lại.';
+
+  @override
   String get subscriptionDownloadFailed =>
       'Không thể tải gói đăng ký của bạn. Vui lòng kiểm tra kết nối internet và thử lại.';
 

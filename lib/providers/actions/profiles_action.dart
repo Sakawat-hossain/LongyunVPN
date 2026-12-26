@@ -3,6 +3,7 @@ part of '../action.dart';
 @Riverpod(keepAlive: true)
 class ProfilesAction extends _$ProfilesAction {
   final Map<int, Future<void>> _updatingProfiles = {};
+  final Set<int> _immediateProfiles = {};
 
   @override
   void build() {}
@@ -78,7 +79,11 @@ class ProfilesAction extends _$ProfilesAction {
   Future<void> updateProfile(
     Profile profile, {
     bool showLoading = false,
+    bool applyImmediately = false,
   }) {
+    // A manual refresh can join an automatic download. Promote that same
+    // operation so every waiter sees the result of applying the profile.
+    if (applyImmediately) _immediateProfiles.add(profile.id);
     final existing = _updatingProfiles[profile.id];
     if (existing != null) {
       return existing;
@@ -88,12 +93,16 @@ class ProfilesAction extends _$ProfilesAction {
       () {
         if (identical(_updatingProfiles[profile.id], tracked)) {
           _updatingProfiles.remove(profile.id);
+          _immediateProfiles.remove(profile.id);
         }
       },
     );
     _updatingProfiles[profile.id] = tracked;
     return tracked;
   }
+
+  @protected
+  Future<Profile> downloadProfile(Profile profile) => profile.update();
 
   Future<void> _runUpdateProfile(
     Profile profile, {
@@ -113,10 +122,13 @@ class ProfilesAction extends _$ProfilesAction {
           currentBefore.scriptId != profile.scriptId) {
         ref.read(profilesProvider.notifier).put(profile);
       }
-      final newProfile = await profile.update();
+      final newProfile = await downloadProfile(profile);
       final latest = ref.read(profilesProvider).getProfile(profile.id);
       if (latest == null) {
         await clearEffect(profile.id);
+        if (_immediateProfiles.contains(profile.id)) {
+          throw currentAppLocalizations.subscriptionApplyFailed;
+        }
         return;
       }
       final merged = latest.copyWith(
@@ -142,7 +154,19 @@ class ProfilesAction extends _$ProfilesAction {
           );
         }
       }
-      if (profile.id == ref.read(currentProfileIdProvider)) {
+      if (_immediateProfiles.contains(profile.id)) {
+        if (profile.id != ref.read(currentProfileIdProvider)) {
+          throw currentAppLocalizations.subscriptionApplyFailed;
+        }
+        debouncer.cancel(FunctionTag.applyProfile);
+        if (!await ref
+                .read(setupActionProvider.notifier)
+                .applyProfile(silence: true) ||
+            !ref.mounted ||
+            profile.id != ref.read(currentProfileIdProvider)) {
+          throw currentAppLocalizations.subscriptionApplyFailed;
+        }
+      } else if (profile.id == ref.read(currentProfileIdProvider)) {
         ref
             .read(setupActionProvider.notifier)
             .applyProfileDebounce(silence: true);

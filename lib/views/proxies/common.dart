@@ -289,14 +289,10 @@ Future<String?> quickSelectFastest(Group group) async {
     exclude: _quickConnectExclude,
   );
   if (fastest != null) {
-    if (group.type == GroupType.Selector || group.type.isComputedSelected) {
-      ref
-          .read(profilesActionProvider.notifier)
-          .updateCurrentSelectedMap(group.name, fastest);
-    }
-    await ref
+    final selected = await ref
         .read(proxiesActionProvider.notifier)
         .changeProxy(groupName: group.name, proxyName: fastest);
+    if (!selected) return null;
   }
   return fastest;
 }

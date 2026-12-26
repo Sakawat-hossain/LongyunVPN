@@ -162,7 +162,7 @@ abstract class CoreHandlerInterface with CoreInterface {
           method: ActionMethod.updateConfig,
           data: json.encode(updateParams),
         ) ??
-        '';
+        'Core unavailable';
   }
 
   @override

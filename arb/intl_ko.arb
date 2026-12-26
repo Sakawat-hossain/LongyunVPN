@@ -844,6 +844,7 @@
   "resetPasswordSuccess": "비밀번호가 변경되었습니다. 이제 로그인할 수 있습니다.",
   "backToSignIn": "로그인으로 돌아가기",
   "rememberMe": "로그인 상태 유지",
+  "subscriptionApplyFailed": "구독을 다운로드했지만 새 설정을 적용할 수 없습니다. 다시 시도하세요.",
   "subscriptionDownloadFailed": "구독을 다운로드할 수 없습니다. 인터넷 연결을 확인한 후 다시 시도해 주세요.",
   "appTranslocatedTitle": "LongyunVPN을 응용 프로그램으로 이동",
   "appTranslocatedMessage": "LongyunVPN이 다운로드 폴더나 디스크 이미지에서 직접 실행되어 macOS가 임시 읽기 전용 복사본으로 실행하고 있습니다. 이 상태에서는 TUN 모드를 켤 수 없으며, 재시작 후 시작 시 자동 실행도 작동하지 않습니다.\n\n앱을 종료하고 LongyunVPN을 응용 프로그램(Applications) 폴더로 드래그한 다음 거기서 열어 주세요.",

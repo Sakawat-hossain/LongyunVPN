@@ -119,9 +119,6 @@ class Tray {
                   ref.read(selectedProxyNameProvider(group.name)) == proxy.name,
               onClick: (_) {
                 ref
-                    .read(profilesActionProvider.notifier)
-                    .updateCurrentSelectedMap(group.name, proxy.name);
-                ref
                     .read(proxiesActionProvider.notifier)
                     .changeProxy(groupName: group.name, proxyName: proxy.name);
               },

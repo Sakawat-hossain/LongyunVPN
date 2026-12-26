@@ -9,8 +9,10 @@ import 'package:longyunvpn/common/leak_evidence.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/l10n/l10n.dart';
 import 'package:longyunvpn/manager/proxy_manager.dart';
+import 'package:longyunvpn/manager/status_manager.dart';
 import 'package:longyunvpn/models/clash_config.dart';
 import 'package:longyunvpn/models/config.dart';
+import 'package:longyunvpn/models/state.dart';
 import 'package:longyunvpn/providers/action.dart';
 import 'package:longyunvpn/providers/config.dart';
 import 'package:longyunvpn/providers/state.dart';
@@ -25,6 +27,7 @@ void main() {
     bool missingStrict = false,
     String? exit = vpn,
     String? direct = vpn,
+    String? exit6 = v6,
     String? direct6 = v6,
     String? dns = vpn,
     String? stun = vpn,
@@ -33,7 +36,7 @@ void main() {
     strictRequired: missingStrict,
     exit: exit,
     direct: direct,
-    exit6: v6,
+    exit6: exit6,
     direct6: direct6,
     dns: dns,
     stun: stun,
@@ -61,6 +64,16 @@ void main() {
       expect(check(dns: null).verdict, LeakVerdict.warn);
       expect(check(direct: null).verdict, LeakVerdict.warn);
       expect(check(direct6: null).verdict, LeakVerdict.warn);
+    });
+    test('two unanswered IPv6 probes are inconclusive', () {
+      for (final missing in [null, '', ' ']) {
+        final evidence = check(exit6: missing, direct6: missing);
+        expect(evidence.ipv6, ProbeResult.unknown);
+        expect(evidence.verdict, LeakVerdict.warn);
+      }
+    });
+    test('direct IPv6 without VPN IPv6 still warns', () {
+      expect(check(exit6: null, direct6: v6).verdict, LeakVerdict.warn);
     });
     test('mismatched HTTP routes need review under TUN', () {
       expect(check(direct: other).verdict, LeakVerdict.warn);
@@ -147,6 +160,120 @@ void main() {
         }
       }
     });
+    testWidgets('routing toast expires once and never moves the dashboard', (
+      tester,
+    ) async {
+      final manager = GlobalKey<StatusManagerState>();
+      final mode = ValueNotifier<RoutingNoticeKind?>(null);
+      addTearDown(mode.dispose);
+      var enabled = 0;
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: StatusManager(
+              key: manager,
+              child: ValueListenableBuilder(
+                valueListenable: mode,
+                builder: (_, kind, _) => RoutingNotice(
+                  kind: kind,
+                  onEnable: () => enabled++,
+                  child: const Scaffold(body: Center(child: Text('dashboard'))),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final dashboard = find.text('dashboard');
+      final position = tester.getCenter(dashboard);
+      final l = AppLocalizations.of(tester.element(dashboard));
+      mode.value = RoutingNoticeKind.proxyOnly;
+      await tester.pumpAndSettle();
+      expect(find.text(l.proxyOnlyWarning), findsOneWidget);
+      expect(tester.getCenter(dashboard), position);
+      expect(tester.getCenter(find.byType(Card)).dx, greaterThan(position.dx));
+      expect(tester.getCenter(find.byType(Card)).dy, lessThan(position.dy));
+      final corner = tester.getTopRight(find.byType(Card));
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text(l.proxyOnlyWarning), findsNothing);
+      tester
+          .element(find.byType(ValueListenableBuilder<RoutingNoticeKind?>))
+          .markNeedsBuild();
+      await tester.pumpAndSettle();
+      expect(find.text(l.proxyOnlyWarning), findsNothing);
+      mode.value = null;
+      await tester.pumpAndSettle();
+      manager.currentState!.message('subscription refreshed');
+      mode.value = RoutingNoticeKind.proxyOnly;
+      await tester.pumpAndSettle();
+      expect(find.text('subscription refreshed'), findsOneWidget);
+      expect(tester.getTopRight(find.byType(Card)), corner);
+      mode.value = null;
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(find.text(l.proxyOnlyWarning), findsNothing);
+      mode.value = RoutingNoticeKind.dns;
+      await tester.pumpAndSettle();
+      expect(find.text(l.tunDnsWarning), findsOneWidget);
+      expect(tester.getTopRight(find.byType(Card)), corner);
+      mode.value = null;
+      await tester.pumpAndSettle();
+      expect(find.text(l.tunDnsWarning), findsNothing);
+      expect(enabled, 0);
+      mode.value = RoutingNoticeKind.proxyOnly;
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.enableStrictTun));
+      await tester.pumpAndSettle();
+      expect(enabled, 1);
+      expect(find.text(l.proxyOnlyWarning), findsNothing);
+    });
+
+    testWidgets(
+      'stacked narrow toast wraps long text across multiple lines without ellipsis truncation',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(360, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final manager = GlobalKey<StatusManagerState>();
+        const longMessage =
+            'Strict routing is disabled while TUN is active, so DNS requests or WebRTC traffic might bypass the tunnel on your local network.';
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: StatusManager(
+                key: manager,
+                child: const Scaffold(body: SizedBox.shrink()),
+              ),
+            ),
+          ),
+        );
+
+        manager.currentState!.enqueueMessage(
+          longMessage,
+          actionState: MessageActionState(
+            actionText: 'Enable strict TUN',
+            action: () {},
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final textFinder = find.text(longMessage);
+        expect(textFinder, findsOneWidget);
+        final textWidget = tester.widget<Text>(textFinder);
+        expect(textWidget.maxLines, isNull);
+        expect(textWidget.overflow, isNull);
+        expect(tester.getSize(textFinder).height, greaterThan(30));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     for (final brightness in Brightness.values) {
       testWidgets('routing notice wraps on narrow $brightness layouts', (
         tester,
@@ -164,14 +291,20 @@ void main() {
                 localizationsDelegates: AppLocalizations.localizationsDelegates,
                 supportedLocales: AppLocalizations.supportedLocales,
                 theme: ThemeData(brightness: brightness),
-                home: Scaffold(
-                  body: RoutingNotice(kind: kind, onEnable: () => taps++),
+                home: ProviderScope(
+                  child: StatusManager(
+                    child: RoutingNotice(
+                      kind: kind,
+                      onEnable: () => taps++,
+                      child: const Scaffold(),
+                    ),
+                  ),
                 ),
               ),
             );
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
-            await tester.tap(find.byType(TextButton));
+            await tester.tap(find.byType(FilledButton));
             await tester.pumpAndSettle();
           }
         }

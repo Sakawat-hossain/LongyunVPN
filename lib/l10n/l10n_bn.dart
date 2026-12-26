@@ -2448,6 +2448,10 @@ class AppLocalizationsBn extends AppLocalizations {
   String get rememberMe => 'আমাকে মনে রাখুন';
 
   @override
+  String get subscriptionApplyFailed =>
+      'সাবস্ক্রিপশন ডাউনলোড হয়েছে, কিন্তু নতুন সেটিংস প্রয়োগ করা যায়নি। আবার চেষ্টা করুন।';
+
+  @override
   String get subscriptionDownloadFailed =>
       'আপনার সাবস্ক্রিপশন ডাউনলোড করা যায়নি। আপনার ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।';
 

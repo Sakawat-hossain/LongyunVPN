@@ -7,6 +7,16 @@ class SetupAction extends _$SetupAction {
   String? _lastRuleGroupName;
   int _statusOpId = 0;
   int _runtimeQuery = 0;
+  PatchClashConfig? _lastAppliedSettings;
+
+  void _listenerError(String message) {
+    if (message.startsWith('listeners stopped:')) {
+      globalState.lastConfigMd5 = null;
+      ref.read(realTunEnableProvider.notifier).value = false;
+      clearRunStateOnCrash();
+    }
+  }
+
   bool _desiredStart = false;
 
   bool get isStart => startTime != null && startTime!.isBeforeNow;
@@ -190,11 +200,9 @@ class SetupAction extends _$SetupAction {
     await coreController.stopListener();
     if (shouldFlushWindowsDns) {
       unawaited(
-        Process.run(
-          'ipconfig',
-          const ['/flushdns'],
-          runInShell: false,
-        ).catchError((_) => ProcessResult(0, 1, '', '')),
+        Process.run('ipconfig', const [
+          '/flushdns',
+        ], runInShell: false).catchError((_) => ProcessResult(0, 1, '', '')),
       );
     }
   }
@@ -242,17 +250,24 @@ class SetupAction extends _$SetupAction {
               .tryStartCore(true);
           if (res || opId != _statusOpId) return;
           if (!ref.read(initProvider)) return;
-          if (system.isDesktop && ref.read(patchClashConfigProvider).tun.enable) {
+          if (system.isDesktop &&
+              ref.read(patchClashConfigProvider).tun.enable) {
             final prevRealTun = ref.read(realTunEnableProvider);
             final adminRes = await _requestAdmin(true, startAfterRestart: true);
             if (adminRes.isError || opId != _statusOpId) return;
             final nextRealTun = adminRes.data ?? false;
             if (nextRealTun != prevRealTun) {
               final params = ref.read(updateParamsProvider);
-              await coreController.updateConfig(
+              final message = await coreController.updateConfig(
                 params.copyWith(tun: params.tun.forRuntime(nextRealTun)),
               );
               if (opId != _statusOpId) return;
+              if (message.isNotEmpty) {
+                ref.read(realTunEnableProvider.notifier).value = prevRealTun;
+                _listenerError(message);
+                globalState.showNotifier(message);
+                return;
+              }
             }
           }
           if (globalState.lastConfigMd5 == null) {
@@ -318,26 +333,48 @@ class SetupAction extends _$SetupAction {
     debouncer.call(FunctionTag.updateConfig, updateConfigNow);
   }
 
-  Future<void> updateConfigNow({bool closeActiveConnections = false}) async {
-    await globalState.safeRun(() async {
+  Future<bool> updateConfigNow({bool closeActiveConnections = false}) async {
+    final result = await globalState.safeRun<bool>(() async {
+      final settings = ref.read(patchClashConfigProvider);
       final updateParams = ref.read(updateParamsProvider);
       final wasTunEnabled = ref.read(realTunEnableProvider);
       final res = await _resolveEffectiveTun(updateParams.tun.enable);
-      if (res.isError) return;
+      if (res.isError || !ref.mounted) return false;
       final realTunEnable = res.data ?? false;
       final message = await coreController.updateConfig(
         updateParams.copyWith(tun: updateParams.tun.forRuntime(realTunEnable)),
       );
-      if (message.isNotEmpty) throw message;
+      if (!ref.mounted) return false;
+      if (message.isNotEmpty) {
+        _listenerError(message);
+        if (ref.read(updateParamsProvider) == updateParams &&
+            message.startsWith('listener update rejected:')) {
+          ref.read(realTunEnableProvider.notifier).value = wasTunEnabled;
+          final previous = _lastAppliedSettings;
+          if (previous != null) {
+            ref
+                .read(patchClashConfigProvider.notifier)
+                .update(
+                  (s) => s.copyWith(
+                    mixedPort: previous.mixedPort,
+                    allowLan: previous.allowLan,
+                    ipv6: previous.ipv6,
+                    tun: previous.tun,
+                    mode: previous.mode,
+                  ),
+                );
+          }
+        }
+        throw message;
+      }
+      _lastAppliedSettings = settings;
       if (Platform.isWindows && wasTunEnabled && !realTunEnable) {
         // Drop cached 198.18.x.x fake-IP DNS entries when TUN shuts down so
         // System Proxy / direct connections resolve immediately.
         unawaited(
-          Process.run(
-            'ipconfig',
-            const ['/flushdns'],
-            runInShell: false,
-          ).catchError((_) => ProcessResult(0, 1, '', '')),
+          Process.run('ipconfig', const [
+            '/flushdns',
+          ], runInShell: false).catchError((_) => ProcessResult(0, 1, '', '')),
         );
       }
       if (closeActiveConnections) {
@@ -347,7 +384,9 @@ class SetupAction extends _$SetupAction {
           await coreController.resetConnections();
         }
       }
+      return true;
     });
+    return result ?? false;
   }
 
   void tryCheckIp() {
@@ -388,15 +427,12 @@ class SetupAction extends _$SetupAction {
       if (target != null && target.isNotEmpty) {
         final currentGlobal = selectedMap[GroupName.GLOBAL.name] ?? '';
         if (currentGlobal != target) {
-          ref
-              .read(profilesActionProvider.notifier)
-              .updateCurrentSelectedMap(GroupName.GLOBAL.name, target);
-          await coreController.changeProxy(
-            ChangeProxyParams(
-              groupName: GroupName.GLOBAL.name,
-              proxyName: target,
-            ),
+          final selected = await proxiesAction.changeProxy(
+            groupName: GroupName.GLOBAL.name,
+            proxyName: target,
+            closeActiveConnections: false,
           );
+          if (!selected || !ref.mounted) return;
         }
       }
       proxiesAction.updateCurrentGroupName(GroupName.GLOBAL.name);
@@ -539,9 +575,7 @@ class SetupAction extends _$SetupAction {
           if (ref.read(patchClashConfigProvider).tun.enable) {
             ref
                 .read(patchClashConfigProvider.notifier)
-                .update(
-                  (state) => state.copyWith.tun(enable: false),
-                );
+                .update((state) => state.copyWith.tun(enable: false));
           }
           if (system.isDesktop &&
               (ref.read(isStartProvider) || ref.read(isConnectingProvider)) &&
@@ -604,8 +638,10 @@ class SetupAction extends _$SetupAction {
           preloadInvoke: preloadInvoke,
         );
         if (message.isNotEmpty && !message.endsWith('is empty')) {
+          _listenerError(message);
           throw message;
         }
+        _lastAppliedSettings = patchConfig;
         globalState.lastConfigMd5 = yamlMd5;
         succeeded = true;
         await onUpdated?.call();

@@ -1,3 +1,12 @@
+## v1.6.9
+
+- Fixed Windows Hysteria 2 sessions reusing a stale socket when TUN starts, stops or changes network interfaces.
+- Check TCP and UDP listeners together. If a new proxy port is unavailable, LongyunVPN keeps the working configuration and reports the error.
+- Save node selections only after the core accepts them. Late replies from a previous profile no longer change the current selection.
+- Wait for manual subscription refreshes to apply the downloaded settings before reporting success, including when a background download is in progress.
+- Report missing IPv6 probe results as inconclusive.
+- Show temporary Windows routing notices in the notification area and dismiss them when routing changes.
+
 ## v1.6.8
 
 - Added clearer Windows warnings for proxy-only WebRTC exposure and DNS routing, with a shortcut to enable TUN and strict routing. Existing routing preferences are preserved.

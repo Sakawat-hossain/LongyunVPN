@@ -2462,6 +2462,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get rememberMe => 'Запомнить меня';
 
   @override
+  String get subscriptionApplyFailed =>
+      'Подписка загружена, но применить новые настройки не удалось. Повторите попытку.';
+
+  @override
   String get subscriptionDownloadFailed =>
       'Не удалось загрузить подписку. Проверьте подключение к интернету и повторите попытку.';
 

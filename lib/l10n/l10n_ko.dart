@@ -2369,6 +2369,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get rememberMe => '로그인 상태 유지';
 
   @override
+  String get subscriptionApplyFailed =>
+      '구독을 다운로드했지만 새 설정을 적용할 수 없습니다. 다시 시도하세요.';
+
+  @override
   String get subscriptionDownloadFailed =>
       '구독을 다운로드할 수 없습니다. 인터넷 연결을 확인한 후 다시 시도해 주세요.';
 

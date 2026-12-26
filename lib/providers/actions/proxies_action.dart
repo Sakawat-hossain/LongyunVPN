@@ -3,6 +3,7 @@ part of '../action.dart';
 @Riverpod(keepAlive: true)
 class ProxiesAction extends _$ProxiesAction {
   final Map<String, Timer> _changeProxyTimers = {};
+  Future<void> _selectionQueue = Future.value();
 
   @override
   void build() {
@@ -19,13 +20,17 @@ class ProxiesAction extends _$ProxiesAction {
   }
 
   void changeProxyDebounce(String groupName, String proxyName) {
+    final profileId = ref.read(currentProfileIdProvider);
     _changeProxyTimers[groupName]?.cancel();
     _changeProxyTimers[groupName] = Timer(
       const Duration(milliseconds: 300),
       () async {
         _changeProxyTimers.remove(groupName);
+        if (!ref.mounted || ref.read(currentProfileIdProvider) != profileId) {
+          return;
+        }
         await changeProxy(groupName: groupName, proxyName: proxyName);
-        updateGroupsDebounce();
+        if (ref.mounted) updateGroupsDebounce();
       },
     );
   }
@@ -87,6 +92,7 @@ class ProxiesAction extends _$ProxiesAction {
   }
 
   void setDelay(Delay delay) {
+    if (!ref.mounted) return;
     ref.read(delayDataSourceProvider.notifier).setDelay(delay);
   }
 
@@ -108,58 +114,80 @@ class ProxiesAction extends _$ProxiesAction {
       preferredGroupName: preferredGroup,
     );
     if (target == null || target.isEmpty) return;
-    ref
-        .read(profilesActionProvider.notifier)
-        .updateCurrentSelectedMap(GroupName.GLOBAL.name, target);
-    await coreController.changeProxy(
-      ChangeProxyParams(groupName: GroupName.GLOBAL.name, proxyName: target),
+    await changeProxy(
+      groupName: GroupName.GLOBAL.name,
+      proxyName: target,
+      closeActiveConnections: false,
+      expectedSelection: selectedMap[GroupName.GLOBAL.name] ?? '',
     );
   }
 
-  Future<void> changeProxy({
+  // Keep the saved selection in the same order as the core's acknowledgments.
+  // A delayed reply for an old subscription must never update another one.
+  Future<bool> changeProxy({
     required String groupName,
     required String proxyName,
-  }) async {
-    final err = await coreController.changeProxy(
-      ChangeProxyParams(groupName: groupName, proxyName: proxyName),
-    );
-    if (err.isNotEmpty) {
-      commonPrint.log(
-        'changeProxy($groupName -> $proxyName) failed: $err',
-        logLevel: LogLevel.warning,
+    bool closeActiveConnections = true,
+    String? expectedSelection,
+  }) {
+    final profileId = ref.read(currentProfileIdProvider);
+    bool stillCurrent() =>
+        ref.mounted && ref.read(currentProfileIdProvider) == profileId;
+
+    Future<bool> select(String group) async {
+      if (!stillCurrent()) return false;
+      final error = await coreController.changeProxy(
+        ChangeProxyParams(groupName: group, proxyName: proxyName),
       );
-      globalState.showNotifier(err);
-      unawaited(updateGroups());
-      return;
-    }
-    if (groupName != GroupName.GLOBAL.name &&
-        proxyName.isNotEmpty &&
-        !isBuiltInProxyName(proxyName) &&
-        isRealServerNode(proxyName)) {
-      final groups = ref.read(groupsProvider);
-      final globalGroup = groups.getGroup(GroupName.GLOBAL.name);
-      if (globalGroup != null &&
-          globalGroup.all.any((p) => p.name == proxyName)) {
-        final selectedMap = ref.read(selectedMapProvider);
-        final currentGlobal = selectedMap[GroupName.GLOBAL.name]?.trim() ?? '';
-        if (currentGlobal != proxyName) {
-          ref
-              .read(profilesActionProvider.notifier)
-              .updateCurrentSelectedMap(GroupName.GLOBAL.name, proxyName);
-          await coreController.changeProxy(
-            ChangeProxyParams(
-              groupName: GroupName.GLOBAL.name,
-              proxyName: proxyName,
-            ),
-          );
-        }
+      if (!stillCurrent()) return false;
+      if (error.isNotEmpty) {
+        globalState.showNotifier(error);
+        return false;
       }
+      ref
+          .read(profilesActionProvider.notifier)
+          .updateCurrentSelectedMap(group, proxyName);
+      return true;
     }
-    if (ref.read(appSettingProvider).closeConnections) {
-      await coreController.closeConnections();
-    } else {
-      await coreController.resetConnections();
-    }
+
+    final operation = _selectionQueue
+        .then((_) async {
+          if (!stillCurrent()) return false;
+          if (expectedSelection != null &&
+              (ref.read(selectedMapProvider)[groupName] ?? '') !=
+                  expectedSelection) {
+            return false;
+          }
+          if (!await select(groupName) || !stillCurrent()) return false;
+          final global = GroupName.GLOBAL.name;
+          if (groupName != global &&
+              proxyName.isNotEmpty &&
+              !isBuiltInProxyName(proxyName) &&
+              isRealServerNode(proxyName)) {
+            final group = ref.read(groupsProvider).getGroup(global);
+            if (group != null &&
+                group.all.any((p) => p.name == proxyName) &&
+                ref.read(selectedMapProvider)[global] != proxyName) {
+              // The primary group succeeded. Persist Global independently, only
+              // when its own request succeeds.
+              await select(global);
+            }
+          }
+          if (closeActiveConnections && stillCurrent()) {
+            if (ref.read(appSettingProvider).closeConnections) {
+              await coreController.closeConnections();
+            } else {
+              await coreController.resetConnections();
+            }
+          }
+          return stillCurrent();
+        })
+        .catchError((Object error) {
+          if (stillCurrent()) globalState.showNotifier(error.toString());
+          return false;
+        });
+    _selectionQueue = operation.then<void>((_) {});
+    return operation;
   }
 
   Future<String> updateProvider(

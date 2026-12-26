@@ -9,6 +9,7 @@ import 'package:longyunvpn/manager/manager.dart';
 import 'package:longyunvpn/plugins/app.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
+import 'package:longyunvpn/views/dashboard/widgets/routing_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -117,7 +118,9 @@ class ApplicationState extends ConsumerState<Application> {
 
   Widget _buildPlatformApp({required Widget child}) {
     if (system.isDesktop) {
-      return WindowHeaderContainer(child: child);
+      return WindowHeaderContainer(
+        child: system.isWindows ? WindowsRoutingNotices(child: child) : child,
+      );
     }
     return VpnManager(child: child);
   }

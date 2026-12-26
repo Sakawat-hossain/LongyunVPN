@@ -76,28 +76,42 @@ func handleInitClash(paramsString string) bool {
 func handleStartListener() bool {
 	runLock.Lock()
 	defer runLock.Unlock()
+	if currentConfig == nil || currentConfig.General == nil {
+		logError("cannot start listeners before a profile is loaded")
+		return false
+	}
 	isRunning.Store(true)
-	updateListeners()
-	if currentConfig != nil && currentConfig.General.MixedPort > 0 {
-		ports := listener.GetPorts()
-		if ports == nil || ports.MixedPort == 0 {
-			logError("failed to bind mixed-port %d", currentConfig.General.MixedPort)
-			isRunning.Store(false)
-			return false
-		}
+	if err := updateListeners(currentConfig.General); err != nil {
+		logError("%v", err)
+		stopListenerLocked()
+		return false
 	}
 	resolver.ResetConnection()
 	return true
 }
 
+func checkStartedListeners(port int, ports *listener.Ports, requireTun, tunUp bool) error {
+	if port > 0 && (ports == nil || ports.MixedPort != port) {
+		return fmt.Errorf("failed to bind mixed-port %d", port)
+	}
+	if requireTun && !tunUp {
+		return fmt.Errorf("failed to start Windows TUN listener")
+	}
+	return nil
+}
+
 func handleStopListener() bool {
 	runLock.Lock()
 	defer runLock.Unlock()
+	stopListenerLocked()
+	return true
+}
+
+func stopListenerLocked() {
 	isRunning.Store(false)
 	listener.StopListener()
 	closeConnections()
 	resolver.ResetConnection()
-	return true
 }
 
 func handleGetIsInit() bool {
@@ -685,7 +699,9 @@ func handleUpdateConfig(bytes []byte) string {
 	if err != nil {
 		return err.Error()
 	}
-	updateConfig(params)
+	if err := updateConfig(params); err != nil {
+		return err.Error()
+	}
 	return ""
 }
 

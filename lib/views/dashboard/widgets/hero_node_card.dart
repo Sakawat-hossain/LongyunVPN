@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:longyunvpn/common/common.dart';
+import 'package:longyunvpn/core/controller.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
@@ -58,6 +59,47 @@ class HeroNodeCard extends ConsumerStatefulWidget {
 class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
   bool _refreshing = false;
 
+  Future<void> _testActiveNodeDelay() async {
+    if (!mounted) return;
+    try {
+      final groups = ref.read(currentGroupsStateProvider).value;
+      final profile = ref.read(currentProfileProvider);
+      final activeGroup = _resolveActiveGroup(groups, profile);
+      if (activeGroup == null) return;
+      final allGroups = ref.read(groupsProvider);
+      final selectedMap = profile?.selectedMap ?? const <String, String>{};
+      final selectedState = computeRealSelectedProxyState(
+        activeGroup.name,
+        groups: allGroups,
+        selectedMap: selectedMap,
+      );
+      final proxyName = selectedState.proxyName;
+      if (proxyName.isEmpty) return;
+      final testUrl = selectedState.testUrl.takeFirstValid([
+        ref.read(realTestUrlProvider(activeGroup.testUrl)),
+      ]);
+      final proxiesAction = ref.read(proxiesActionProvider.notifier);
+      proxiesAction.setDelay(Delay(url: testUrl, name: proxyName, value: 0));
+      Delay delay;
+      try {
+        delay = await coreController.getDelay(testUrl, proxyName);
+      } catch (e) {
+        delay = Delay(
+          url: testUrl,
+          name: proxyName,
+          value: -1,
+          message: e.toString(),
+        );
+      }
+      proxiesAction.setDelay(delay);
+    } catch (e) {
+      commonPrint.log(
+        'refresh auto delay test failed: $e',
+        logLevel: LogLevel.warning,
+      );
+    }
+  }
+
   Future<void> _refreshSubscription() async {
     if (_refreshing) return;
     setState(() => _refreshing = true);
@@ -67,7 +109,12 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
       if (profile != null) {
         await ref
             .read(profilesActionProvider.notifier)
-            .updateProfile(profile, showLoading: true);
+            .updateProfile(
+              profile,
+              showLoading: true,
+              applyImmediately: true,
+            );
+        await _testActiveNodeDelay();
         if (mounted) globalState.showNotifier(l.subscriptionRefreshed);
       } else {
         await ref.read(authProvider.notifier).refresh();
@@ -76,6 +123,18 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
           final ok = await ref
               .read(profilesActionProvider.notifier)
               .adoptAccountProfile(url);
+          if (!mounted) return;
+          if (ok) {
+            final applied = await ref
+                .read(setupActionProvider.notifier)
+                .applyProfile(silence: true);
+            if (!mounted) return;
+            if (!applied) {
+              globalState.showNotifier(l.subscriptionApplyFailed);
+              return;
+            }
+            await _testActiveNodeDelay();
+          }
           if (mounted) {
             globalState.showNotifier(
               ok ? l.subscriptionRefreshed : l.subscriptionDownloadFailed,
@@ -183,8 +242,8 @@ class _HeroNodeCardState extends ConsumerState<HeroNodeCard> {
         : null;
     final delayText = delay == null
         ? l.untested
-        : (delay > 0 ? '$delay ms' : 'Timeout');
-    final delayColor = delay != null
+        : (delay == 0 ? '...' : (delay > 0 ? '$delay ms' : 'Timeout'));
+    final delayColor = delay != null && delay != 0
         ? (utils.getDelayColor(delay) ?? theme.colorScheme.onSurfaceVariant)
         : theme.colorScheme.onSurfaceVariant;
 
@@ -826,12 +885,6 @@ class _QuickNodePickerSheetState extends ConsumerState<_QuickNodePickerSheet> {
                                       ? ''
                                       : proxy.name;
                                   ref
-                                      .read(profilesActionProvider.notifier)
-                                      .updateCurrentSelectedMap(
-                                        group.name,
-                                        nextProxy,
-                                      );
-                                  ref
                                       .read(proxiesActionProvider.notifier)
                                       .changeProxyDebounce(
                                         group.name,
@@ -893,12 +946,15 @@ class _QuickNodePickerSheetState extends ConsumerState<_QuickNodePickerSheet> {
                                         Text(
                                           delay == null
                                               ? l.untested
-                                              : (delay > 0
-                                                    ? '$delay ms'
-                                                    : 'Timeout'),
+                                              : (delay == 0
+                                                    ? '...'
+                                                    : (delay > 0
+                                                          ? '$delay ms'
+                                                          : 'Timeout')),
                                           style: theme.textTheme.labelSmall
                                               ?.copyWith(
-                                                color: delay == null
+                                                color:
+                                                    delay == null || delay == 0
                                                     ? colors.onSurfaceVariant
                                                     : utils.getDelayColor(
                                                         delay,

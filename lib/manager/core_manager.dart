@@ -48,15 +48,21 @@ class _CoreContainerState extends ConsumerState<CoreManager>
         if (modeChanged || portChanged || tunChanged) {
           final future = ref
               .read(setupActionProvider.notifier)
-              .updateConfigNow(closeActiveConnections: modeChanged || tunChanged);
+              .updateConfigNow(
+                closeActiveConnections: modeChanged || tunChanged,
+              );
           if (portChanged &&
               system.isDesktop &&
               ref.read(isStartProvider) &&
               ref.read(networkSettingProvider).systemProxy) {
             final bypassDomain = ref.read(networkSettingProvider).bypassDomain;
             unawaited(
-              future.then((_) async {
-                if (ref.read(isStartProvider) &&
+              future.then((applied) async {
+                if (applied &&
+                    mounted &&
+                    ref.read(updateParamsProvider).mixedPort ==
+                        next.mixedPort &&
+                    ref.read(isStartProvider) &&
                     ref.read(networkSettingProvider).systemProxy) {
                   await proxy?.startProxy(next.mixedPort, bypassDomain);
                 }

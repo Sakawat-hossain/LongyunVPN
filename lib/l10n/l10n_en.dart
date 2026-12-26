@@ -2424,6 +2424,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rememberMe => 'Remember me';
 
   @override
+  String get subscriptionApplyFailed =>
+      'Subscription downloaded, but the new settings could not be applied. Please retry.';
+
+  @override
   String get subscriptionDownloadFailed =>
       'Couldn\'t download your subscription. Check your internet connection and try again.';
 

@@ -592,13 +592,11 @@ jobs:
           # already lives.
           NODE_OPTIONS: --use-system-ca
 
-  # After every platform job, hash all published assets into SHA256SUMS and add
-  # it to the release. `always()` so it still runs (over whatever DID upload) if
-  # one platform fails; tag-only, since manual dispatch publishes nothing.
+  # Leave the release in draft until all platform builds and artifact checks pass.
   checksums:
     name: checksums
     needs: [windows, android, macos, linux]
-    if: ${{ always() && startsWith(github.ref, 'refs/tags/') }}
+    if: ${{ success() && startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     steps:
       # Needed for the release-body script and CHANGELOG.md.
@@ -617,10 +615,9 @@ jobs:
           gh release download "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --pattern '*' --clobber
           # Don't hash a previous checksums file into the new one.
           rm -f SHA256SUMS
-          if [ -z "$(ls -A .)" ]; then
-            echo "::warning::No release assets found to checksum."; exit 0
-          fi
-          sha256sum * > SHA256SUMS
+          python3 "$GITHUB_WORKSPACE/.github/scripts/check_release_assets.py" "$GITHUB_REF_NAME" .
+          sha256sum -- * > SHA256SUMS
+          sha256sum --check SHA256SUMS
           echo "----- SHA256SUMS -----"; cat SHA256SUMS
           gh release upload "${GITHUB_REF_NAME}" SHA256SUMS --repo "${GITHUB_REPOSITORY}" --clobber
 
@@ -630,10 +627,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ ! -f "${RUNNER_TEMP}/release-assets/SHA256SUMS" ]; then
-            echo "::warning::Skipping publish because no SHA256SUMS file was generated (release remains draft)."
-            exit 0
-          fi
+          test -s "$RUNNER_TEMP/release-assets/SHA256SUMS"
           bash .github/scripts/build_release_body.sh \
             "${GITHUB_REF_NAME}" "${RUNNER_TEMP}/release-assets" CHANGELOG.md > release_body.md
           echo "----- release body -----"; cat release_body.md

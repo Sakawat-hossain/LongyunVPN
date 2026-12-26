@@ -2324,6 +2324,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rememberMe => '记住我';
 
   @override
+  String get subscriptionApplyFailed => '订阅已下载，但无法应用新配置。请重试。';
+
+  @override
   String get subscriptionDownloadFailed => '无法下载订阅，请检查网络连接后重试。';
 
   @override
@@ -5124,6 +5127,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get rememberMe => '记住我';
+
+  @override
+  String get subscriptionApplyFailed => '订阅已下载，但无法应用新配置。请重试。';
 
   @override
   String get subscriptionDownloadFailed => '无法下载订阅，请检查网络连接后重试。';
@@ -7958,6 +7964,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get rememberMe => '記住我';
+
+  @override
+  String get subscriptionApplyFailed => '訂閱已下載，但無法套用新設定。請重試。';
 
   @override
   String get subscriptionDownloadFailed => '無法下載訂閱，請檢查網路連線後再試一次。';

@@ -844,6 +844,7 @@
   "resetPasswordSuccess": "Đã đổi mật khẩu. Bây giờ bạn có thể đăng nhập.",
   "backToSignIn": "Quay lại đăng nhập",
   "rememberMe": "Ghi nhớ đăng nhập",
+  "subscriptionApplyFailed": "Đã tải gói đăng ký nhưng không thể áp dụng cấu hình mới. Vui lòng thử lại.",
   "subscriptionDownloadFailed": "Không thể tải gói đăng ký của bạn. Vui lòng kiểm tra kết nối internet và thử lại.",
   "appTranslocatedTitle": "Di chuyển LongyunVPN vào Ứng dụng",
   "appTranslocatedMessage": "LongyunVPN được mở trực tiếp từ thư mục tải xuống hoặc tệp ảnh đĩa, nên macOS đang chạy ứng dụng từ bản sao tạm thời chỉ đọc. Ở chế độ đó, không thể bật chế độ TUN và tùy chọn Tự động khởi chạy cùng hệ thống sẽ ngừng hoạt động sau khi khởi động lại.\n\nHãy thoát, kéo LongyunVPN vào thư mục Applications (Ứng dụng) và mở lại từ đó.",

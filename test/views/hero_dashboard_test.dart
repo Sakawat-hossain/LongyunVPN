@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -5,7 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:longyunvpn/common/constant.dart';
 import 'package:longyunvpn/common/navigation.dart';
+import 'package:longyunvpn/core/controller.dart';
+import 'package:longyunvpn/core/interface.dart';
 import 'package:longyunvpn/enum/enum.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:longyunvpn/l10n/l10n.dart';
 import 'package:longyunvpn/manager/app_manager.dart';
 import 'package:longyunvpn/manager/window_manager.dart';
@@ -48,6 +54,23 @@ class _NoopAuthNotifier extends AuthNotifier {
 
   @override
   Future<bool> refresh() async => true;
+}
+
+class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
+
+class _RecordingProfilesAction extends ProfilesAction {
+  bool? lastApplyImmediately;
+  int updateCallCount = 0;
+
+  @override
+  Future<void> updateProfile(
+    Profile profile, {
+    bool showLoading = false,
+    bool applyImmediately = false,
+  }) async {
+    updateCallCount++;
+    lastApplyImmediately = applyImmediately;
+  }
 }
 
 Widget _wrapWithApp(Widget child, {List<dynamic> overrides = const []}) {
@@ -1034,6 +1057,179 @@ void main() {
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('Telegram'), 300);
       expect(find.text('Telegram'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'HeroNodeCard refresh applies immediately and auto-pings the active node',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final mockCore = _MockCoreHandlerInterface();
+      CoreController.setTestInstance(CoreController.test(mockCore));
+      addTearDown(CoreController.resetInstance);
+
+      const nodeName = 'USA L06 Reality';
+      const testUrl = 'https://cp.cloudflare.com/generate_204';
+      const profile = Profile(
+        id: 1,
+        label: 'Primary',
+        currentGroupName: 'GLOBAL',
+        selectedMap: {'GLOBAL': nodeName},
+        autoUpdateDuration: Duration(hours: 24),
+      );
+      const activeGroup = Group(
+        name: 'GLOBAL',
+        type: GroupType.Selector,
+        now: nodeName,
+        testUrl: testUrl,
+        all: [
+          Proxy(name: nodeName, type: 'vless'),
+        ],
+      );
+
+      when(() => mockCore.asyncTestDelay(any(), nodeName)).thenAnswer(
+        (_) async => jsonEncode({
+          'url': testUrl,
+          'name': nodeName,
+          'value': 123,
+        }),
+      );
+
+      final fakeProfilesAction = _RecordingProfilesAction();
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: HeroNodeCard(),
+          ),
+          overrides: [
+            isMobileViewProvider.overrideWith((_) => true),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            profilesStreamProvider.overrideWith(
+              (_) => Stream.value(const [profile]),
+            ),
+            profilesActionProvider.overrideWith(() => fakeProfilesAction),
+            groupsProvider.overrideWithBuild((_, _) => const [activeGroup]),
+            currentGroupsStateProvider.overrideWithValue(
+              const GroupsState(value: [activeGroup]),
+            ),
+            delayDataSourceProvider.overrideWithBuild((_, _) => const {}),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Untested'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.refresh_rounded));
+      await tester.pumpAndSettle();
+
+      expect(fakeProfilesAction.updateCallCount, 1);
+      expect(fakeProfilesAction.lastApplyImmediately, isTrue);
+      verify(() => mockCore.asyncTestDelay(testUrl, nodeName)).called(1);
+      expect(find.text('123 ms'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'HeroNodeCard refresh still writes final delay if widget unmounts mid-ping',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final mockCore = _MockCoreHandlerInterface();
+      CoreController.setTestInstance(CoreController.test(mockCore));
+      addTearDown(CoreController.resetInstance);
+
+      const nodeName = 'USA L06 Reality';
+      const testUrl = 'https://cp.cloudflare.com/generate_204';
+      const profile = Profile(
+        id: 1,
+        label: 'Primary',
+        currentGroupName: 'GLOBAL',
+        selectedMap: {'GLOBAL': nodeName},
+        autoUpdateDuration: Duration(hours: 24),
+      );
+      const activeGroup = Group(
+        name: 'GLOBAL',
+        type: GroupType.Selector,
+        now: nodeName,
+        testUrl: testUrl,
+        all: [
+          Proxy(name: nodeName, type: 'vless'),
+        ],
+      );
+
+      final delayCompleter = Completer<String>();
+      when(() => mockCore.asyncTestDelay(any(), nodeName)).thenAnswer(
+        (_) => delayCompleter.future,
+      );
+
+      final fakeProfilesAction = _RecordingProfilesAction();
+      final container = ProviderContainer(
+        overrides: [
+          isMobileViewProvider.overrideWith((_) => true),
+          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+          profilesStreamProvider.overrideWith(
+            (_) => Stream.value(const [profile]),
+          ),
+          profilesActionProvider.overrideWith(() => fakeProfilesAction),
+          groupsProvider.overrideWithBuild((_, _) => const [activeGroup]),
+          currentGroupsStateProvider.overrideWithValue(
+            const GroupsState(value: [activeGroup]),
+          ),
+          delayDataSourceProvider.overrideWithBuild((_, _) => const {}),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('en'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Padding(
+                padding: EdgeInsets.all(16),
+                child: HeroNodeCard(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.refresh_rounded));
+      await tester.pump();
+      await tester.pump();
+
+      expect(container.read(delayDataSourceProvider)[testUrl]?[nodeName], 0);
+
+      // Unmount HeroNodeCard before the delay probe completes.
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: SizedBox.shrink()),
+        ),
+      );
+      await tester.pump();
+
+      delayCompleter.complete(
+        jsonEncode({'url': testUrl, 'name': nodeName, 'value': 123}),
+      );
+      await tester.pump();
+
+      expect(container.read(delayDataSourceProvider)[testUrl]?[nodeName], 123);
     },
   );
 }

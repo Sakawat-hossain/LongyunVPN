@@ -138,15 +138,11 @@ func hasHostGlobalIPv6() bool {
 	return false
 }
 
-func updateListeners() {
+func updateListeners(general *config.General) error {
 	if !isRunning.Load() {
-		return
-	}
-	if currentConfig == nil {
-		return
+		return nil
 	}
 	listeners := currentConfig.Listeners
-	general := currentConfig.General
 	listener.PatchInboundListeners(listeners, activeTunnel, true)
 
 	allowLan := general.AllowLan
@@ -161,7 +157,9 @@ func updateListeners() {
 	listener.ReCreateSocks(general.SocksPort, activeTunnel)
 	listener.ReCreateRedir(general.RedirPort, activeTunnel)
 	listener.ReCreateTProxy(general.TProxyPort, activeTunnel)
-	listener.ReCreateMixed(general.MixedPort, activeTunnel)
+	if err := listener.ReCreateMixed(general.MixedPort, activeTunnel); err != nil {
+		return fmt.Errorf("mixed-port %d: %w", general.MixedPort, err)
+	}
 	listener.ReCreateShadowSocks(general.ShadowSocksConfig, activeTunnel)
 	listener.ReCreateVmess(general.VmessConfig, activeTunnel)
 	listener.ReCreateTuic(general.TuicServer, activeTunnel)
@@ -170,8 +168,12 @@ func updateListeners() {
 		if tunCfg.Enable && !general.IPv6 && len(tunCfg.Inet6Address) == 0 && hasHostGlobalIPv6() {
 			tunCfg.Inet6Address = []netip.Prefix{netip.MustParsePrefix("fdfe:dcba:9876::1/126")}
 		}
-		listener.ReCreateTun(tunCfg, activeTunnel)
+		if err := listener.ReCreateTun(tunCfg, activeTunnel); err != nil {
+			return fmt.Errorf("TUN: %w", err)
+		}
 	}
+	requireTun := runtime.GOOS == "windows" && general.Tun.Enable
+	return checkStartedListeners(general.MixedPort, listener.GetPorts(), requireTun, requireTun && listener.GetTunConf().Enable)
 }
 
 func stopListeners() {
@@ -219,19 +221,13 @@ func readFile(path string) ([]byte, error) {
 	return data, err
 }
 
-func updateConfig(params *UpdateParams) {
-	runLock.Lock()
-	defer runLock.Unlock()
-	if currentConfig == nil {
-		// Same crash as applyConfig's, reached from a different door: any
-		// settings change before a config has successfully loaded would
-		// dereference nil here. updateListeners already guards this way.
-		logError("updateConfig: no config loaded yet, ignoring update")
-		return
-	}
-	general := currentConfig.General
+// Stage listener fields before committing the rest of the runtime settings.
+func stageListeners(general *config.General, params *UpdateParams) bool {
 	listenersChanged := false
-	geoUpdaterChanged := false
+	if params.IPv6 != nil {
+		listenersChanged = general.IPv6 != *params.IPv6 && !features.Android && general.Tun.Enable
+		general.IPv6 = *params.IPv6
+	}
 	if params.AllowLan != nil {
 		if general.AllowLan != *params.AllowLan {
 			listenersChanged = true
@@ -244,71 +240,6 @@ func updateConfig(params *UpdateParams) {
 		}
 		general.MixedPort = *params.MixedPort
 	}
-	if params.Sniffing != nil {
-		general.Sniffing = *params.Sniffing
-		tunnel.SetSniffing(general.Sniffing)
-	}
-	if params.BlockQuic != nil {
-		setBlockQuic(*params.BlockQuic)
-	}
-	if params.FindProcessMode != nil {
-		general.FindProcessMode = *params.FindProcessMode
-		tunnel.SetFindProcessMode(general.FindProcessMode)
-	}
-	if params.TCPConcurrent != nil {
-		general.TCPConcurrent = *params.TCPConcurrent
-		dialer.SetTcpConcurrent(general.TCPConcurrent)
-	}
-	if params.Interface != nil {
-		general.Interface = *params.Interface
-		dialer.DefaultInterface.Store(general.Interface)
-	}
-	if params.UnifiedDelay != nil {
-		general.UnifiedDelay = *params.UnifiedDelay
-		adapter.UnifiedDelay.Store(general.UnifiedDelay)
-	}
-	if params.Mode != nil {
-		general.Mode = *params.Mode
-		tunnel.SetMode(general.Mode)
-	}
-	if params.LogLevel != nil {
-		general.LogLevel = *params.LogLevel
-		log.SetLevel(general.LogLevel)
-	}
-	if params.IPv6 != nil {
-		if general.IPv6 != *params.IPv6 && !features.Android && general.Tun.Enable {
-			listenersChanged = true
-		}
-		general.IPv6 = *params.IPv6
-		resolver.DisableIPv6 = !general.IPv6
-		setIPv6Enabled(general.IPv6)
-	}
-	if params.ExternalController != nil {
-		currentConfig.Controller.ExternalController = *params.ExternalController
-		if currentConfig.Controller.ExternalUI != "" {
-			route.SetUIPath(currentConfig.Controller.ExternalUI)
-		}
-		route.ReCreateServer(&route.Config{
-			Addr:           currentConfig.Controller.ExternalController,
-			TLSAddr:        currentConfig.Controller.ExternalControllerTLS,
-			UnixAddr:       currentConfig.Controller.ExternalControllerUnix,
-			PipeAddr:       currentConfig.Controller.ExternalControllerPipe,
-			RoutingMark:    currentConfig.Controller.ExternalControllerRoutingMark,
-			Secret:         currentConfig.Controller.Secret,
-			Certificate:    currentConfig.TLS.Certificate,
-			PrivateKey:     currentConfig.TLS.PrivateKey,
-			ClientAuthType: currentConfig.TLS.ClientAuthType,
-			ClientAuthCert: currentConfig.TLS.ClientAuthCert,
-			EchKey:         currentConfig.TLS.EchKey,
-			DohServer:      currentConfig.Controller.ExternalDohServer,
-			IsDebug:        general.LogLevel == log.DEBUG,
-			Cors: route.Cors{
-				AllowOrigins:        currentConfig.Controller.Cors.AllowOrigins,
-				AllowPrivateNetwork: currentConfig.Controller.Cors.AllowPrivateNetwork,
-			},
-		})
-	}
-
 	if params.Tun != nil {
 		if general.Tun.Enable != params.Tun.Enable {
 			listenersChanged = true
@@ -367,6 +298,89 @@ func updateConfig(params *UpdateParams) {
 		}
 	}
 
+	return listenersChanged
+}
+
+func updateConfig(params *UpdateParams) error {
+	runLock.Lock()
+	defer runLock.Unlock()
+	if currentConfig == nil || currentConfig.General == nil {
+		return errors.New("no profile loaded")
+	}
+	general := currentConfig.General
+	next := *general
+	if stageListeners(&next, params) {
+		if err := updateListeners(&next); err != nil {
+			if rollbackErr := updateListeners(general); rollbackErr != nil {
+				stopListenerLocked()
+				return fmt.Errorf("listeners stopped: %w (restore failed: %v)", err, rollbackErr)
+			}
+			return fmt.Errorf("listener update rejected: %w", err)
+		}
+	}
+	*general = next
+	geoUpdaterChanged := false
+	if params.Sniffing != nil {
+		general.Sniffing = *params.Sniffing
+		tunnel.SetSniffing(general.Sniffing)
+	}
+	if params.BlockQuic != nil {
+		setBlockQuic(*params.BlockQuic)
+	}
+	if params.FindProcessMode != nil {
+		general.FindProcessMode = *params.FindProcessMode
+		tunnel.SetFindProcessMode(general.FindProcessMode)
+	}
+	if params.TCPConcurrent != nil {
+		general.TCPConcurrent = *params.TCPConcurrent
+		dialer.SetTcpConcurrent(general.TCPConcurrent)
+	}
+	if params.Interface != nil {
+		general.Interface = *params.Interface
+		dialer.DefaultInterface.Store(general.Interface)
+	}
+	if params.UnifiedDelay != nil {
+		general.UnifiedDelay = *params.UnifiedDelay
+		adapter.UnifiedDelay.Store(general.UnifiedDelay)
+	}
+	if params.Mode != nil {
+		general.Mode = *params.Mode
+		tunnel.SetMode(general.Mode)
+	}
+	if params.LogLevel != nil {
+		general.LogLevel = *params.LogLevel
+		log.SetLevel(general.LogLevel)
+	}
+	if params.IPv6 != nil {
+		resolver.DisableIPv6 = !general.IPv6
+		setIPv6Enabled(general.IPv6)
+	}
+	if params.ExternalController != nil {
+		currentConfig.Controller.ExternalController = *params.ExternalController
+		if currentConfig.Controller.ExternalUI != "" {
+			route.SetUIPath(currentConfig.Controller.ExternalUI)
+		}
+		route.ReCreateServer(&route.Config{
+			Addr:           currentConfig.Controller.ExternalController,
+			TLSAddr:        currentConfig.Controller.ExternalControllerTLS,
+			UnixAddr:       currentConfig.Controller.ExternalControllerUnix,
+			PipeAddr:       currentConfig.Controller.ExternalControllerPipe,
+			RoutingMark:    currentConfig.Controller.ExternalControllerRoutingMark,
+			Secret:         currentConfig.Controller.Secret,
+			Certificate:    currentConfig.TLS.Certificate,
+			PrivateKey:     currentConfig.TLS.PrivateKey,
+			ClientAuthType: currentConfig.TLS.ClientAuthType,
+			ClientAuthCert: currentConfig.TLS.ClientAuthCert,
+			EchKey:         currentConfig.TLS.EchKey,
+			DohServer:      currentConfig.Controller.ExternalDohServer,
+			IsDebug:        general.LogLevel == log.DEBUG,
+			Cors: route.Cors{
+				AllowOrigins:        currentConfig.Controller.Cors.AllowOrigins,
+				AllowPrivateNetwork: currentConfig.Controller.Cors.AllowPrivateNetwork,
+			},
+		})
+	}
+
 	if params.GeoAutoUpdate != nil {
 		updater.SetGeoAutoUpdate(*params.GeoAutoUpdate)
 		geoUpdaterChanged = true
@@ -376,12 +390,10 @@ func updateConfig(params *UpdateParams) {
 		geoUpdaterChanged = true
 	}
 
-	if listenersChanged {
-		updateListeners()
-	}
 	if geoUpdaterChanged {
 		registerGeoUpdater()
 	}
+	return nil
 }
 
 // Starts (or restarts) the periodic GEO database refresh.
@@ -442,7 +454,12 @@ func applyConfig(params *SetupParams) error {
 	setIPv6Enabled(cfg.General.IPv6)
 	hub.ApplyConfig(currentConfig)
 	patchSelectGroup(params.SelectedMap)
-	updateListeners()
+	if bindErr := updateListeners(currentConfig.General); bindErr != nil {
+		// The profile already replaced the proxy graph. Never run the new
+		// graph on leftover sockets from the previous profile.
+		stopListenerLocked()
+		return fmt.Errorf("listeners stopped: %w", bindErr)
+	}
 	registerGeoUpdater()
 	// Reclaim the replaced config's memory off the hot path. This used to be a
 	// synchronous runtime.GC() before the lock, stalling every connect / proxy

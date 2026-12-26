@@ -844,6 +844,7 @@
   "resetPasswordSuccess": "密碼已變更，現在可以登入了。",
   "backToSignIn": "返回登入",
   "rememberMe": "記住我",
+  "subscriptionApplyFailed": "訂閱已下載，但無法套用新設定。請重試。",
   "subscriptionDownloadFailed": "無法下載訂閱，請檢查網路連線後再試一次。",
   "appTranslocatedTitle": "請將 LongyunVPN 移至「應用程式」資料夾",
   "appTranslocatedMessage": "LongyunVPN 是直接從下載位置或磁碟映像檔開啟的，因此 macOS 正在從暫時的唯讀副本執行它。在此狀態下無法開啟 TUN 模式，「開機自動啟動」在重新開機後也會失效。\n\n請先結束程式，將 LongyunVPN 拖曳至「應用程式」資料夾，再從該處開啟。",

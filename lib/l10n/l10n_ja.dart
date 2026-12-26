@@ -2338,6 +2338,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get rememberMe => 'ログイン状態を保持';
 
   @override
+  String get subscriptionApplyFailed =>
+      'サブスクリプションをダウンロードしましたが、新しい設定を適用できませんでした。もう一度お試しください。';
+
+  @override
   String get subscriptionDownloadFailed =>
       'サブスクリプションをダウンロードできませんでした。ネットワーク接続を確認して、もう一度お試しください。';
 

@@ -14,7 +14,6 @@ import 'widgets/hero_connect_button.dart';
 import 'widgets/hero_mode_bar.dart';
 import 'widgets/hero_node_card.dart';
 import 'widgets/hero_speed_cards.dart';
-import 'widgets/routing_notice.dart';
 
 /// Flagship centered connection dashboard matching the LongyunVPN redesign:
 /// top quick toolbar, centered power hero button + timer pill, floating
@@ -292,33 +291,14 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
             ),
           );
 
-    final showRoutingNotice = system.isWindows &&
-        ref.watch(isStartProvider) &&
-        !ref.watch(isConnectingProvider) &&
-        !ref.watch(suspendProvider);
-    final notice = showRoutingNotice
-        ? RoutingNoticeKind.resolve(
-            tun: ref.watch(realTunEnableProvider),
-            strict: ref.watch(
-              patchClashConfigProvider.select((s) => s.tun.strictRoute),
-            ),
-            proxy: ref.watch(networkSettingProvider.select((s) => s.systemProxy)),
-          )
-        : null;
-    final heroUpper = Column(
+    const heroUpper = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const HeroConnectButton(),
-        const SizedBox(height: 12),
-        const HeroStatusPill(),
-        const SizedBox(height: 16),
-        const HeroModeBar(),
-        if (notice != null)
-          RoutingNotice(
-            kind: notice,
-            onEnable: () =>
-                ref.read(systemActionProvider.notifier).setStrictRouting(true),
-          ),
+        HeroConnectButton(),
+        SizedBox(height: 12),
+        HeroStatusPill(),
+        SizedBox(height: 16),
+        HeroModeBar(),
       ],
     );
 
@@ -350,9 +330,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                     final horizontalPad = isMobile ? 16.0 : 28.0;
                     final minAnchoredHeight =
                         (isMobile ? 530.0 : 515.0) + floatingNavInset;
-                    // Allow the localized notice to wrap at any text scale.
-                    if (notice == null &&
-                        constraints.maxHeight >= minAnchoredHeight) {
+                    if (constraints.maxHeight >= minAnchoredHeight) {
                       return Padding(
                         padding: EdgeInsets.fromLTRB(
                           horizontalPad,

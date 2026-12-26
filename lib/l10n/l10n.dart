@@ -4568,6 +4568,12 @@ abstract class AppLocalizations {
   /// **'Remember me'**
   String get rememberMe;
 
+  /// No description provided for @subscriptionApplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription downloaded, but the new settings could not be applied. Please retry.'**
+  String get subscriptionApplyFailed;
+
   /// No description provided for @subscriptionDownloadFailed.
   ///
   /// In en, this message translates to:

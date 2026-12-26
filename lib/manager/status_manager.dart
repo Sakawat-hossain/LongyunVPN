@@ -42,6 +42,11 @@ class StatusManagerState extends State<StatusManager> {
   }
 
   void message(String text, {MessageActionState? actionState}) {
+    enqueueMessage(text, actionState: actionState);
+  }
+
+  /// The owner can withdraw an obsolete notification, even while queued.
+  VoidCallback enqueueMessage(String text, {MessageActionState? actionState}) {
     final commonMessage = CommonMessage(
       id: utils.uuidV4,
       text: text,
@@ -50,6 +55,9 @@ class StatusManagerState extends State<StatusManager> {
     _bufferMessages.add(commonMessage);
     commonPrint.log('message: $text');
     _processQueue();
+    return () {
+      if (mounted) _cancelMessage(commonMessage.id);
+    };
   }
 
   void _cancelMessage(String id) {
@@ -79,6 +87,59 @@ class StatusManagerState extends State<StatusManager> {
     _messagesNotifier.value = currentMessages;
     _isDisplayingMessage = false;
     _processQueue();
+  }
+
+  Widget _messageBody(
+    BuildContext context,
+    CommonMessage message,
+    double width,
+  ) {
+    final action = message.actionState;
+    final stacked =
+        action != null &&
+        (width < 460 || MediaQuery.textScalerOf(context).scale(14) > 16);
+    final text = Text(
+      message.text,
+      maxLines: stacked ? null : 3,
+      style: context.textTheme.labelLarge?.copyWith(
+        color: context.colorScheme.onSurfaceVariant,
+      ),
+      overflow: stacked ? null : TextOverflow.ellipsis,
+    );
+    final button = action == null
+        ? null
+        : CommonMinFilledButtonTheme(
+            child: FilledButton.tonal(
+              onPressed: () {
+                _cancelMessage(message.id);
+                action.action();
+              },
+              child: Text(action.actionText, textAlign: TextAlign.center),
+            ),
+          );
+    return Container(
+      width: width,
+      constraints: const BoxConstraints(minHeight: 54),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: stacked
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                SizedBox(width: double.infinity, child: text),
+                const SizedBox(height: 8),
+                button!,
+              ],
+            )
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(child: text),
+                const SizedBox(width: 16),
+                if (button != null) Flexible(child: button),
+              ],
+            ),
+    );
   }
 
   @override
@@ -130,56 +191,10 @@ class StatusManagerState extends State<StatusManager> {
                                       color: context
                                           .colorScheme
                                           .surfaceContainerHigh,
-                                      child: Container(
-                                        width: min(constraints.maxWidth, 500),
-                                        constraints: const BoxConstraints(
-                                          minHeight: 54,
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 8,
-                                        ),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Flexible(
-                                              child: Text(
-                                                messages.last.text,
-                                                maxLines: 3,
-                                                style: context
-                                                    .textTheme
-                                                    .labelLarge
-                                                    ?.copyWith(
-                                                      color: context
-                                                          .colorScheme
-                                                          .onSurfaceVariant,
-                                                    ),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 16),
-                                            if (messages.last.actionState !=
-                                                null)
-                                              CommonMinFilledButtonTheme(
-                                                child: FilledButton.tonal(
-                                                  onPressed: () async {
-                                                    _cancelMessage(
-                                                      messages.last.id,
-                                                    );
-                                                    messages.last.actionState!
-                                                        .action();
-                                                  },
-                                                  child: Text(
-                                                    messages
-                                                        .last
-                                                        .actionState!
-                                                        .actionText,
-                                                  ),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
+                                      child: _messageBody(
+                                        context,
+                                        messages.last,
+                                        min(constraints.maxWidth, 500),
                                       ),
                                     ),
                                   );
