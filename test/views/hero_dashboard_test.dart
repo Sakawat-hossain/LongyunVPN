@@ -917,6 +917,11 @@ void main() {
       await tester.pump();
       expect(find.byTooltip('Connect'), findsOneWidget);
 
+      final ring = find.byKey(const ValueKey('hero-ring-0'));
+      final initialSize = tester.getSize(ring);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.getSize(ring).width, greaterThan(initialSize.width));
+
       container.read(isConnectingProvider.notifier).value = true;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
@@ -927,6 +932,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.byTooltip('Connect'), findsOneWidget);
+      final idleSize = tester.getSize(ring);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.getSize(ring), isNot(idleSize));
     },
   );
 

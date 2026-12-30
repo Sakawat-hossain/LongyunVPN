@@ -340,14 +340,23 @@ Start-Service -Name '$appHelperService'
       return WindowsHelperServiceStatus.none;
     }
     final output = result.stdout.toString();
-    if (output.contains('RUNNING') && await request.pingHelper()) {
+    // sc localizes state names. The numeric service state 4 is invariant.
+    if (isRunningService(output) && await request.pingHelper()) {
       return WindowsHelperServiceStatus.running;
     }
     return WindowsHelperServiceStatus.presence;
   }
 
+  static bool isRunningService(String output) =>
+      RegExp(r'^\s*[^:\r\n]+:\s*4\s+\S+', multiLine: true).hasMatch(output);
+
   Future<bool> registerService() async {
-    final status = await checkService();
+    var status = await checkService();
+    if (status == WindowsHelperServiceStatus.presence) {
+      // An upgraded helper can take a moment to answer its authenticated ping.
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      status = await checkService();
+    }
 
     if (status == WindowsHelperServiceStatus.running) {
       return true;
@@ -453,11 +462,13 @@ class MacOS {
     if (output.startsWith("There aren't any DNS Servers set on")) {
       return [];
     }
-    return output
+    final servers = output
         .split('\n')
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
         .toList();
+    if (servers.any((s) => InternetAddress.tryParse(s) == null)) return null;
+    return servers;
   }
 
   Future<List<String>?> get systemDns async {
@@ -483,7 +494,14 @@ class MacOS {
     final c = int.tryParse(octets[2]);
     final d = int.tryParse(octets[3]);
     if (a == null || b == null || c == null || d == null) return fallback;
-    if (a < 0 || a > 255 || b < 0 || b > 255 || c < 0 || c > 255 || d < 0 || d >= 254) {
+    if (a < 0 ||
+        a > 255 ||
+        b < 0 ||
+        b > 255 ||
+        c < 0 ||
+        c > 255 ||
+        d < 0 ||
+        d >= 254) {
       return fallback;
     }
     return '$a.$b.$c.${d + 1}';
@@ -500,6 +518,7 @@ class MacOS {
 
   Future<void> _updateDnsImpl(bool restore, String tunDnsServer) async {
     final savedMap = await preferences.getMacosOriginDnsMap();
+    final installed = await preferences.getMacosOriginDnsMap(installed: true);
     if (restore) {
       final targets = <String, List<String>>{...savedMap};
       if (targets.isEmpty) {
@@ -507,15 +526,18 @@ class MacOS {
         final svc = _activeDnsServiceName ?? await defaultServiceName;
         if (svc != null && legacyDns != null) {
           targets[svc] = legacyDns;
-        } else if (svc != null) {
-          final current = await _getDnsForService(svc);
-          if (current != null && current.contains(tunDnsServer)) {
-            targets[svc] = current.where((d) => d != tunDnsServer).toList();
-          }
         }
       }
-      final remaining = Map<String, List<String>>.from(savedMap);
+      final remaining = Map<String, List<String>>.from(targets);
       for (final entry in targets.entries) {
+        final current = await _getDnsForService(entry.key);
+        if (current == null) continue;
+        if (!ownsDns(current, installed[entry.key] ?? [tunDnsServer])) {
+          // A manual change after connect belongs to the user.
+          remaining.remove(entry.key);
+          installed.remove(entry.key);
+          continue;
+        }
         final res = await Process.run('networksetup', [
           '-setdnsservers',
           entry.key,
@@ -524,6 +546,7 @@ class MacOS {
         ]);
         if (res.exitCode == 0) {
           remaining.remove(entry.key);
+          installed.remove(entry.key);
           if (_activeDnsServiceName == entry.key) {
             _activeDnsServiceName = null;
           }
@@ -535,7 +558,10 @@ class MacOS {
         }
       }
       await preferences.setMacosOriginDnsMap(remaining);
+      await preferences.setMacosOriginDnsMap(installed, installed: true);
       if (remaining.isEmpty) {
+        originDns = null;
+        _activeDnsServiceName = null;
         await preferences.setMacosOriginDns(null);
       }
       return;
@@ -554,11 +580,23 @@ class MacOS {
       return;
     }
     _activeDnsServiceName = serviceName;
-    originDns = original;
+    final previous = installed[serviceName];
+    if (previous != null && !ownsDns(original, previous)) {
+      // A handover callback must not undo manual DNS changes made since
+      // connect. Drop ownership until the next explicit connection.
+      return;
+    }
+    final snapshot = previous != null
+        ? savedMap[serviceName] ?? original
+        : original;
+    originDns = snapshot;
     final nextMap = Map<String, List<String>>.from(savedMap)
-      ..[serviceName] = original;
+      ..[serviceName] = snapshot;
     await preferences.setMacosOriginDnsMap(nextMap);
-    await preferences.setMacosOriginDns(original);
+    await preferences.setMacosOriginDnsMap({
+      ...installed,
+      serviceName: [tunDnsServer],
+    }, installed: true);
     // Replace router DNS with the TUN virtual DNS address so queries cannot
     // leak directly to the LAN router ahead of the tunnel.
     final setRes = await Process.run('networksetup', [
@@ -572,8 +610,12 @@ class MacOS {
         logLevel: LogLevel.warning,
       );
       await preferences.setMacosOriginDnsMap(savedMap);
+      await preferences.setMacosOriginDnsMap(installed, installed: true);
     }
   }
+
+  static bool ownsDns(List<String> current, List<String> installed) =>
+      installed.length == 1 && listEquals(current, installed);
 }
 
 final macOS = system.isMacOS ? MacOS() : null;

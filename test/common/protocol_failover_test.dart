@@ -84,7 +84,8 @@ void main() {
       expect(groups.length, 2);
 
       final selectGroup = groups[0] as Map;
-      expect((selectGroup['proxies'] as List).first, 'Smart Failover');
+      expect((selectGroup['proxies'] as List).first, '🇺🇸 US REALITY');
+      expect((selectGroup['proxies'] as List).last, 'Smart Failover');
 
       final smartFailover = groups[1] as Map;
       expect(smartFailover['name'], 'Smart Failover');
@@ -95,6 +96,23 @@ void main() {
       expect(smartFailover['timeout'], 5000);
       expect(smartFailover['max-failed-times'], 3);
       expect(smartFailover['lazy'], isTrue);
+    });
+
+    test('fallback cannot select a node from an unrelated group', () {
+      for (final members in [['BD-A'], ['BD-B','BD-A']]) {
+        final raw = <String, dynamic>{
+          'proxies': [for (final name in ['BD-A','UK-A','BD-B']) {'name':name,'type':'vmess'}],
+          'proxy-groups': [
+            {'name':'BD','type':'select','proxies':members},
+            {'name':'UK','type':'select','proxies':['UK-A']},
+          ],
+        };
+        applyProtocolAndFailoverDefaults(raw);
+        applyProtocolAndFailoverDefaults(raw);
+        final groups = raw['proxy-groups'] as List;
+        expect(groups.length, members.length == 1 ? 2 : 3);
+        if (members.length == 2) expect(groups.last['proxies'], members);
+      }
     });
 
     test('does not inject duplicate failover group if fallback or url-test already exists', () {

@@ -455,16 +455,9 @@ func applyConfig(params *SetupParams) error {
 		cfg, err = executor.ParseWithPath(path)
 	}
 	if err != nil {
-		if currentConfig != nil {
-			// Preserve the live working config instead of wiping it with DefaultRawConfig().
-			return err
-		}
-		var fallbackErr error
-		cfg, fallbackErr = config.ParseRawConfig(config.DefaultRawConfig())
-		if fallbackErr != nil {
-			return fmt.Errorf(
-				"config unusable: %w (built-in default also failed: %v)", err, fallbackErr)
-		}
+		// Keep a running graph untouched. On cold start never install a
+		// default graph that has no user-selected outbound.
+		return fmt.Errorf("config unusable: %w", err)
 	}
 	if cfg == nil {
 		// Belt and braces: a nil config with a nil error would still crash, and

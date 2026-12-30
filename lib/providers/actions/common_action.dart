@@ -521,7 +521,7 @@ class CommonAction extends _$CommonAction {
         name == '.' ||
         name == '..') {
       commonPrint.log(
-        'Refusing untrusted or invalid release asset URL: $url',
+        'Refusing untrusted or invalid release asset',
         logLevel: LogLevel.warning,
       );
       _openReleasesPage(fallbackUrl);
@@ -545,8 +545,13 @@ class CommonAction extends _$CommonAction {
     // launch (closes the TOCTOU window).
     final appImagePath = _runningAppImagePath();
     final savePath = appImagePath ?? p.join(await appPath.homeDirPath, name);
+    // A cancelled download can still be closing a file when a retry begins.
     final partPath = appImagePath == null
-        ? '$savePath.part'
+        ? p.join(
+            p.dirname(savePath),
+            '${p.basenameWithoutExtension(name)}-$pid-'
+            '${DateTime.now().microsecondsSinceEpoch}${p.extension(name)}.part',
+          )
         : p.join(
             p.dirname(appImagePath),
             '.${p.basename(appImagePath)}.$pid.part',
@@ -581,7 +586,7 @@ class CommonAction extends _$CommonAction {
           cancelToken: cancelToken,
         ),
       );
-      if (ok != true) {
+      if (ok != true || cancelToken.isCancelled) {
         await File(partPath).safeDelete();
         if (!cancelToken.isCancelled) {
           globalState.showNotifier(l.updateDownloadFailed);

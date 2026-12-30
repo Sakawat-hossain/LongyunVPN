@@ -35,12 +35,21 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
       vsync: this,
       duration: const Duration(milliseconds: 2600),
     );
-    if (_isActive) {
-      _pulseController.repeat();
-    }
     ref.listenManual(isStartProvider, (prev, next) => _refreshActive());
     ref.listenManual(isConnectingProvider, (prev, next) => _refreshActive());
     ref.listenManual(reconnectAttemptProvider, (_, _) => _refreshActive());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The faint expanding rings continue while disconnected. TickerMode
+    // mutes offstage frames, and reduced motion keeps the static rings.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pulseController.stop();
+    } else if (!_pulseController.isAnimating) {
+      _pulseController.repeat();
+    }
   }
 
   bool get _hasConnectionIntent =>
@@ -69,14 +78,8 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
       if (!mounted) return;
       if (_isActive) {
         _toggleController.forward();
-        if (!_pulseController.isAnimating) {
-          _pulseController.repeat();
-        }
       } else {
         _toggleController.reverse();
-        _pulseController
-          ..stop()
-          ..value = 0.0;
       }
     });
   }
@@ -214,6 +217,7 @@ class _HeroConnectButtonState extends ConsumerState<HeroConnectButton>
                               t,
                             )!.withValues(alpha: ringAlpha.clamp(0.0, 1.0));
                             return Container(
+                              key: ValueKey('hero-ring-$i'),
                               width: ringSize,
                               height: ringSize,
                               decoration: BoxDecoration(

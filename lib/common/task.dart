@@ -152,8 +152,7 @@ Future<VM2<String, String>> _makeRealProfileTask(
   // which drags throughput under load. Cap it at 'strict' on desktop (matching
   // Clash Verge Rev); process rules still work. This also corrects installs
   // that persisted the old 'always' default before it was changed to 'strict'.
-  final isDesktop =
-      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+  final isDesktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
   final findProcessMode = resolveEffectiveFindProcessMode(
     configured: realPatchConfig.findProcessMode,
     splitTunnel: realPatchConfig.splitTunnel,
@@ -331,14 +330,13 @@ Future<VM2<String, String>> _makeRealProfileTask(
   if (data.proxyGroups.isNotEmpty) {
     rawConfig['proxy-groups'] = [
       for (final group in data.proxyGroups)
-        Map<String, dynamic>.from(group.toJson())
-          ..removeWhere(
-            (key, value) =>
-                value == null ||
-                key == 'id' ||
-                key == 'profileId' ||
-                key == 'order',
-          ),
+        Map<String, dynamic>.from(group.toJson())..removeWhere(
+          (key, value) =>
+              value == null ||
+              key == 'id' ||
+              key == 'profileId' ||
+              key == 'order',
+        ),
     ];
   }
   applyProtocolAndFailoverDefaults(rawConfig);
@@ -367,10 +365,10 @@ Future<VM2<String, String>> _makeRealProfileTask(
         for (final name in splitProcesses) 'PROCESS-NAME,$name,GLOBAL',
         'MATCH,DIRECT',
       ];
-      rules = applyBlockQuicRule(
-        [...includeRules, ...rules],
-        enabled: realPatchConfig.blockQuic,
-      );
+      rules = applyBlockQuicRule([
+        ...includeRules,
+        ...rules,
+      ], enabled: realPatchConfig.blockQuic);
     }
     if (rawConfig['find-process-mode'] == FindProcessMode.off.name) {
       rawConfig['find-process-mode'] = FindProcessMode.strict.name;
@@ -497,7 +495,8 @@ void _mergeEssentialFakeIpFilters(dynamic dnsConfig) {
     '+.stun.*.*.*',
   ];
   final current = List<String>.from(
-    (dnsConfig['fake-ip-filter'] as List?)?.map((e) => e.toString()) ?? const [],
+    (dnsConfig['fake-ip-filter'] as List?)?.map((e) => e.toString()) ??
+        const [],
   );
   final seen = current.map((e) => e.toLowerCase()).toSet();
   var changed = false;
@@ -530,10 +529,7 @@ void applyLinuxTunOffloadDefaults(
 const blockQuicRule = 'AND,((NETWORK,UDP),(DST-PORT,443)),REJECT';
 
 /// Prepends [blockQuicRule] when [enabled] is true unless a matching rule already exists.
-List<String> applyBlockQuicRule(
-  List<String> rules, {
-  required bool enabled,
-}) {
+List<String> applyBlockQuicRule(List<String> rules, {required bool enabled}) {
   if (!enabled) return rules;
   final alreadyPresent = rules.any((rule) {
     final normalized = rule.replaceAll(RegExp(r'\s+'), '').toUpperCase();
@@ -645,6 +641,14 @@ void _injectSmartFailoverGroupIfNeeded(Map<dynamic, dynamic> rawConfig) {
   final realServerNames = <String>[];
   for (final proxy in rawProxies) {
     if (proxy is! Map) continue;
+    if (const {
+      'direct',
+      'reject',
+      'pass',
+      'compatible',
+    }.contains(proxy['type']?.toString().toLowerCase())) {
+      continue;
+    }
     final name = proxy['name']?.toString().trim() ?? '';
     if (name.isEmpty ||
         _builtInProxyNames.contains(name.toUpperCase()) ||
@@ -657,41 +661,47 @@ void _injectSmartFailoverGroupIfNeeded(Map<dynamic, dynamic> rawConfig) {
 
   Map<dynamic, dynamic>? firstSelectGroup;
   for (final group in rawGroups) {
-    if (group is Map &&
-        group['type'] == 'select' &&
-        group['proxies'] is List) {
+    if (group is Map && group['type'] == 'select' && group['proxies'] is List) {
       firstSelectGroup = group;
       break;
     }
   }
   if (firstSelectGroup == null) return;
 
+  // An automatic group must never expand the chosen selector's membership.
+  // Keep manual order and skip provider-only and single-node selectors.
+  final allowed = realServerNames.toSet();
+  final members = (firstSelectGroup['proxies'] as List)
+      .whereType<String>()
+      .where(allowed.contains)
+      .toSet()
+      .toList();
+  if (members.length < 2) return;
   const failoverName = 'Smart Failover';
+  if (allowed.contains(failoverName) ||
+      rawGroups.any((g) => g is Map && g['name'] == failoverName)) {
+    return;
+  }
   final updatedSelectProxies = List<dynamic>.from(
     firstSelectGroup['proxies'] as List,
   );
   if (!updatedSelectProxies.contains(failoverName)) {
-    updatedSelectProxies.insert(0, failoverName);
+    updatedSelectProxies.add(failoverName);
     firstSelectGroup['proxies'] = updatedSelectProxies;
   }
 
-  final alreadyExists = rawGroups.any(
-    (g) => g is Map && g['name'] == failoverName,
-  );
-  if (!alreadyExists) {
-    final updatedGroups = List<dynamic>.from(rawGroups)
-      ..add(<String, dynamic>{
-        'name': failoverName,
-        'type': 'fallback',
-        'proxies': realServerNames,
-        'url': defaultTestUrl,
-        'interval': 180,
-        'timeout': 5000,
-        'max-failed-times': 3,
-        'lazy': true,
-      });
-    rawConfig['proxy-groups'] = updatedGroups;
-  }
+  final updatedGroups = List<dynamic>.from(rawGroups)
+    ..add(<String, dynamic>{
+      'name': failoverName,
+      'type': 'fallback',
+      'proxies': members,
+      'url': defaultTestUrl,
+      'interval': 180,
+      'timeout': 5000,
+      'max-failed-times': 3,
+      'lazy': true,
+    });
+  rawConfig['proxy-groups'] = updatedGroups;
 }
 
 /// Fills in health-check defaults on automatic proxy groups.
@@ -788,10 +798,10 @@ Future<String> _encodeLogsTask(List<Log> data) async {
 
 Future<MigrationData> oldToNowTask(Map<String, Object?> data) async {
   final homeDir = await appPath.homeDirPath;
-  return compute<
-    VM3<Map<String, Object?>, String, String>,
-    MigrationData
-  >(_oldToNowTask, VM3(data, homeDir, homeDir));
+  return compute<VM3<Map<String, Object?>, String, String>, MigrationData>(
+    _oldToNowTask,
+    VM3(data, homeDir, homeDir),
+  );
 }
 
 Future<MigrationData> _oldToNowTask(

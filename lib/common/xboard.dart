@@ -19,6 +19,7 @@ class XboardApiException implements Exception {
   /// rather than a rejection by the panel. Callers use this to avoid treating
   /// "the network is down" as "the session is invalid".
   final bool isNetworkError;
+  final String? transportReason;
 
   /// True when a non-idempotent request failed with an ambiguous transport
   /// error after it may have reached the server. Callers should reconcile
@@ -29,6 +30,7 @@ class XboardApiException implements Exception {
     this.message, {
     this.statusCode,
     this.isNetworkError = false,
+    this.transportReason,
     this.isAmbiguousWrite = false,
   });
 
@@ -518,7 +520,8 @@ class XboardCheckoutResult {
     this.isPaid = false,
   });
 
-  bool get isQr => !isPaid && type == 0 && payload != null && payload!.isNotEmpty;
+  bool get isQr =>
+      !isPaid && type == 0 && payload != null && payload!.isNotEmpty;
   bool get isUrl =>
       !isPaid && type == 1 && payload != null && payload!.isNotEmpty;
   bool get isUnknown => !isPaid && !isQr && !isUrl;
@@ -1026,18 +1029,14 @@ class XboardApi {
     return normalized;
   }
 
-  XboardApi({
-    List<String>? baseUrls,
-    String Function(Uri uri)? proxyResolver,
-  }) : this._internal(
-         _normalizeBaseUrls(baseUrls),
-         proxyResolver ?? _defaultProxyResolver,
-       );
+  XboardApi({List<String>? baseUrls, String Function(Uri uri)? proxyResolver})
+    : this._internal(
+        _normalizeBaseUrls(baseUrls),
+        proxyResolver ?? _defaultProxyResolver,
+      );
 
-  XboardApi._internal(
-    List<String> normalizedBaseUrls,
-    this._proxyResolver,
-  ) : _baseUrls = normalizedBaseUrls,
+  XboardApi._internal(List<String> normalizedBaseUrls, this._proxyResolver)
+    : _baseUrls = normalizedBaseUrls,
       _activeBaseUrl = normalizedBaseUrls.first,
       _dio = Dio(
         BaseOptions(
@@ -1180,6 +1179,9 @@ class XboardApi {
           lastError = e;
           if (_isPreTransmissionError(e)) continue;
           if (_isTransportError(e)) {
+            if (path == '/passport/auth/login') {
+              throw _wrapLoginError(e);
+            }
             throw XboardApiException(
               'Connection interrupted while submitting the request. Please refresh and check the latest status before trying again.',
               isNetworkError: true,
@@ -1206,6 +1208,9 @@ class XboardApi {
           lastError = e;
           if (_isPreTransmissionError(e)) continue;
           if (_isTransportError(e)) {
+            if (path == '/passport/auth/login') {
+              throw _wrapLoginError(e);
+            }
             throw XboardApiException(
               'Connection interrupted while submitting the request. Please refresh and check the latest status before trying again.',
               isNetworkError: true,
@@ -1291,9 +1296,42 @@ class XboardApi {
         _extractErrorMessage(error),
         statusCode: error.response?.statusCode,
         isNetworkError: error.response == null,
+        transportReason: error.response == null ? _networkReason(error) : null,
       );
     }
     return XboardApiException(_extractErrorMessage(error));
+  }
+
+  XboardApiException _wrapLoginError(Object error) => XboardApiException(
+    'Sign-in interrupted. Please try again.',
+    isNetworkError: true,
+    isAmbiguousWrite: true,
+    transportReason: error is DioException
+        ? _networkReason(error)
+        : 'connection interrupted',
+  );
+
+  // Fixed categories only. A transport exception may contain a URL, token,
+  // platform path, or the full body of a request.
+  String _networkReason(DioException error) {
+    if (error.error is HandshakeException ||
+        error.type == DioExceptionType.badCertificate) {
+      return 'TLS verification failed';
+    }
+    if (error.error is SocketException) {
+      final socket = error.error as SocketException;
+      if (socket.message.toLowerCase().contains('host lookup') ||
+          const {11001, 11002, -2, -3, 8}.contains(socket.osError?.errorCode)) {
+        return 'DNS lookup failed';
+      }
+    }
+    return switch (error.type) {
+      DioExceptionType.connectionTimeout => 'connection timed out',
+      DioExceptionType.receiveTimeout => 'response timed out',
+      DioExceptionType.sendTimeout => 'request timed out',
+      DioExceptionType.cancel => 'request canceled',
+      _ => 'connection failed',
+    };
   }
 
   String _extractErrorMessage(Object error) {
@@ -1325,10 +1363,8 @@ class XboardApi {
     try {
       final response = await _execute(
         '/passport/auth/login',
-        (client, target) => client.post(
-          target,
-          data: {'email': email, 'password': password},
-        ),
+        (client, target) =>
+            client.post(target, data: {'email': email, 'password': password}),
         failoverOnConnectError: true,
       );
       final data = _asMap(_responseData(response));
@@ -1495,10 +1531,8 @@ class XboardApi {
     try {
       final response = await _execute(
         '/client/app/getVersion',
-        (client, target) => client.get(
-          target,
-          queryParameters: {'token': token},
-        ),
+        (client, target) =>
+            client.get(target, queryParameters: {'token': token}),
         retryable: true,
       );
       final data = _asMap(_responseData(response));
@@ -1558,10 +1592,8 @@ class XboardApi {
         try {
           final currentRes = await _execute(
             '/user/plan/fetch',
-            (client, target) => client.get(
-              target,
-              queryParameters: {'id': currentPlanId},
-            ),
+            (client, target) =>
+                client.get(target, queryParameters: {'id': currentPlanId}),
             retryable: true,
           );
           final currentData = _asMap(_responseData(currentRes));
@@ -1639,10 +1671,8 @@ class XboardApi {
     try {
       final response = await _execute(
         '/user/order/checkout',
-        (client, target) => client.post(
-          target,
-          data: {'trade_no': tradeNo, 'method': method},
-        ),
+        (client, target) =>
+            client.post(target, data: {'trade_no': tradeNo, 'method': method}),
       );
       final body = _asMap(response.data);
       final type = body != null ? _parseInt(body['type']) : null;
@@ -1650,7 +1680,9 @@ class XboardApi {
       if (type == -1 && data == true) {
         return const XboardCheckoutResult(type: -1, isPaid: true);
       }
-      if ((type == 0 || type == 1) && data is String && data.trim().isNotEmpty) {
+      if ((type == 0 || type == 1) &&
+          data is String &&
+          data.trim().isNotEmpty) {
         return XboardCheckoutResult(type: type!, payload: data.trim());
       }
       return XboardCheckoutResult(type: type ?? -2);
@@ -1696,10 +1728,8 @@ class XboardApi {
     try {
       final response = await _execute(
         '/user/order/check',
-        (client, target) => client.get(
-          target,
-          queryParameters: {'trade_no': tradeNo},
-        ),
+        (client, target) =>
+            client.get(target, queryParameters: {'trade_no': tradeNo}),
         retryable: true,
       );
       return _parseInt(_responseData(response)) ?? -1;
@@ -1804,10 +1834,8 @@ class XboardApi {
     try {
       await _execute(
         '/user/removeActiveSession',
-        (client, target) => client.post(
-          target,
-          data: {'session_id': sessionId},
-        ),
+        (client, target) =>
+            client.post(target, data: {'session_id': sessionId}),
       );
     } catch (e) {
       throw _toApiException(e);
@@ -1855,10 +1883,8 @@ class XboardApi {
     try {
       await _execute(
         '/user/transfer',
-        (client, target) => client.post(
-          target,
-          data: {'transfer_amount': amountFen},
-        ),
+        (client, target) =>
+            client.post(target, data: {'transfer_amount': amountFen}),
       );
     } catch (e) {
       throw _toApiException(e);
@@ -1908,10 +1934,8 @@ class XboardApi {
     try {
       final response = await _execute(
         '/user/notice/fetch',
-        (client, target) => client.get(
-          target,
-          queryParameters: {'current': current},
-        ),
+        (client, target) =>
+            client.get(target, queryParameters: {'current': current}),
         retryable: true,
       );
       return _asList(_responseData(response))
@@ -1945,10 +1969,7 @@ class XboardApi {
     try {
       final response = await _execute(
         '/user/ticket/fetch',
-        (client, target) => client.get(
-          target,
-          queryParameters: {'id': id},
-        ),
+        (client, target) => client.get(target, queryParameters: {'id': id}),
         retryable: true,
       );
       final data = _asMap(_responseData(response));
@@ -1979,17 +2000,12 @@ class XboardApi {
     }
   }
 
-  Future<void> replyTicket({
-    required int id,
-    required String message,
-  }) async {
+  Future<void> replyTicket({required int id, required String message}) async {
     try {
       await _execute(
         '/user/ticket/reply',
-        (client, target) => client.post(
-          target,
-          data: {'id': id, 'message': message},
-        ),
+        (client, target) =>
+            client.post(target, data: {'id': id, 'message': message}),
       );
     } catch (e) {
       throw _toApiException(e);

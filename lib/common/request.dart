@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
@@ -181,9 +182,14 @@ class Request {
   Future<Response<T>> _getWithDirectFallback<T>(
     String url, {
     required ResponseType responseType,
+    String? etag,
   }) async {
     final options = Options(
       responseType: responseType,
+      headers: etag == null ? null : {'If-None-Match': etag},
+      validateStatus: etag == null
+          ? null
+          : (code) => code == 200 || code == 304,
       followRedirects: !isPlayStoreDistribution,
     );
     final wasProxied = _isProxiedUrl(url);
@@ -202,14 +208,40 @@ class Request {
     }
   }
 
-  Future<Response<Uint8List>> getFileResponseForUrl(String url) async {
+  static const maxProfileBytes = 4 * 1024 * 1024;
+
+  static Future<Uint8List> readProfileBytes(Stream<Uint8List> chunks) async {
+    final data = BytesBuilder(copy: false);
+    await for (final chunk in chunks.timeout(_receiveTimeout)) {
+      if (chunk.length > maxProfileBytes - data.length) {
+        throw const FormatException('Subscription exceeds 4 MiB.');
+      }
+      data.add(chunk);
+    }
+    return data.takeBytes();
+  }
+
+  Future<Response<Uint8List>> getFileResponseForUrl(
+    String url, {
+    String? etag,
+  }) async {
     try {
-      return await _getWithDirectFallback<Uint8List>(
+      final response = await _getWithDirectFallback<ResponseBody>(
         url,
-        responseType: ResponseType.bytes,
+        responseType: ResponseType.stream,
+        etag: etag,
       );
+      final bytes = await readProfileBytes(response.data!.stream);
+      return Response<Uint8List>(
+        requestOptions: response.requestOptions,
+        statusCode: response.statusCode,
+        headers: response.headers,
+        data: bytes,
+      );
+    } on FormatException {
+      rethrow;
     } catch (e) {
-      commonPrint.log('getFileResponseForUrl error ${e.toString()}');
+      commonPrint.log('Subscription request failed (${e.runtimeType})');
       if (e is DioException) {
         if (e.type == DioExceptionType.unknown) {
           throw '${currentAppLocalizations.unknownNetworkError}\n'
@@ -275,6 +307,7 @@ class Request {
     );
 
     for (var attempt = 1; attempt <= retries; attempt++) {
+      if (cancelToken?.isCancelled == true) return false;
       final wasProxied = _isProxiedUrl(url);
       try {
         await dio.download(
@@ -314,7 +347,7 @@ class Request {
             commonPrint.log(
               directCancelled
                   ? 'downloadFile cancelled'
-                  : 'downloadFile direct fallback $attempt/$retries failed: $directError',
+                  : 'downloadFile direct fallback $attempt/$retries failed (${directError.runtimeType})',
               logLevel: LogLevel.warning,
             );
             await deletePartial();
@@ -324,7 +357,7 @@ class Request {
           commonPrint.log(
             cancelled
                 ? 'downloadFile cancelled'
-                : 'downloadFile attempt $attempt/$retries failed: $e',
+                : 'downloadFile attempt $attempt/$retries failed (${e.runtimeType})',
             logLevel: LogLevel.warning,
           );
           await deletePartial();

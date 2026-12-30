@@ -5,6 +5,7 @@ import 'package:longyunvpn/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rust_api/rust_api.dart';
+import 'package:window_manager/window_manager.dart';
 
 import 'application.dart';
 import 'common/common.dart';
@@ -17,8 +18,8 @@ Future<void> main(List<String> args) async {
   // Before anything can make an HTTPS request. On a Windows machine whose root
   // store is incomplete, every call — sign-in, the panel API, fetching a
   // subscription — fails the TLS handshake without this.
-  await CaBundle.install();
   try {
+    await CaBundle.install();
     if (system.isDesktop) {
       await RustLib.init();
     }
@@ -32,11 +33,18 @@ Future<void> main(List<String> args) async {
       ),
     );
   } catch (e, s) {
-    await CrashLog.record(e, s, context: 'init');
-    return runApp(
+    await CrashLog.record(e, s, context: 'init')
+        .timeout(const Duration(seconds: 2), onTimeout: () {});
+    runApp(
       MaterialApp(
         home: InitErrorScreen(error: e, stack: s),
       ),
     );
+    // A failed init never reaches the normal desktop show callback.
+    if (system.isDesktop) {
+      await windowManager.ensureInitialized();
+      await windowManager.show();
+      await windowManager.focus();
+    }
   }
 }

@@ -293,6 +293,8 @@ class AuthNotifier extends Notifier<AuthState> {
     if (_logoutFuture != null || state.isLoading) return false;
     final epoch = ++_sessionEpoch;
     state = state.copyWith(isLoading: true, error: null);
+    var stage = 'Sign-in';
+    final timer = Stopwatch()..start();
     try {
       final token = await xboardApi.authenticate(email, password);
       if (!ref.mounted || epoch != _sessionEpoch) return false;
@@ -300,8 +302,10 @@ class AuthNotifier extends Notifier<AuthState> {
       // Sequential here (not parallelized) so a failing panel call surfaces its
       // own XboardApiException message to the login UI rather than a wrapped
       // ParallelWaitError.
+      stage = 'Account';
       final userInfo = await xboardApi.getUserInfo();
       if (epoch != _sessionEpoch) return false;
+      stage = 'Subscription';
       final subscribeInfo = await xboardApi.getSubscribe();
       if (epoch != _sessionEpoch) return false;
 
@@ -333,7 +337,16 @@ class AuthNotifier extends Notifier<AuthState> {
     } catch (e) {
       if (epoch == _sessionEpoch) {
         xboardApi.setToken(null);
-        state = state.copyWith(isLoading: false, error: e.toString());
+        final reason = e is XboardApiException ? e.transportReason : null;
+        final code = e is XboardApiException ? e.statusCode : null;
+        commonPrint.log(
+          'Account request [$stage] ${reason ?? code ?? "failed"} after ${timer.elapsedMilliseconds} ms',
+          logLevel: LogLevel.warning,
+        );
+        state = state.copyWith(
+          isLoading: false,
+          error: reason == null ? e.toString() : '$stage — $reason. Please try again.',
+        );
       }
       return false;
     }

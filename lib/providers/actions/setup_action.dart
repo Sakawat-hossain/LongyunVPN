@@ -7,6 +7,7 @@ class SetupAction extends _$SetupAction {
   String? _lastRuleGroupName;
   int _statusOpId = 0;
   int _runtimeQuery = 0;
+  Future<void> _profileWrites = Future.value();
   PatchClashConfig? _lastAppliedSettings;
 
   void _listenerError(String message) {
@@ -424,16 +425,20 @@ class SetupAction extends _$SetupAction {
         selectedMap: selectedMap,
         preferredGroupName: _lastRuleGroupName ?? currentGroup,
       );
-      if (target != null && target.isNotEmpty) {
-        final currentGlobal = selectedMap[GroupName.GLOBAL.name] ?? '';
-        if (currentGlobal != target) {
-          final selected = await proxiesAction.changeProxy(
-            groupName: GroupName.GLOBAL.name,
-            proxyName: target,
-            closeActiveConnections: false,
-          );
-          if (!selected || !ref.mounted) return;
-        }
+      if (target == null || target.isEmpty) {
+        globalState.showNotifier(
+          currentAppLocalizations.subscriptionApplyFailed,
+        );
+        return;
+      }
+      final currentGlobal = selectedMap[GroupName.GLOBAL.name] ?? '';
+      if (currentGlobal != target) {
+        final selected = await proxiesAction.changeProxy(
+          groupName: GroupName.GLOBAL.name,
+          proxyName: target,
+          closeActiveConnections: false,
+        );
+        if (!selected || !ref.mounted) return;
       }
       proxiesAction.updateCurrentGroupName(GroupName.GLOBAL.name);
     } else if (mode == Mode.rule) {
@@ -598,19 +603,17 @@ class SetupAction extends _$SetupAction {
     FutureOr Function()? onUpdated,
   }) async {
     var profile = ref.read(currentProfileProvider);
-    // On a fresh Play installation the core starts before sign-in. No profile
-    // means no setup and no permission to start a tunnel. An imported empty
-    // profile still goes through the core's normal validation.
-    if (isPlayStoreDistribution && profile == null) {
+    // The core can start before sign-in. Wait for a real profile.
+    if (profile == null) {
       globalState.lastConfigMd5 = null;
       return false;
     }
-    final nextProfile = await profile?.checkAndUpdateAndCopy();
+    final nextProfile = await profile.checkAndUpdateAndCopy();
     if (nextProfile != null) {
       profile = nextProfile;
       ref.read(profilesProvider.notifier).put(nextProfile);
     }
-    commonPrint.log('setup ===> ${profile?.id}');
+    commonPrint.log('setup ===> ${profile.id}');
     final patchConfig = ref.read(patchClashConfigProvider);
     final res = await _resolveEffectiveTun(patchConfig.tun.enable);
     if (res.isError) return false;
@@ -618,7 +621,7 @@ class SetupAction extends _$SetupAction {
     final realPatchConfig = patchConfig.copyWith(
       tun: patchConfig.tun.forRuntime(realTunEnable),
     );
-    final setupState = await ref.read(setupStateProvider(profile?.id).future);
+    final setupState = await ref.read(setupStateProvider(profile.id).future);
     if (system.isAndroid) {
       globalState.lastVpnState = ref.read(vpnStateProvider);
       final sharedState = ref.read(sharedStateProvider);
@@ -637,21 +640,60 @@ class SetupAction extends _$SetupAction {
     var succeeded = false;
     await globalState.loadingRun(
       () async {
-        final configFilePath = await appPath.configFilePath;
-        await File(configFilePath).safeWriteAsString(yamlString);
-        final message = await coreController.setupConfig(
-          setupState: setupState,
-          params: _setupParams,
-          preloadInvoke: preloadInvoke,
-        );
-        if (message.isNotEmpty && !message.endsWith('is empty')) {
-          _listenerError(message);
-          throw message;
+        final previous = _profileWrites;
+        final done = Completer<void>();
+        _profileWrites = done.future;
+        await previous;
+        try {
+          final target = File(await appPath.configFilePath);
+          final staging = File(await appPath.coreTempFilePath);
+          if (!ref.mounted ||
+              ref.read(currentProfileProvider)?.id != profile?.id) {
+            return;
+          }
+          final old = await target.exists() ? await target.readAsBytes() : null;
+          try {
+            await staging.parent.create(recursive: true);
+            await staging.writeAsString(yamlString, flush: true);
+            final validation = await coreController.validateConfig(
+              staging.path,
+            );
+            if (validation.isNotEmpty) throw validation;
+            if (!ref.mounted ||
+                ref.read(currentProfileProvider)?.id != profile?.id) {
+              return;
+            }
+            await staging.rename(target.path);
+            try {
+              final message = await coreController.setupConfig(
+                setupState: setupState,
+                params: _setupParams,
+                preloadInvoke: preloadInvoke,
+              );
+              if (message.isNotEmpty) {
+                _listenerError(message);
+                throw message;
+              }
+            } catch (_) {
+              globalState.lastConfigMd5 = null;
+              if (old != null) {
+                await staging.writeAsBytes(old, flush: true);
+                await staging.rename(target.path);
+              } else {
+                await target.safeDelete();
+              }
+              rethrow;
+            }
+          } finally {
+            await staging.safeDelete();
+          }
+          _lastAppliedSettings = patchConfig;
+          globalState.lastConfigMd5 = yamlMd5;
+          succeeded = true;
+        } finally {
+          done.complete();
         }
-        _lastAppliedSettings = patchConfig;
-        globalState.lastConfigMd5 = yamlMd5;
-        succeeded = true;
-        await onUpdated?.call();
+        if (succeeded && ref.mounted) await onUpdated?.call();
       },
       silence: true,
       tag: !silence ? LoadingTag.proxies : null,

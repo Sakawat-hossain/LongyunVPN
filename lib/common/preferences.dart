@@ -419,9 +419,9 @@ class Preferences {
     }
   }
 
-  Future<Map<String, List<String>>> getMacosOriginDnsMap() async {
+  Future<Map<String, List<String>>> getMacosOriginDnsMap({bool installed = false}) async {
     final preferences = await sharedPreferencesCompleter.future;
-    final raw = preferences?.getString(_macosOriginDnsMapKey);
+    final raw = preferences?.getString(installed ? 'macosInstalledDns' : _macosOriginDnsMapKey);
     if (raw == null || raw.isEmpty) return {};
     try {
       final decoded = json.decode(raw);
@@ -440,12 +440,13 @@ class Preferences {
     }
   }
 
-  Future<void> setMacosOriginDnsMap(Map<String, List<String>>? map) async {
+  Future<void> setMacosOriginDnsMap(Map<String, List<String>>? map, {bool installed = false}) async {
     final preferences = await sharedPreferencesCompleter.future;
+    final key = installed ? 'macosInstalledDns' : _macosOriginDnsMapKey;
     if (map == null || map.isEmpty) {
-      await preferences?.remove(_macosOriginDnsMapKey);
+      await preferences?.remove(key);
     } else {
-      await preferences?.setString(_macosOriginDnsMapKey, json.encode(map));
+      await preferences?.setString(key, json.encode(map));
     }
   }
 

@@ -12,6 +12,11 @@ import 'clash_config.dart';
 part 'generated/profile.freezed.dart';
 part 'generated/profile.g.dart';
 
+// Store only an opaque validator and digests. Never reuse a 304 across
+// profiles, account changes or a file edited since the last validation.
+final _validators =
+    <int, ({String source, String tag, DateTime modified, int size})>{};
+
 @freezed
 abstract class SubscriptionInfo with _$SubscriptionInfo {
   const factory SubscriptionInfo({
@@ -208,16 +213,57 @@ extension ProfileExtension on Profile {
         Uri.tryParse(url)?.isScheme('https') != true) {
       throw const FormatException('A secure subscription URL is required.');
     }
-    final response = await request.getFileResponseForUrl(url);
+    final existing = await _getFile(false);
+    final before = await existing.stat();
+    final validator = _validators[id];
+    final source = url.toMd5();
+    final canReuse =
+        validator != null &&
+        validator.source == source &&
+        before.type == FileSystemEntityType.file &&
+        before.modified == validator.modified &&
+        before.size == validator.size;
+    var response = await request.getFileResponseForUrl(
+      url,
+      etag: canReuse ? validator.tag : null,
+    );
+    if (response.statusCode == 304) {
+      final now = await existing.stat();
+      if (now.type == FileSystemEntityType.file &&
+          before.modified == now.modified &&
+          before.size == now.size) {
+        final info = response.headers.value('subscription-userinfo');
+        return copyWith(
+          lastUpdateDate: DateTime.now(),
+          subscriptionInfo: info == null
+              ? subscriptionInfo
+              : SubscriptionInfo.formHString(info),
+        );
+      }
+      response = await request.getFileResponseForUrl(url);
+    }
     final disposition = response.headers.value('content-disposition');
     final userinfo = response.headers.value('subscription-userinfo');
-    return copyWith(
+    final saved = await copyWith(
       label: label.takeFirstValid([
         utils.getFileNameForDisposition(disposition),
         id.toString(),
       ]),
       subscriptionInfo: SubscriptionInfo.formHString(userinfo),
     ).saveFile(response.data ?? Uint8List.fromList([]));
+    _validators.remove(id);
+    final tag = response.headers.value('etag');
+    if (tag != null && tag.isNotEmpty && tag.length <= 512) {
+      final stat = await existing.stat();
+      if (_validators.length >= 64) _validators.remove(_validators.keys.first);
+      _validators[id] = (
+        source: source,
+        tag: tag,
+        modified: stat.modified,
+        size: stat.size,
+      );
+    }
+    return saved;
   }
 
   Future<Profile> saveFile(Uint8List bytes) async {
@@ -230,8 +276,10 @@ extension ProfileExtension on Profile {
       if (message.isNotEmpty) {
         throw message;
       }
-      final mFile = await file;
-      await tempFile.copy(mFile.path);
+      final mFile = await _getFile(false);
+      await mFile.parent.create(recursive: true);
+      await tempFile.rename(mFile.path);
+      _validators.remove(id);
       return copyWith(lastUpdateDate: DateTime.now());
     } finally {
       await tempFile.safeDelete();

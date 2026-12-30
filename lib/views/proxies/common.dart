@@ -77,13 +77,17 @@ void updateCurrentUnfoldSet(Set<String> value) {
 }
 
 int _delayTestGeneration = 0;
+final _inFlight = <(String, String), Object>{};
 
 void cancelDelayTests() {
   _delayTestGeneration++;
+  _inFlight.clear();
 }
 
 Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) async {
   final ref = globalState.rootRef;
+  final generation = _delayTestGeneration;
+  final profileId = ref.read(currentProfileProvider)?.id;
   final groups = getGroups();
   final selectedMap = ref.read(
     currentProfileProvider.select((state) => state?.selectedMap ?? {}),
@@ -99,6 +103,9 @@ Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) async {
   if (state.proxyName.isEmpty) {
     return;
   }
+  final key = (currentTestUrl, state.proxyName);
+  final ticket = Object();
+  _inFlight[key] = ticket;
   ref
       .read(proxiesActionProvider.notifier)
       .setDelay(Delay(url: currentTestUrl, name: state.proxyName, value: 0));
@@ -113,6 +120,12 @@ Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) async {
       message: e.toString(),
     );
   }
+  if (_inFlight[key] != ticket) return;
+  _inFlight.remove(key);
+  if (generation != _delayTestGeneration ||
+      ref.read(currentProfileProvider)?.id != profileId) {
+    return;
+  }
   final message = delay.message;
   if ((delay.value ?? -1) <= 0 && message != null && message.isNotEmpty) {
     commonPrint.log(
@@ -124,7 +137,15 @@ Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) async {
 }
 
 Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
-  final gen = ++_delayTestGeneration;
+  cancelDelayTests();
+  final gen = _delayTestGeneration;
+  final pending = globalState.rootRef.read(delayDataSourceProvider.notifier);
+  final cached = globalState.rootRef.read(delayDataSourceProvider);
+  pending.value = {
+    for (final entry in cached.entries)
+      entry.key: Map<String, int?>.from(entry.value)
+        ..removeWhere((_, value) => value == 0),
+  };
   for (final batch in proxies.batch(maxConcurrentDelayTests)) {
     if (gen != _delayTestGeneration) return;
     await Future.wait(
@@ -160,8 +181,21 @@ Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
 /// server is not.
 bool isRealServerNode(String name) {
   const infoMarkers = [
-    '剩余流量', '套餐到期', '距离下次', '重置', '到期', '过期', '官网', '订阅',
-    'expire', 'expir', 'traffic', 'reset', 'remaining', 'official', 'subscribe',
+    '剩余流量',
+    '套餐到期',
+    '距离下次',
+    '重置',
+    '到期',
+    '过期',
+    '官网',
+    '订阅',
+    'expire',
+    'expir',
+    'traffic',
+    'reset',
+    'remaining',
+    'official',
+    'subscribe',
   ];
   final lower = name.toLowerCase();
   for (final marker in infoMarkers) {
@@ -209,12 +243,51 @@ String? resolveGlobalTargetProxy({
   final globalGroup = groups.getGroup(GroupName.GLOBAL.name);
   if (globalGroup == null) return null;
   final globalNames = globalGroup.all.map((p) => p.name).toSet();
+  final byName = {for (final group in groups) group.name: group};
+  final members = {
+    for (final group in groups)
+      group.name: {for (final entry in group.all) entry.name: entry},
+  };
+  // Check membership at every hop. A saved choice can outlive a refresh.
+  String? leafOf(String name) {
+    final visited = <String>{};
+    while (visited.add(name)) {
+      final group = byName[name];
+      if (group == null) return name;
+      final next = group.getCurrentSelectedName(selectedMap[name] ?? '');
+      if (!members[name]!.containsKey(next)) return null;
+      name = next;
+    }
+    return null;
+  }
+
+  bool usable(String name) {
+    if (!globalNames.contains(name) || isBuiltInProxyName(name)) return false;
+    final leaf = leafOf(name);
+    if (leaf == null || isBuiltInProxyName(leaf) || !isRealServerNode(leaf)) {
+      return false;
+    }
+    final proxy = members.values
+        .map((m) => m[leaf])
+        .whereType<Proxy>()
+        .firstOrNull;
+    if (proxy == null) return false;
+    return !const {
+      'direct',
+      'reject',
+      'rejectdrop',
+      'pass',
+      'compatible',
+      'selector',
+      'fallback',
+      'urltest',
+      'loadbalance',
+      'relay',
+    }.contains(proxy.type.toLowerCase().replaceAll('-', ''));
+  }
 
   final currentGlobal = selectedMap[GroupName.GLOBAL.name]?.trim() ?? '';
-  if (currentGlobal.isNotEmpty &&
-      !isBuiltInProxyName(currentGlobal) &&
-      isRealServerNode(currentGlobal) &&
-      globalNames.contains(currentGlobal)) {
+  if (usable(currentGlobal)) {
     return currentGlobal;
   }
 
@@ -229,25 +302,16 @@ String? resolveGlobalTargetProxy({
       .firstOrNull;
 
   if (candidateGroup != null) {
-    final resolved = computeRealSelectedProxyState(
-      candidateGroup.name,
-      groups: groups,
-      selectedMap: selectedMap,
-    ).proxyName.trim();
-    if (resolved.isNotEmpty &&
-        !isBuiltInProxyName(resolved) &&
-        isRealServerNode(resolved) &&
-        globalNames.contains(resolved)) {
+    final resolved = leafOf(candidateGroup.name);
+    if (resolved != null && usable(resolved)) {
       return resolved;
     }
-    if (!isBuiltInProxyName(candidateGroup.name) &&
-        globalNames.contains(candidateGroup.name)) {
+    if (usable(candidateGroup.name)) {
       return candidateGroup.name;
     }
   }
 
-  final fallbackNodes = selectableServerNodes(globalGroup.all);
-  return fallbackNodes.firstOrNull?.name;
+  return globalNames.where(usable).firstOrNull;
 }
 
 /// The name of the fastest proxy in [proxies] — the lowest *positive* delay per

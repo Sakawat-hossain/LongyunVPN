@@ -30,15 +30,14 @@ GroupsState currentGroupsState(Ref ref) {
       }),
     ),
   );
+  final hasRuleGroups = groups.any((g) =>
+      g.hidden != true && g.name != GroupName.GLOBAL.name);
   return GroupsState(
     value: switch (mode) {
       Mode.direct => [],
       Mode.global => groups.toList(),
-      Mode.rule =>
-        groups
-            .where((item) => item.hidden == false)
-            .where((element) => element.name != GroupName.GLOBAL.name)
-            .toList(),
+      Mode.rule => groups.where((g) => g.hidden != true &&
+          (!hasRuleGroups || g.name != GroupName.GLOBAL.name)).toList(),
     },
   );
 }

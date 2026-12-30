@@ -46,6 +46,9 @@ class _UpdateProgressDialogState extends State<UpdateProgressDialog> {
   @override
   void dispose() {
     _cancelFallbackTimer?.cancel();
+    if (!_done && !widget.cancelToken.isCancelled) {
+      widget.cancelToken.cancel();
+    }
     super.dispose();
   }
 
@@ -64,7 +67,11 @@ class _UpdateProgressDialogState extends State<UpdateProgressDialog> {
     );
     _done = true;
     _cancelFallbackTimer?.cancel();
-    if (mounted) Navigator.of(context).pop(ok);
+    if (mounted) {
+      Navigator.of(
+        context,
+      ).pop(ok && !_cancelling && !widget.cancelToken.isCancelled);
+    }
   }
 
   void _onCancel() {
@@ -80,7 +87,8 @@ class _UpdateProgressDialogState extends State<UpdateProgressDialog> {
     });
   }
 
-  static String _mb(int bytes) => '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  static String _mb(int bytes) =>
+      '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +112,7 @@ class _UpdateProgressDialogState extends State<UpdateProgressDialog> {
             Text(
               known
                   ? '${_mb(_received)} / ${_mb(_total)}  ·  '
-                      '${((fraction ?? 0) * 100).toStringAsFixed(0)}%'
+                        '${((fraction ?? 0) * 100).toStringAsFixed(0)}%'
                   : _mb(_received),
               style: context.textTheme.bodySmall,
             ),

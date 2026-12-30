@@ -47,9 +47,21 @@ List<String> buildXboardBaseUrls([List<String> extraMirrors = const []]) {
   final seen = <String>{};
   return [
     for (final url in candidates)
-      if (seen.add(url.replaceAll(RegExp(r'/+$'), '')))
+      if (isValidPanelUrl(url) && seen.add(url.replaceAll(RegExp(r'/+$'), '')))
         url.replaceAll(RegExp(r'/+$'), ''),
   ];
+}
+
+// Mirrors come only from the release configuration, never a downloaded profile.
+bool isValidPanelUrl(String value) {
+  final uri = Uri.tryParse(value);
+  return uri != null &&
+      uri.scheme == 'https' &&
+      uri.host.isNotEmpty &&
+      uri.userInfo.isEmpty &&
+      !uri.hasQuery &&
+      !uri.hasFragment &&
+      uri.path.replaceAll(RegExp(r'/+$'), '').endsWith('/api/v1');
 }
 
 /// The public marketing site, linked from Tools.
@@ -138,7 +150,7 @@ const httpTimeoutDuration = Duration(milliseconds: 8000);
 /// behind a full wave of [httpTimeoutDuration] timeouts, which the client's own
 /// timeout cannot wait out — so the surplus comes back as "timeout" for nodes
 /// that are perfectly healthy.
-const maxConcurrentDelayTests = 50;
+const maxConcurrentDelayTests = 8;
 
 const moreDuration = Duration(milliseconds: 100);
 const animateDuration = Duration(milliseconds: 100);

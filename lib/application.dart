@@ -10,6 +10,7 @@ import 'package:longyunvpn/plugins/app.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/views/dashboard/widgets/routing_notice.dart';
+import 'package:longyunvpn/views/proxies/common.dart' show cancelDelayTests;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -106,8 +107,22 @@ class ApplicationState extends ConsumerState<Application> {
         child: ConnectivityManager(
           onConnectivityChanged: (results) async {
             commonPrint.log('connectivityChanged ${results.toString()}');
+            cancelDelayTests();
+            ref.read(delayDataSourceProvider.notifier).value = {};
             if (system.isDesktop && ref.read(isStartProvider)) {
               unawaited(coreController.resetConnections());
+              if (system.isMacOS && !ref.read(suspendProvider)) {
+                final mode = ref.read(autoSetSystemDnsStateProvider);
+                if (mode.a && mode.b) {
+                  await macOS?.updateDns(
+                    false,
+                    fakeIpRange: ref
+                        .read(patchClashConfigProvider)
+                        .dns
+                        .fakeIpRange,
+                  );
+                }
+              }
             }
           },
           child: child,

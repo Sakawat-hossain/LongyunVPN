@@ -30,6 +30,7 @@ class _ProxyManagerState extends ConsumerState<ProxyManager> {
           : await proxy?.stopProxy(port),
       isCurrent: () => mounted && revision == _revision,
       enable: enable,
+      retryOnce: system.isMacOS,
     );
     if (failure == null || !mounted || revision != _revision) return;
     commonPrint.log('update system proxy failed', logLevel: LogLevel.warning);
@@ -80,12 +81,19 @@ Future<ProxyFailure?> applyProxyChange({
   required Future<bool?> Function() apply,
   required bool Function() isCurrent,
   required bool enable,
+  bool retryOnce = false,
 }) async {
-  try {
-    if (await apply() != false) return null;
-  } catch (_) {
-    // Use the same recovery path as an explicit failure.
+  for (var attempt = 0; attempt < (retryOnce ? 2 : 1); attempt++) {
+    if (attempt > 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 750));
+      if (!isCurrent()) return null;
+    }
+    try {
+      if (await apply() != false) return null;
+    } catch (_) {
+      // Use the same recovery path as an explicit failure.
+    }
+    if (!isCurrent()) return null;
   }
-  if (!isCurrent()) return null;
   return enable ? ProxyFailure.enable : ProxyFailure.restore;
 }

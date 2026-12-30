@@ -130,7 +130,6 @@ class SingleInstanceLock {
       return false;
     }
     final deadline = DateTime.now().add(const Duration(seconds: 6));
-    var attempt = 0;
     while (true) {
       RandomAccessFile? candidateFile;
       try {
@@ -148,13 +147,13 @@ class SingleInstanceLock {
           return false;
         }
         if (DateTime.now().isAfter(deadline)) {
-          commonPrint.log(
-            'single-instance lock unavailable after ${attempt + 1} attempts: $e',
-            logLevel: LogLevel.warning,
+          final code = e is FileSystemException ? e.osError?.errorCode : null;
+          throw StateError(
+            'LongyunVPN could not open its startup lock. Close any other '
+            'LongyunVPN window and check the app data folder permissions.'
+            '${code == null ? '' : ' (OS $code)'}',
           );
-          return false;
         }
-        attempt++;
         await Future.delayed(const Duration(milliseconds: 250));
       }
     }

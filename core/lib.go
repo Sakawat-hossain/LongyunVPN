@@ -271,7 +271,10 @@ func startTUN(callback unsafe.Pointer, fd C.int, stackChar, addressChar, dnsChar
 		return false
 	}
 	if !isRunning.Load() {
-		handleStartListener()
+		if !handleStartListener() {
+			handleStopTun()
+			return false
+		}
 	} else {
 		handleResetConnections()
 	}

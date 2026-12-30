@@ -16,18 +16,25 @@ class AppPath {
 
   AppPath._internal() {
     appDirPath = join(dirname(Platform.resolvedExecutable));
-    getApplicationSupportDirectory().then((value) {
-      dataDir.complete(value);
-    });
-    getTemporaryDirectory().then((value) {
-      tempDir.complete(value);
-    });
-    getDownloadsDirectory().then((value) {
-      downloadDir.complete(value);
-    });
-    getApplicationCacheDirectory().then((value) {
-      cacheDir.complete(value);
-    });
+    // Propagate failures to the startup handler rather than hanging.
+    dataDir.future.ignore();
+    dataDir.complete(getApplicationSupportDirectory());
+    tempDir.future.ignore();
+    tempDir.complete(getTemporaryDirectory());
+    downloadDir.future.ignore();
+    downloadDir.complete(_downloadsOrTemporary());
+    cacheDir.future.ignore();
+    cacheDir.complete(getApplicationCacheDirectory());
+  }
+
+  Future<Directory> _downloadsOrTemporary() async {
+    try {
+      final directory = await getDownloadsDirectory();
+      if (directory != null) return directory;
+    } on UnsupportedError {
+      // Some platforms have no public Downloads folder.
+    }
+    return tempDir.future;
   }
 
   @visibleForTesting

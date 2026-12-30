@@ -61,6 +61,37 @@ void main() {
       );
     });
 
+    test('rejects nested direct, renamed direct and cyclic selectors', () {
+      const invalid = [
+        Group(
+          name: 'GLOBAL',
+          type: GroupType.Selector,
+          all: [
+            Proxy(name: 'Local', type: 'direct'),
+            Proxy(name: 'Region', type: 'selector'),
+          ],
+        ),
+        Group(
+          name: 'Region',
+          type: GroupType.Selector,
+          now: 'DIRECT',
+          all: [
+            Proxy(name: 'DIRECT', type: 'direct'),
+            Proxy(name: 'Region', type: 'selector'),
+          ],
+        ),
+      ];
+      for (final option in ['DIRECT', 'Region']) {
+        expect(
+          resolveGlobalTargetProxy(
+            groups: invalid,
+            selectedMap: {'GLOBAL': 'Region', 'Region': option},
+          ),
+          isNull,
+        );
+      }
+    });
+
     test('falls back to first selectable node when Rule group has none', () {
       const onlyGlobal = [
         Group(
@@ -83,17 +114,17 @@ void main() {
   group('applyDefaultSnifferIfDisabled', () {
     test('enables sniffer when Go core returned zero-value disabled stub', () {
       final rawConfig = <String, dynamic>{
-        'sniffer': {
-          'enable': false,
-          'sniff': <String, dynamic>{},
-        },
+        'sniffer': {'enable': false, 'sniff': <String, dynamic>{}},
       };
       applyDefaultSnifferIfDisabled(rawConfig);
       final sniffer = rawConfig['sniffer'] as Map;
       expect(sniffer['enable'], isTrue);
       expect(sniffer['force-dns-mapping'], isTrue);
       expect(sniffer['parse-pure-ip'], isTrue);
-      expect((sniffer['sniff'] as Map).keys, containsAll(['HTTP', 'TLS', 'QUIC']));
+      expect(
+        (sniffer['sniff'] as Map).keys,
+        containsAll(['HTTP', 'TLS', 'QUIC']),
+      );
     });
 
     test('preserves explicit user sniffer configuration', () {
@@ -101,7 +132,9 @@ void main() {
         'sniffer': {
           'enable': false,
           'sniff': {
-            'TLS': {'ports': [443]},
+            'TLS': {
+              'ports': [443],
+            },
           },
         },
       };
@@ -155,20 +188,29 @@ void main() {
     test('contains panel/local entries and excludes China sites & 172.2*', () {
       expect(
         defaultBypassDomain,
-        containsAll(['admin.jsssbd.com', 'api.jsssbd.com', '<local>', '::1', '169.254.*']),
+        containsAll([
+          'admin.jsssbd.com',
+          'api.jsssbd.com',
+          '<local>',
+          '::1',
+          '169.254.*',
+        ]),
       );
       expect(defaultBypassDomain, isNot(contains('*zhihu.com')));
       expect(defaultBypassDomain, isNot(contains('*jd.com')));
       expect(defaultBypassDomain, isNot(contains('172.2*')));
     });
 
-    test('Tun.getRealTun sets autoDetectInterface and routeExcludeAddress on desktop', () {
-      if (!system.isDesktop) return;
-      final real = const Tun().getRealTun(RouteMode.config);
-      expect(real.autoRoute, isTrue);
-      expect(real.autoDetectInterface, isTrue);
-      expect(real.routeExcludeAddress, isNotEmpty);
-      expect(real.routeExcludeAddress, contains('192.168.0.0/16'));
-    });
+    test(
+      'Tun.getRealTun sets autoDetectInterface and routeExcludeAddress on desktop',
+      () {
+        if (!system.isDesktop) return;
+        final real = const Tun().getRealTun(RouteMode.config);
+        expect(real.autoRoute, isTrue);
+        expect(real.autoDetectInterface, isTrue);
+        expect(real.routeExcludeAddress, isNotEmpty);
+        expect(real.routeExcludeAddress, contains('192.168.0.0/16'));
+      },
+    );
   });
 }
