@@ -988,7 +988,7 @@
   "connectionSection": "সংযোগ",
   "diagnosticsAndMoreSection": "ডায়াগনস্টিকস ও আরও",
   "blockQuic": "QUIC (HTTP/3) ব্লক করুন",
-  "blockQuicDesc": "রুল মোডে UDP/443 বন্ধ করে ব্রাউজারকে TUN-এ দ্রুত TCP ব্যবহার করতে বাধ্য করুন",
+  "blockQuicDesc": "রুল ও গ্লোবাল মোডে UDP পোর্ট 443 বন্ধ রাখে। অ্যাপগুলো TCP ব্যবহার করতে পারে।",
   "accountAndSecuritySection": "অ্যাকাউন্ট ও নিরাপত্তা",
   "activeSessions": "সক্রিয় সেশন",
   "changePassword": "পাসওয়ার্ড পরিবর্তন করুন",

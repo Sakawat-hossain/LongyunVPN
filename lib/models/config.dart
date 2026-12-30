@@ -295,12 +295,15 @@ abstract class Config with _$Config {
 
   factory Config.fromJson(Map<String, Object?> json) => _$ConfigFromJson(json);
 
-  factory Config.realFromJson(Map<String, Object?>? json) {
+  factory Config.realFromJson(Map<String, Object?>? json, {System? platform}) {
     if (json == null) {
-      // A clean Windows install starts with strict routing ready for TUN.
-      // Never reinterpret a previously saved opt-out or turn on TUN here.
+      final os = platform ?? system;
       const config = Config(themeProps: defaultThemeProps);
-      return system.isWindows
+      // Fresh Android installs use the VPN tunnel without advertising an
+      // additional HTTP proxy. Keep the legacy JSON fallback for upgrades.
+      if (os.isAndroid) return config.copyWith.vpnProps(systemProxy: false);
+      // Prepare strict routing on Windows without turning on TUN.
+      return os.isWindows
           ? config.copyWith.patchClashConfig.tun(strictRoute: true)
           : config;
     }

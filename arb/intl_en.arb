@@ -1023,7 +1023,7 @@
   "connectionSection": "Connection",
   "diagnosticsAndMoreSection": "Diagnostics & More",
   "blockQuic": "Block QUIC (HTTP/3)",
-  "blockQuicDesc": "Reject UDP/443 in Rule mode so browsers use faster TCP over TUN",
+  "blockQuicDesc": "Blocks UDP port 443 in Rule and Global modes. Apps may switch to TCP.",
   "accountAndSecuritySection": "Account & Security",
   "activeSessions": "Active Sessions",
   "changePassword": "Change Password",

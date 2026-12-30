@@ -988,7 +988,7 @@
   "connectionSection": "連線設定",
   "diagnosticsAndMoreSection": "診斷與更多",
   "blockQuic": "封鎖 QUIC (HTTP/3)",
-  "blockQuicDesc": "在規則模式下拒絕 UDP 443，讓瀏覽器在 TUN 模式下改用更快的 TCP 連線",
+  "blockQuicDesc": "在規則模式和全域模式下封鎖 UDP 443 連接埠的流量。應用程式可能會改用 TCP。",
   "accountAndSecuritySection": "帳號與安全",
   "activeSessions": "作用中工作階段",
   "changePassword": "變更密碼",

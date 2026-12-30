@@ -2804,7 +2804,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get blockQuicDesc =>
-      'ルールモードで UDP/443 を拒否し、TUN 経由でブラウザが高速な TCP を使用するようにします';
+      'ルールモードとグローバルモードで UDP ポート 443 をブロックします。アプリが TCP に切り替わる場合があります。';
 
   @override
   String get accountAndSecuritySection => 'アカウントとセキュリティ';

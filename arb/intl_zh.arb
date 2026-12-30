@@ -988,7 +988,7 @@
   "connectionSection": "连接设置",
   "diagnosticsAndMoreSection": "诊断与更多",
   "blockQuic": "屏蔽 QUIC (HTTP/3)",
-  "blockQuicDesc": "在规则模式下拒绝 UDP 443，让浏览器在 TUN 模式下改用更快的 TCP 连接",
+  "blockQuicDesc": "在规则模式和全局模式下阻止 UDP 443 端口的流量。应用可能会改用 TCP。",
   "accountAndSecuritySection": "账号与安全",
   "activeSessions": "活跃设备",
   "changePassword": "修改密码",

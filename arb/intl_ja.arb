@@ -988,7 +988,7 @@
   "connectionSection": "接続",
   "diagnosticsAndMoreSection": "診断・その他",
   "blockQuic": "QUIC (HTTP/3) をブロック",
-  "blockQuicDesc": "ルールモードで UDP/443 を拒否し、TUN 経由でブラウザが高速な TCP を使用するようにします",
+  "blockQuicDesc": "ルールモードとグローバルモードで UDP ポート 443 をブロックします。アプリが TCP に切り替わる場合があります。",
   "accountAndSecuritySection": "アカウントとセキュリティ",
   "activeSessions": "アクティブなセッション",
   "changePassword": "パスワードを変更",

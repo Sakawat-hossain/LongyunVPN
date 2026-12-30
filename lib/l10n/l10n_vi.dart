@@ -2924,7 +2924,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get blockQuicDesc =>
-      'Từ chối UDP/443 ở chế độ Quy tắc để trình duyệt dùng TCP nhanh hơn qua TUN';
+      'Chặn cổng UDP 443 ở chế độ Theo quy tắc và Toàn cục. Ứng dụng có thể chuyển sang TCP.';
 
   @override
   String get accountAndSecuritySection => 'Tài khoản & Bảo mật';

@@ -2911,7 +2911,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get blockQuicDesc =>
-      'Reject UDP/443 in Rule mode so browsers use faster TCP over TUN';
+      'Blocks UDP port 443 in Rule and Global modes. Apps may switch to TCP.';
 
   @override
   String get accountAndSecuritySection => 'Account & Security';

@@ -2837,7 +2837,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get blockQuicDesc =>
-      '규칙 모드에서 UDP/443을 차단해 브라우저가 TUN에서 더 빠른 TCP를 사용하도록 합니다';
+      '규칙 모드와 글로벌 모드에서 UDP 포트 443을 차단합니다. 앱이 TCP로 전환될 수 있습니다.';
 
   @override
   String get accountAndSecuritySection => '계정 및 보안';

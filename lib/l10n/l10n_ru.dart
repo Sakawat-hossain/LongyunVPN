@@ -2951,7 +2951,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get blockQuicDesc =>
-      'Отклонять UDP/443 в режиме правил, чтобы браузеры использовали более быстрый TCP через TUN';
+      'Блокирует UDP-порт 443 в режимах «По правилам» и «Глобальный». Приложения могут перейти на TCP.';
 
   @override
   String get accountAndSecuritySection => 'Аккаунт и безопасность';

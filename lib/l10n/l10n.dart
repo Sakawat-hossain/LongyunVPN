@@ -5435,7 +5435,7 @@ abstract class AppLocalizations {
   /// No description provided for @blockQuicDesc.
   ///
   /// In en, this message translates to:
-  /// **'Reject UDP/443 in Rule mode so browsers use faster TCP over TUN'**
+  /// **'Blocks UDP port 443 in Rule and Global modes. Apps may switch to TCP.'**
   String get blockQuicDesc;
 
   /// No description provided for @accountAndSecuritySection.

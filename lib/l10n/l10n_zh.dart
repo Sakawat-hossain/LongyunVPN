@@ -2781,7 +2781,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get blockQuic => '屏蔽 QUIC (HTTP/3)';
 
   @override
-  String get blockQuicDesc => '在规则模式下拒绝 UDP 443，让浏览器在 TUN 模式下改用更快的 TCP 连接';
+  String get blockQuicDesc => '在规则模式和全局模式下阻止 UDP 443 端口的流量。应用可能会改用 TCP。';
 
   @override
   String get accountAndSecuritySection => '账号与安全';
@@ -5607,7 +5607,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get blockQuic => '屏蔽 QUIC (HTTP/3)';
 
   @override
-  String get blockQuicDesc => '在规则模式下拒绝 UDP 443，让浏览器在 TUN 模式下改用更快的 TCP 连接';
+  String get blockQuicDesc => '在规则模式和全局模式下阻止 UDP 443 端口的流量。应用可能会改用 TCP。';
 
   @override
   String get accountAndSecuritySection => '账号与安全';
@@ -8467,7 +8467,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get blockQuic => '封鎖 QUIC (HTTP/3)';
 
   @override
-  String get blockQuicDesc => '在規則模式下拒絕 UDP 443，讓瀏覽器在 TUN 模式下改用更快的 TCP 連線';
+  String get blockQuicDesc => '在規則模式和全域模式下封鎖 UDP 443 連接埠的流量。應用程式可能會改用 TCP。';
 
   @override
   String get accountAndSecuritySection => '帳號與安全';

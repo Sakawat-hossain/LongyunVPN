@@ -988,7 +988,7 @@
   "connectionSection": "Подключение",
   "diagnosticsAndMoreSection": "Диагностика и прочее",
   "blockQuic": "Блокировать QUIC (HTTP/3)",
-  "blockQuicDesc": "Отклонять UDP/443 в режиме правил, чтобы браузеры использовали более быстрый TCP через TUN",
+  "blockQuicDesc": "Блокирует UDP-порт 443 в режимах «По правилам» и «Глобальный». Приложения могут перейти на TCP.",
   "accountAndSecuritySection": "Аккаунт и безопасность",
   "activeSessions": "Активные сеансы",
   "changePassword": "Сменить пароль",

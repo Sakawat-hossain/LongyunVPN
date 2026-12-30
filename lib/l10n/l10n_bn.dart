@@ -2939,7 +2939,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get blockQuicDesc =>
-      'রুল মোডে UDP/443 বন্ধ করে ব্রাউজারকে TUN-এ দ্রুত TCP ব্যবহার করতে বাধ্য করুন';
+      'রুল ও গ্লোবাল মোডে UDP পোর্ট 443 বন্ধ রাখে। অ্যাপগুলো TCP ব্যবহার করতে পারে।';
 
   @override
   String get accountAndSecuritySection => 'অ্যাকাউন্ট ও নিরাপত্তা';
