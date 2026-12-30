@@ -171,8 +171,10 @@ class HeroModeBar extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               modeCapsule,
-              SizedBox(width: compact ? 8 : 10),
-              tunCapsule,
+              if (!isPlayStoreDistribution) ...[
+                SizedBox(width: compact ? 8 : 10),
+                tunCapsule,
+              ],
             ],
           ),
         );

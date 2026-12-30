@@ -137,9 +137,20 @@ Config _config(Ref ref) {
 
 List<Override> buildConfigOverrides(Config config) {
   return [
-    appSettingProvider.overrideWithBuild((_, _) => config.appSettingProps),
+    appSettingProvider.overrideWithBuild(
+      (_, _) => isPlayStoreDistribution
+          ? config.appSettingProps.copyWith(
+              developerMode: false,
+              openLogs: false,
+            )
+          : config.appSettingProps,
+    ),
     windowSettingProvider.overrideWithBuild((_, _) => config.windowProps),
-    vpnSettingProvider.overrideWithBuild((_, _) => config.vpnProps),
+    vpnSettingProvider.overrideWithBuild(
+      (_, _) => isPlayStoreDistribution
+          ? config.vpnProps.copyWith(enable: true)
+          : config.vpnProps,
+    ),
     networkSettingProvider.overrideWithBuild((_, _) => config.networkProps),
     themeSettingProvider.overrideWithBuild((_, _) => config.themeProps),
     currentProfileIdProvider.overrideWithBuild(

@@ -204,6 +204,10 @@ extension ProfileExtension on Profile {
   }
 
   Future<Profile> update() async {
+    if (isPlayStoreDistribution &&
+        Uri.tryParse(url)?.isScheme('https') != true) {
+      throw const FormatException('A secure subscription URL is required.');
+    }
     final response = await request.getFileResponseForUrl(url);
     final disposition = response.headers.value('content-disposition');
     final userinfo = response.headers.value('subscription-userinfo');

@@ -9,6 +9,27 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get androidTunnelNotice =>
+      '连接时，Android VpnService 通过加密隧道将所选应用的流量和目标地址发送至您选择的 VPN 服务器。排除的应用和直连流量使用原有网络。我们临时使用连接 IP 来执行设备数量限制并防止滥用，上传和下载的字节数计入您的账户流量配额。检查 IP 时，ipwho.is 会收到您的网络或 VPN 出口 IP，以显示连接位置。您可随时断开连接。';
+
+  @override
+  String get declineVpn => '拒绝';
+
+  @override
+  String get allowVpn => '允许 VPN';
+
+  @override
+  String get appListNotice =>
+      '为了让您选择哪些应用使用 VPN，LongyunVPN 会读取设备启动器中可见的应用列表。该列表在本机处理，用于分流。';
+
+  @override
+  String get showApps => '显示应用';
+
+  @override
+  String get probeNotice =>
+      '测试会访问 ipify 及 Google 的 DNS 和 STUN 服务。根据路由设置，这些服务可能会看到您的原始 IP 或 VPN 出口 IP。';
+
+  @override
   String get rule => '规则';
 
   @override
@@ -2814,6 +2835,27 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   AppLocalizationsZhCn() : super('zh_CN');
 
   @override
+  String get androidTunnelNotice =>
+      '连接时，Android VpnService 通过加密隧道将所选应用的流量和目标地址发送至您选择的 VPN 服务器。排除的应用和直连流量使用原有网络。我们临时使用连接 IP 来执行设备数量限制并防止滥用，上传和下载的字节数计入您的账户流量配额。检查 IP 时，ipwho.is 会收到您的网络或 VPN 出口 IP，以显示连接位置。您可随时断开连接。';
+
+  @override
+  String get declineVpn => '拒绝';
+
+  @override
+  String get allowVpn => '允许 VPN';
+
+  @override
+  String get appListNotice =>
+      '为了让您选择哪些应用使用 VPN，LongyunVPN 会读取设备启动器中可见的应用列表。该列表在本机处理，用于分流。';
+
+  @override
+  String get showApps => '显示应用';
+
+  @override
+  String get probeNotice =>
+      '测试会访问 ipify 及 Google 的 DNS 和 STUN 服务。根据路由设置，这些服务可能会看到您的原始 IP 或 VPN 出口 IP。';
+
+  @override
   String get rule => '规则';
 
   @override
@@ -5617,6 +5659,27 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
 class AppLocalizationsZhTw extends AppLocalizationsZh {
   AppLocalizationsZhTw() : super('zh_TW');
+
+  @override
+  String get androidTunnelNotice =>
+      '連線時，Android VpnService 透過加密通道將所選應用程式的流量與目的位址傳送到您選擇的 VPN 伺服器。排除的應用程式與直連流量使用原有網路。我們暫時使用連線 IP 來執行裝置數量限制並防止濫用，上傳與下載的位元組數計入帳戶流量配額。檢查 IP 時，ipwho.is 會收到您的網路或 VPN 出口 IP，以顯示連線位置。您可隨時中斷連線。';
+
+  @override
+  String get declineVpn => '拒絕';
+
+  @override
+  String get allowVpn => '允許 VPN';
+
+  @override
+  String get appListNotice =>
+      '為讓您選擇哪些應用程式使用 VPN，LongyunVPN 會讀取裝置啟動器中可見的應用程式清單。此清單在本機處理，用於分流。';
+
+  @override
+  String get showApps => '顯示應用程式';
+
+  @override
+  String get probeNotice =>
+      '測試會連線至 ipify 及 Google 的 DNS 和 STUN 服務。依路由設定而定，這些服務可能會看到您的原始 IP 或 VPN 出口 IP。';
 
   @override
   String get rule => '規則';

@@ -1,4 +1,10 @@
 {
+  "androidTunnelNotice": "When you connect, Android VpnService routes included apps’ traffic and destination addresses through an encrypted tunnel to your chosen VPN server. Excluded apps and direct routes use your regular network. Our servers temporarily use your connection IP to enforce device limits and prevent abuse. We count uploaded and downloaded bytes against your account’s allowance. IP checks send your network or VPN address to ipwho.is to show your connection location. You can disconnect at any time.",
+  "declineVpn": "Decline",
+  "allowVpn": "Allow VPN",
+  "appListNotice": "To choose which apps use the VPN, LongyunVPN reads the apps with launcher icons on your device. The list is processed locally for routing.",
+  "showApps": "Show apps",
+  "probeNotice": "This test contacts ipify and Google DNS and STUN services. Depending on routing, they may see your regular IP address or your VPN exit address.",
   "rule": "Rule",
   "global": "Global",
   "direct": "Direct",

@@ -598,6 +598,13 @@ class SetupAction extends _$SetupAction {
     FutureOr Function()? onUpdated,
   }) async {
     var profile = ref.read(currentProfileProvider);
+    // On a fresh Play installation the core starts before sign-in. No profile
+    // means no setup and no permission to start a tunnel. An imported empty
+    // profile still goes through the core's normal validation.
+    if (isPlayStoreDistribution && profile == null) {
+      globalState.lastConfigMd5 = null;
+      return false;
+    }
     final nextProfile = await profile?.checkAndUpdateAndCopy();
     if (nextProfile != null) {
       profile = nextProfile;

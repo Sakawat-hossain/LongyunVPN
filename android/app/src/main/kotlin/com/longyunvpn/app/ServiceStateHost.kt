@@ -33,6 +33,10 @@ internal interface ServiceStateHost {
 
     fun loadSharedState(): SharedState
 
+    val playDistribution: Boolean
+
+    fun hasVpnDisclosureConsent(): Boolean
+
     fun isVpnPermissionGranted(): Boolean
 
     fun tile(): TileGateway?
@@ -102,6 +106,14 @@ internal object AndroidServiceStateHost : ServiceStateHost {
         ServiceConfig.updateNotificationParams(params)
 
     override fun loadSharedState(): SharedState = GlobalState.application.sharedState
+
+    override val playDistribution get() = BuildConfig.IS_PLAY_STORE
+
+    override fun hasVpnDisclosureConsent(): Boolean = runCatching {
+        GlobalState.application.getSharedPreferences(
+            "FlutterSharedPreferences", android.content.Context.MODE_PRIVATE,
+        ).getString("flutter.vpnNoticeVersion", null) == "vpn-2026-12-v2"
+    }.getOrDefault(false)
 
     override fun isVpnPermissionGranted(): Boolean =
         VpnService.prepare(GlobalState.application) == null

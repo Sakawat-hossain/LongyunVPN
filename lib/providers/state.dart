@@ -694,7 +694,8 @@ SharedState sharedState(Ref ref) {
   );
   final clashConfigVM3 = ref.watch(
     patchClashConfigProvider.select(
-      (state) => VM3(state.tun.stack.name, state.mixedPort, state.tun.routeAddress),
+      (state) =>
+          VM3(state.tun.stack.name, state.mixedPort, state.tun.routeAddress),
     ),
   );
   final vpnSetting = ref.watch(vpnSettingProvider);
@@ -724,7 +725,7 @@ SharedState sharedState(Ref ref) {
       blockQuic: blockQuic,
     ),
     vpnOptions: VpnOptions(
-      enable: vpnSetting.enable,
+      enable: isPlayStoreDistribution || vpnSetting.enable,
       stack: stack,
       systemProxy: vpnSetting.systemProxy,
       port: port,
@@ -743,8 +744,9 @@ double overlayTopOffset(Ref ref) {
   final isMobileView = ref.watch(isMobileViewProvider);
   final version = ref.watch(versionProvider);
   ref.watch(viewSizeProvider);
-  final double top =
-      (system.isMacOS && version > 10 && isMobileView) ? kHeaderHeight : 0;
+  final double top = (system.isMacOS && version > 10 && isMobileView)
+      ? kHeaderHeight
+      : 0;
   return kToolbarHeight + top;
 }
 

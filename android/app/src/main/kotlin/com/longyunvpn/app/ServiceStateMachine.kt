@@ -204,10 +204,11 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     }
 
     private suspend fun setupCore(): Boolean {
+        if (!host.hasVpnDisclosureConsent()) return false
         applySharedState()
         host.showToast(sharedState.startTip)
         return host.quickSetup(
-            initParams(host.homeDirPath, host.sdkInt),
+            initParams(host.homeDirPath, host.sdkInt, host.playDistribution),
             Gson().toJson(sharedState.setupParams),
         ).fold(
             onSuccess = { message ->
@@ -243,12 +244,16 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         if (!isCurrent(request)) {
             return false
         }
+        if (!host.hasVpnDisclosureConsent()) {
+            fail(request)
+            return false
+        }
         val baseOptions = sharedState.vpnOptions
         if (baseOptions == null) {
             fail(request)
             return false
         }
-        val options = if (forceVpn) baseOptions.copy(enable = true) else baseOptions
+        val options = if (forceVpn || host.playDistribution) baseOptions.copy(enable = true) else baseOptions
         if (!prepareVpn(options)) {
             if (host.app() == null && isCurrent(request)) {
                 host.showToast(VPN_PERMISSION_MESSAGE)
@@ -366,10 +371,11 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
          * The Core init payload. The key spelling is a cross-language contract with the Go wrapper,
          * not an implementation detail.
          */
-        fun initParams(homeDirPath: String, sdkInt: Int): String = Gson().toJson(
+        fun initParams(homeDirPath: String, sdkInt: Int, play: Boolean = false): String = Gson().toJson(
             mapOf(
                 "home-dir" to homeDirPath,
                 "version" to sdkInt,
+                "play-store" to play,
             ),
         )
 

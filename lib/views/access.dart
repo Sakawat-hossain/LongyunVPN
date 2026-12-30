@@ -31,7 +31,7 @@ class _AccessViewState extends ConsumerState<AccessView> {
   void initState() {
     super.initState();
     _controller = ScrollController();
-    _completer.complete(ref.read(systemActionProvider.notifier).getPackages());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _requestAppList());
     final accessControl = ref
         .read(vpnSettingProvider.select((state) => state.accessControlProps))
         .copyWith();
@@ -39,6 +39,35 @@ class _AccessViewState extends ConsumerState<AccessView> {
       ref.read(accessControlStateProvider.notifier).value = accessControl;
       _isInit = true;
     });
+  }
+
+  Future<void> _requestAppList() async {
+    if (!mounted) return;
+    final l = context.appLocalizations;
+    final allowed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: Text(l.accessControl),
+        content: Text(l.appListNotice),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l.showApps),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (allowed != true) {
+      Navigator.of(context).pop();
+      return;
+    }
+    _completer.complete(ref.read(systemActionProvider.notifier).getPackages());
   }
 
   @override

@@ -9,6 +9,27 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get androidTunnelNotice =>
+      'При подключении Android VpnService направляет трафик выбранных приложений и адреса назначения через зашифрованный туннель на выбранный сервер VPN. Исключения и прямые маршруты используют обычную сеть. Для ограничения числа устройств и защиты от злоупотреблений мы временно обрабатываем IP подключения. Отправленные и полученные байты учитываются в лимите аккаунта. Для определения региона при проверке IP сервис ipwho.is получает адрес сети или VPN. Отключиться можно в любой момент.';
+
+  @override
+  String get declineVpn => 'Отклонить';
+
+  @override
+  String get allowVpn => 'Разрешить VPN';
+
+  @override
+  String get appListNotice =>
+      'Для выбора приложений, работающих через VPN, LongyunVPN читает список приложений в меню устройства. Список обрабатывается на устройстве для настройки маршрутов.';
+
+  @override
+  String get showApps => 'Показать приложения';
+
+  @override
+  String get probeNotice =>
+      'Проверка обращается к ipify и службам DNS и STUN Google. В зависимости от маршрута им может быть виден ваш обычный IP или выходной IP VPN.';
+
+  @override
   String get rule => 'Правило';
 
   @override

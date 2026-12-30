@@ -1,4 +1,10 @@
 {
+  "androidTunnelNotice": "連線時，Android VpnService 透過加密通道將所選應用程式的流量與目的位址傳送到您選擇的 VPN 伺服器。排除的應用程式與直連流量使用原有網路。我們暫時使用連線 IP 來執行裝置數量限制並防止濫用，上傳與下載的位元組數計入帳戶流量配額。檢查 IP 時，ipwho.is 會收到您的網路或 VPN 出口 IP，以顯示連線位置。您可隨時中斷連線。",
+  "declineVpn": "拒絕",
+  "allowVpn": "允許 VPN",
+  "appListNotice": "為讓您選擇哪些應用程式使用 VPN，LongyunVPN 會讀取裝置啟動器中可見的應用程式清單。此清單在本機處理，用於分流。",
+  "showApps": "顯示應用程式",
+  "probeNotice": "測試會連線至 ipify 及 Google 的 DNS 和 STUN 服務。依路由設定而定，這些服務可能會看到您的原始 IP 或 VPN 出口 IP。",
   "rule": "規則",
   "global": "全域",
   "direct": "直連",

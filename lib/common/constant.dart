@@ -54,9 +54,16 @@ List<String> buildXboardBaseUrls([List<String> extraMirrors = const []]) {
 
 /// The public marketing site, linked from Tools.
 const appWebsiteUrl = 'https://longyunvpn.com';
-const appPrivacyPolicyUrl = 'https://longyunvpn.com/privacy';
-const appTermsOfServiceUrl = 'https://longyunvpn.com/terms';
-const appAccountDeletionUrl = 'https://longyunvpn.com/delete-account';
+const appPlaySupportUrl = 'https://longyunvpn.com/play/';
+String get appPrivacyPolicyUrl => isPlayStoreDistribution
+    ? '${appPlaySupportUrl}privacy/'
+    : 'https://longyunvpn.com/privacy';
+String get appTermsOfServiceUrl => isPlayStoreDistribution
+    ? '${appPlaySupportUrl}terms/'
+    : 'https://longyunvpn.com/terms';
+String get appAccountDeletionUrl => isPlayStoreDistribution
+    ? '${appPlaySupportUrl}delete-account/'
+    : 'https://longyunvpn.com/delete-account';
 
 const isPlayStoreBuild = bool.fromEnvironment(
   'PLAY_STORE',

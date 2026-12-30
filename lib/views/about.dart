@@ -297,8 +297,17 @@ class _AboutLinksState extends State<AboutLinks> {
     final showLeadingIcons = widget.showLeadingIcons;
     // Everywhere except iOS, which has no sideload path and so nothing it could
     // do with an update it found.
-    final showUpdate =
-        !Platform.isIOS && !(Platform.isAndroid && isPlayStoreDistribution);
+    if (isPlayStoreDistribution) {
+      return ListItem(
+        leading: showLeadingIcons ? const Icon(Icons.help_outline) : null,
+        title: Text('${appLocalizations.support} · Android'),
+        trailing: Icon(
+          showLeadingIcons ? Icons.open_in_new_rounded : Icons.launch,
+        ),
+        onTap: () => globalState.openUrl(appPlaySupportUrl),
+      );
+    }
+    final showUpdate = !Platform.isIOS;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -315,9 +324,7 @@ class _AboutLinksState extends State<AboutLinks> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Icon(
-                    showLeadingIcons ? Icons.chevron_right : Icons.update,
-                  ),
+                : Icon(showLeadingIcons ? Icons.chevron_right : Icons.update),
             onTap: _checkingUpdate ? null : () => _checkUpdate(context),
           ),
           const Divider(height: 0),
@@ -390,6 +397,7 @@ class _DeveloperModeDetectorState extends State<_DeveloperModeDetector> {
 
   @override
   Widget build(BuildContext context) {
+    if (isPlayStoreDistribution) return widget.child;
     return GestureDetector(onTap: _handleTap, child: widget.child);
   }
 }

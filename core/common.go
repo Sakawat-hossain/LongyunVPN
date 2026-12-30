@@ -430,7 +430,30 @@ func applyConfig(params *SetupParams) error {
 	// whole core process, which on Android is the separate :remote process, so
 	// the app is left showing "Connecting..." against a core that no longer
 	// exists.
-	cfg, err := executor.ParseWithPath(filepath.Join(constant.Path.HomeDir(), "config.yaml"))
+	path := filepath.Join(constant.Path.HomeDir(), "config.yaml")
+	var cfg *config.Config
+	var err error
+	if playStorePolicy.Load() {
+		// Validate and parse one snapshot, including for a background start.
+		// Never fall back to an unprotected default on a Play profile error.
+		buf, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return readErr
+		}
+		raw, parseErr := config.UnmarshalRawConfig(buf)
+		if parseErr != nil {
+			return parseErr
+		}
+		if policyErr := checkPlayProfile(raw); policyErr != nil {
+			return policyErr
+		}
+		cfg, err = config.ParseRawConfig(raw)
+		if err != nil {
+			return err
+		}
+	} else {
+		cfg, err = executor.ParseWithPath(path)
+	}
 	if err != nil {
 		if currentConfig != nil {
 			// Preserve the live working config instead of wiping it with DefaultRawConfig().

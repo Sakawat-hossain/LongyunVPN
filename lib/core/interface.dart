@@ -129,7 +129,10 @@ abstract class CoreHandlerInterface with CoreInterface {
   Future<bool> init(InitParams params) async {
     return await _invoke<bool>(
           method: ActionMethod.initClash,
-          data: json.encode(params),
+          data: json.encode({
+            ...params.toJson(),
+            if (isPlayStoreBuild) 'play-store': true,
+          }),
         ) ??
         false;
   }

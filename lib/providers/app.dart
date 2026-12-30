@@ -161,7 +161,8 @@ class RunTime extends _$RunTime with AutoDisposeNotifierMixin {
 /// which is indistinguishable from a hang. Exposing the attempt lets the UI say
 /// that something is being retried and how far along it is.
 @Riverpod(keepAlive: true)
-class ReconnectAttempt extends _$ReconnectAttempt with AutoDisposeNotifierMixin {
+class ReconnectAttempt extends _$ReconnectAttempt
+    with AutoDisposeNotifierMixin {
   @override
   int build() {
     return 0;
@@ -425,7 +426,7 @@ class NetworkDetection extends _$NetworkDetection
     state = state.copyWith(isLoading: true, ipInfo: null);
     _preIsStart = isStart;
     final res = await request.checkIp(cancelToken: cancelToken);
-    commonPrint.log('checkIp res: $res');
+    commonPrint.log('IP check completed');
 
     if (!ref.mounted ||
         version != _checkVersion ||

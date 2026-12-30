@@ -1,4 +1,10 @@
 {
+  "androidTunnelNotice": "연결하면 Android VpnService가 선택한 앱의 트래픽과 목적지 주소를 암호화된 터널을 통해 선택한 VPN 서버로 보냅니다. 제외된 앱과 직접 연결은 일반 네트워크를 사용합니다. 기기 수 제한과 악용 방지를 위해 연결 IP를 일시적으로 사용하며 업로드 및 다운로드 양을 계정 한도에 반영합니다. IP 확인 시 연결 위치 표시를 위해 네트워크 또는 VPN IP가 ipwho.is에 전달됩니다. 언제든 연결을 해제할 수 있습니다.",
+  "declineVpn": "거부",
+  "allowVpn": "VPN 허용",
+  "appListNotice": "VPN을 사용할 앱을 선택할 수 있도록 LongyunVPN은 기기 런처에 표시되는 앱 목록을 읽습니다. 이 목록은 기기 내에서 라우팅에 사용됩니다.",
+  "showApps": "앱 표시",
+  "probeNotice": "이 테스트는 ipify와 Google DNS 및 STUN 서비스에 연결합니다. 경로에 따라 일반 IP 또는 VPN 출구 IP가 표시될 수 있습니다.",
   "rule": "규칙",
   "global": "글로벌",
   "direct": "직접 연결",

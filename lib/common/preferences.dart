@@ -48,6 +48,24 @@ class Preferences {
     return _instance!;
   }
 
+  // Keep the string and key in sync with AndroidServiceStateHost. Old
+  // disclaimerAccepted values were for general terms and cannot grant this.
+  static const vpnNoticeVersion = 'vpn-2026-12-v2';
+
+  Future<bool> hasCurrentVpnNotice() async =>
+      (await sharedPreferencesCompleter.future)?.get('vpnNoticeVersion') ==
+      vpnNoticeVersion;
+
+  Future<bool> recordVpnNotice(bool accepted) async {
+    final prefs = await sharedPreferencesCompleter.future;
+    if (prefs == null) return false;
+    if (!accepted) {
+      await prefs.remove('vpnNoticeVersion');
+      return false;
+    }
+    return prefs.setString('vpnNoticeVersion', vpnNoticeVersion);
+  }
+
   Future<int> getVersion() async {
     final preferences = await sharedPreferencesCompleter.future;
     return preferences?.getInt('version') ?? 0;

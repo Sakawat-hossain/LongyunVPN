@@ -342,7 +342,7 @@ class GlobalState {
       window?.hide();
     }
     await _handleFailedPreference();
-    await _handlerDisclaimer();
+    if (!await _handlerDisclaimer()) return;
     await _warnIfTranslocated();
     _installPosixSignalHandlers();
     if (system.isMacOS && !container.read(isStartProvider)) {
@@ -360,9 +360,7 @@ class GlobalState {
     container.read(initProvider.notifier).value = true;
     container.read(profilesActionProvider.notifier).autoUpdateProfiles();
     unawaited(
-      container
-          .read(commonActionProvider.notifier)
-          .cleanStaleUpdateArtifacts(),
+      container.read(commonActionProvider.notifier).cleanStaleUpdateArtifacts(),
     );
     final launchedHidden = shouldStartHidden;
     if (launchedHidden) {
@@ -388,7 +386,9 @@ class GlobalState {
     for (final signal in [ProcessSignal.sigterm, ProcessSignal.sigint]) {
       try {
         signal.watch().listen((_) {
-          unawaited(container.read(systemActionProvider.notifier).handleExit(true));
+          unawaited(
+            container.read(systemActionProvider.notifier).handleExit(true),
+          );
         });
       } catch (_) {
         // Signal watching may be unsupported in embedded test runners.
@@ -428,6 +428,15 @@ class GlobalState {
   }
 
   Future<bool> showDisclaimer() async {
+    if (system.isAndroid) {
+      final accepted =
+          await showCommonDialog<bool>(
+            dismissible: false,
+            child: const AndroidVpnNotice(),
+          ) ??
+          false;
+      return preferences.recordVpnNotice(accepted);
+    }
     final l = currentAppLocalizations;
     return await showCommonDialog<bool>(
           dismissible: false,
@@ -617,22 +626,56 @@ class GlobalState {
         false;
   }
 
-  Future<void> _handlerDisclaimer() async {
+  Future<bool> _handlerDisclaimer() async {
+    if (system.isAndroid) {
+      if (await preferences.hasCurrentVpnNotice()) return true;
+      if (await showDisclaimer()) return true;
+      await container.read(systemActionProvider.notifier).handleExit();
+      return false;
+    }
     if (container.read(
       appSettingProvider.select((state) => state.disclaimerAccepted),
     )) {
-      return;
+      return true;
     }
     await window?.show();
     final isDisclaimerAccepted = await showDisclaimer();
     if (!isDisclaimerAccepted) {
       await container.read(systemActionProvider.notifier).handleExit();
-      return;
+      return false;
     }
     container
         .read(appSettingProvider.notifier)
         .update((state) => state.copyWith(disclaimerAccepted: true));
+    return true;
   }
 }
 
 final globalState = GlobalState();
+
+/// Separate from account terms. Android grants the actual system permission
+/// only when starting the VPN after this disclosure.
+class AndroidVpnNotice extends StatelessWidget {
+  const AndroidVpnNotice({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    return AlertDialog(
+      scrollable: true,
+      icon: const Icon(Icons.vpn_lock_outlined),
+      title: Text(l.vpnDisclosureTitle),
+      content: Text(l.androidTunnelNotice),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l.declineVpn),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l.allowVpn),
+        ),
+      ],
+    );
+  }
+}

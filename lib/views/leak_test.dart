@@ -97,6 +97,32 @@ class _LeakTestViewState extends ConsumerState<LeakTestView> {
       setState(() => _verdict = LeakVerdict.notConnected);
       return;
     }
+    if (system.isAndroid) {
+      final allowed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: Text(l.leakTestTitle),
+          content: Text(l.probeNotice),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(l.leakTestRun),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          allowed != true ||
+          !ref.read(isStartProvider) ||
+          ref.read(suspendProvider)) {
+        return;
+      }
+    }
     final generation = ++_generation;
     final config = ref.read(patchClashConfigProvider);
     final tun = system.isAndroid

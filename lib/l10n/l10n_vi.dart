@@ -9,6 +9,27 @@ class AppLocalizationsVi extends AppLocalizations {
   AppLocalizationsVi([String locale = 'vi']) : super(locale);
 
   @override
+  String get androidTunnelNotice =>
+      'Khi kết nối, Android VpnService gửi lưu lượng của ứng dụng được chọn và địa chỉ đích qua đường hầm mã hóa đến máy chủ VPN bạn chọn. Các ngoại lệ và tuyến trực tiếp dùng mạng thông thường. Chúng tôi dùng tạm thời IP kết nối để giới hạn thiết bị và ngăn lạm dụng. Dữ liệu tải lên và tải xuống được tính vào hạn mức tài khoản. Khi kiểm tra IP, ipwho.is nhận IP mạng hoặc VPN để hiển thị vị trí kết nối. Bạn có thể ngắt kết nối bất cứ lúc nào.';
+
+  @override
+  String get declineVpn => 'Từ chối';
+
+  @override
+  String get allowVpn => 'Cho phép VPN';
+
+  @override
+  String get appListNotice =>
+      'Để bạn chọn ứng dụng dùng VPN, LongyunVPN đọc danh sách ứng dụng có trong trình khởi chạy. Danh sách được xử lý trên thiết bị để định tuyến.';
+
+  @override
+  String get showApps => 'Hiện ứng dụng';
+
+  @override
+  String get probeNotice =>
+      'Bài kiểm tra kết nối tới ipify và dịch vụ DNS, STUN của Google. Tùy tuyến mạng, các dịch vụ này có thể thấy IP thông thường hoặc IP đầu ra VPN của bạn.';
+
+  @override
   String get rule => 'Quy tắc';
 
   @override

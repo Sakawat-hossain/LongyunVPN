@@ -356,14 +356,14 @@ class ApplicationSettingView extends StatelessWidget {
       const AutoRunItem(),
       if (system.isAndroid) ...[const HiddenItem()],
       if (!system.isDesktop) const AnimateTabItem(),
-      const OpenLogsItem(),
+      if (!isPlayStoreDistribution) const OpenLogsItem(),
       const CloseConnectionsItem(),
       const UsageItem(),
       if (system.isAndroid && !isPlayStoreDistribution)
         const BatteryOptimizationItem(),
       if (system.isAndroid) const KillSwitchItem(),
       if (system.isDesktop) const DesktopKillSwitchItem(),
-      if (!Platform.isIOS && !(Platform.isAndroid && isPlayStoreDistribution))
+      if (!Platform.isIOS && !isPlayStoreDistribution)
         const AutoCheckUpdateItem(),
     ];
     return BaseScaffold(

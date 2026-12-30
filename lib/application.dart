@@ -52,7 +52,7 @@ class ApplicationState extends ConsumerState<Application> {
         exit(0);
       }
       _autoUpdateProfilesTask();
-      _initLink();
+      if (!isPlayStoreDistribution) _initLink();
       app?.initShortcuts();
     });
   }

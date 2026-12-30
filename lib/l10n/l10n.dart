@@ -110,6 +110,42 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @androidTunnelNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'When you connect, Android VpnService routes included apps’ traffic and destination addresses through an encrypted tunnel to your chosen VPN server. Excluded apps and direct routes use your regular network. Our servers temporarily use your connection IP to enforce device limits and prevent abuse. We count uploaded and downloaded bytes against your account’s allowance. IP checks send your network or VPN address to ipwho.is to show your connection location. You can disconnect at any time.'**
+  String get androidTunnelNotice;
+
+  /// No description provided for @declineVpn.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get declineVpn;
+
+  /// No description provided for @allowVpn.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow VPN'**
+  String get allowVpn;
+
+  /// No description provided for @appListNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'To choose which apps use the VPN, LongyunVPN reads the apps with launcher icons on your device. The list is processed locally for routing.'**
+  String get appListNotice;
+
+  /// No description provided for @showApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Show apps'**
+  String get showApps;
+
+  /// No description provided for @probeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This test contacts ipify and Google DNS and STUN services. Depending on routing, they may see your regular IP address or your VPN exit address.'**
+  String get probeNotice;
+
   /// No description provided for @rule.
   ///
   /// In en, this message translates to:

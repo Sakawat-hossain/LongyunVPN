@@ -105,15 +105,14 @@ class SettingsView extends ConsumerWidget {
       if (system.isDesktop) const _SplitTunnelItem(useBadge: true),
     ];
 
-    final diagnosticsItems = <Widget>[
-      const _LeakTestItem(useBadge: true),
-    ];
+    final diagnosticsItems = <Widget>[const _LeakTestItem(useBadge: true)];
 
     final legalItems = <Widget>[
       const _PrivacyPolicyItem(useBadge: true),
       const _TermsOfServiceItem(useBadge: true),
       const _DisclaimerItem(useBadge: true),
-      if (developerMode) const _DeveloperItem(useBadge: true),
+      if (developerMode && !isPlayStoreDistribution)
+        const _DeveloperItem(useBadge: true),
     ];
 
     return CommonScaffold(
@@ -157,10 +156,7 @@ class SettingsView extends ConsumerWidget {
             _SettingsSectionHeader(title: l.about),
             const _SettingsGroupCard(
               radius: 20,
-              items: [
-                _InfoItem(),
-                AboutLinks(),
-              ],
+              items: [_InfoItem(), AboutLinks()],
             ),
           ],
         ],
@@ -187,9 +183,7 @@ class _LocaleItem extends ConsumerWidget {
             )
           : const Icon(Icons.language_outlined),
       title: Text(context.appLocalizations.language),
-      subtitle: Text(
-        localizedMessageByKey(context.appLocalizations, subTitle),
-      ),
+      subtitle: Text(localizedMessageByKey(context.appLocalizations, subTitle)),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => showLanguagePickerSheet(context, ref),
     );
@@ -257,12 +251,16 @@ class _LoopbackItem extends StatelessWidget {
           'EnableLoopback.exe',
         );
         if (!File(exePath).existsSync()) {
-          globalState.showNotifier(context.appLocalizations.loopbackToolMissing);
+          globalState.showNotifier(
+            context.appLocalizations.loopbackToolMissing,
+          );
           return;
         }
         final result = windows?.runasResult('"$exePath"', '') ?? 0;
         if (result <= 32) {
-          globalState.showNotifier(context.appLocalizations.loopbackToolMissing);
+          globalState.showNotifier(
+            context.appLocalizations.loopbackToolMissing,
+          );
         }
       },
     );
@@ -444,10 +442,17 @@ class _DisclaimerItem extends ConsumerWidget {
               color: appBrandColor,
             )
           : const Icon(Icons.gavel),
-      title: Text(context.appLocalizations.disclaimer),
+      title: Text(
+        system.isAndroid
+            ? context.appLocalizations.vpnDisclosureTitle
+            : context.appLocalizations.disclaimer,
+      ),
       onTap: () async {
         final isDisclaimerAccepted = await globalState.showDisclaimer();
         if (!isDisclaimerAccepted) {
+          if (system.isAndroid) {
+            await ref.read(setupActionProvider.notifier).handleStop();
+          }
           await ref.read(systemActionProvider.notifier).handleExit();
         }
       },

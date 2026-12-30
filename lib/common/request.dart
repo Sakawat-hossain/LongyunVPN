@@ -143,10 +143,7 @@ class Request {
   /// An answer from the server (badResponse) is never retried: it said no, and
   /// asking again by another route would not change that.
   @visibleForTesting
-  static bool shouldRetryDirect(
-    DioException e, {
-    required bool wasProxied,
-  }) {
+  static bool shouldRetryDirect(DioException e, {required bool wasProxied}) {
     if (!wasProxied) return false;
     return switch (e.type) {
       DioExceptionType.connectionError ||
@@ -185,7 +182,10 @@ class Request {
     String url, {
     required ResponseType responseType,
   }) async {
-    final options = Options(responseType: responseType);
+    final options = Options(
+      responseType: responseType,
+      followRedirects: !isPlayStoreDistribution,
+    );
     final wasProxied = _isProxiedUrl(url);
     try {
       return await _clashDio.get<T>(url, options: options);
@@ -287,8 +287,8 @@ class Request {
         );
         return true;
       } catch (e) {
-        final cancelled = e is DioException &&
-            e.type == DioExceptionType.cancel;
+        final cancelled =
+            e is DioException && e.type == DioExceptionType.cancel;
         if (!cancelled &&
             e is DioException &&
             shouldRetryDirect(e, wasProxied: wasProxied)) {
@@ -308,7 +308,8 @@ class Request {
             );
             return true;
           } catch (directError) {
-            final directCancelled = directError is DioException &&
+            final directCancelled =
+                directError is DioException &&
                 directError.type == DioExceptionType.cancel;
             commonPrint.log(
               directCancelled
@@ -444,7 +445,8 @@ class Request {
     return <String, dynamic>{
       'tag_name': 'v$cleanRemote',
       'body': '',
-      if (platformInfo.downloadUrl != null) 'html_url': platformInfo.downloadUrl,
+      if (platformInfo.downloadUrl != null)
+        'html_url': platformInfo.downloadUrl,
       // Intentionally omit executable assets when digest is unavailable so the
       // updater opens the download link safely instead of launching unhashed binaries.
       'assets': const <Map<String, dynamic>>[],
@@ -457,7 +459,8 @@ class Request {
   /// direct routes and Xboard's `/client/app/getVersion` when GitHub is
   /// rate-limited or blocked on the current exit IP.
   Future<Map<String, dynamic>?> checkForUpdate() async {
-    const githubUrl = 'https://api.github.com/repos/$repository/releases/latest';
+    const githubUrl =
+        'https://api.github.com/repos/$repository/releases/latest';
     final githubOptions = Options(
       responseType: ResponseType.json,
       sendTimeout: const Duration(seconds: 10),
@@ -488,8 +491,7 @@ class Request {
         } catch (_) {}
       }
     } catch (e) {
-      if (e is DioException &&
-          shouldRetryDirect(e, wasProxied: wasProxied)) {
+      if (e is DioException && shouldRetryDirect(e, wasProxied: wasProxied)) {
         commonPrint.log(
           'checkForUpdate failed through proxy (${e.type.name}), retrying direct',
           logLevel: LogLevel.warning,
@@ -559,9 +561,7 @@ class Request {
     final token = _activeSubscribeToken();
     if (token != null && token.isNotEmpty) {
       try {
-        final appVersion = await xboardApi.getAppVersion(
-          subscribeToken: token,
-        );
+        final appVersion = await xboardApi.getAppVersion(subscribeToken: token);
         if (appVersion != null && appVersion.forCurrentPlatform() != null) {
           final currentVersion = globalState.packageInfo.version;
           final xboardPayload = buildXboardUpdatePayload(
@@ -587,14 +587,19 @@ class Request {
 
   final Map<String, IpInfo Function(Map<String, dynamic>)> _ipInfoSources = {
     'https://ipwho.is': IpInfo.fromIpWhoIsJson,
-    'https://api.myip.com': IpInfo.fromMyIpJson,
-    'https://ipapi.co/json': IpInfo.fromIpApiCoJson,
-    'https://ident.me/json': IpInfo.fromIdentMeJson,
-    'https://api.ip.sb/geoip': IpInfo.fromIpSbJson,
-    'https://ipinfo.io/json': IpInfo.fromIpInfoIoJson,
+    if (!system.isAndroid) ...{
+      'https://api.myip.com': IpInfo.fromMyIpJson,
+      'https://ipapi.co/json': IpInfo.fromIpApiCoJson,
+      'https://ident.me/json': IpInfo.fromIdentMeJson,
+      'https://api.ip.sb/geoip': IpInfo.fromIpSbJson,
+      'https://ipinfo.io/json': IpInfo.fromIpInfoIoJson,
+    },
   };
 
   Future<Result<IpInfo?>> checkIp({CancelToken? cancelToken}) async {
+    if (system.isAndroid && !await preferences.hasCurrentVpnNotice()) {
+      return Result.success(null);
+    }
     var failureCount = 0;
     final token = cancelToken ?? CancelToken();
     final futures = _ipInfoSources.entries.map((source) async {
@@ -607,30 +612,30 @@ class Request {
 
       final future = dio
           .get<Map<String, dynamic>>(
-        source.key,
-        cancelToken: token,
-        options: Options(responseType: ResponseType.json),
-      )
+            source.key,
+            cancelToken: token,
+            options: Options(responseType: ResponseType.json),
+          )
           .timeout(const Duration(seconds: 10));
       future
           .then((res) {
-        if (res.statusCode == HttpStatus.ok && res.data != null) {
-          completer.complete(Result.success(source.value(res.data!)));
-          return;
-        }
-        commonPrint.log('checkIp data empty', logLevel: LogLevel.info);
-        failureCount++;
-        handleFailRes();
-      })
+            if (res.statusCode == HttpStatus.ok && res.data != null) {
+              completer.complete(Result.success(source.value(res.data!)));
+              return;
+            }
+            commonPrint.log('checkIp data empty', logLevel: LogLevel.info);
+            failureCount++;
+            handleFailRes();
+          })
           .catchError((e) {
-        failureCount++;
-        if (e is DioException && e.type == DioExceptionType.cancel) {
-          completer.complete(Result.error('cancelled'));
-          return;
-        }
-        commonPrint.log('checkIp error $e', logLevel: LogLevel.warning);
-        handleFailRes();
-      });
+            failureCount++;
+            if (e is DioException && e.type == DioExceptionType.cancel) {
+              completer.complete(Result.error('cancelled'));
+              return;
+            }
+            commonPrint.log('checkIp error $e', logLevel: LogLevel.warning);
+            handleFailRes();
+          });
       return completer.future;
     });
     final res = await Future.any(futures);

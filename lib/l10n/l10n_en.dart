@@ -9,6 +9,27 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get androidTunnelNotice =>
+      'When you connect, Android VpnService routes included apps’ traffic and destination addresses through an encrypted tunnel to your chosen VPN server. Excluded apps and direct routes use your regular network. Our servers temporarily use your connection IP to enforce device limits and prevent abuse. We count uploaded and downloaded bytes against your account’s allowance. IP checks send your network or VPN address to ipwho.is to show your connection location. You can disconnect at any time.';
+
+  @override
+  String get declineVpn => 'Decline';
+
+  @override
+  String get allowVpn => 'Allow VPN';
+
+  @override
+  String get appListNotice =>
+      'To choose which apps use the VPN, LongyunVPN reads the apps with launcher icons on your device. The list is processed locally for routing.';
+
+  @override
+  String get showApps => 'Show apps';
+
+  @override
+  String get probeNotice =>
+      'This test contacts ipify and Google DNS and STUN services. Depending on routing, they may see your regular IP address or your VPN exit address.';
+
+  @override
   String get rule => 'Rule';
 
   @override

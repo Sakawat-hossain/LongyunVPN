@@ -12,8 +12,9 @@ import (
 )
 
 type InitParams struct {
-	HomeDir string `json:"home-dir"`
-	Version int    `json:"version"`
+	PlayStore bool   `json:"play-store"`
+	HomeDir   string `json:"home-dir"`
+	Version   int    `json:"version"`
 }
 
 type SetupParams struct {

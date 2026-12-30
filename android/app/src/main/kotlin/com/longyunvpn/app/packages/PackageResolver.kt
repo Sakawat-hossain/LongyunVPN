@@ -1,8 +1,8 @@
 package com.longyunvpn.app.packages
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.content.pm.ComponentInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import com.longyunvpn.app.models.InstalledPackage
@@ -18,16 +18,28 @@ internal class PackageResolver(
         .filter(::isChinaPackage)
 
     private fun loadPackages(): List<InstalledPackage> {
-        val flags = PackageManager.GET_PERMISSIONS
-        val packages = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.getInstalledPackages(
-                PackageManager.PackageInfoFlags.of(flags.toLong()),
-            )
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val activities = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0L))
         } else {
             @Suppress("DEPRECATION")
-            packageManager.getInstalledPackages(flags)
+            packageManager.queryIntentActivities(launcher, 0)
         }
-        return packages.asSequence()
+        return activities.asSequence()
+            .mapNotNull { it.activityInfo?.packageName }
+            .distinct()
+            .mapNotNull { name ->
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        packageManager.getPackageInfo(name, PackageManager.PackageInfoFlags.of(0L))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        packageManager.getPackageInfo(name, 0)
+                    }
+                } catch (_: PackageManager.NameNotFoundException) {
+                    null // Removed while the chooser was opening.
+                }
+            }
             .filter { info ->
                 info.packageName != appPackageName && info.packageName != ANDROID_PACKAGE_NAME
             }
@@ -39,52 +51,16 @@ internal class PackageResolver(
                     system = info.applicationInfo?.let { applicationInfo ->
                         applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0
                     } == true,
-                    internet = info.requestedPermissions
-                        ?.contains(Manifest.permission.INTERNET) == true,
+                    internet = packageManager.checkPermission(Manifest.permission.INTERNET, info.packageName) == PackageManager.PERMISSION_GRANTED,
                     lastUpdateTime = info.lastUpdateTime,
                 )
             }.toList()
     }
 
-    private fun isChinaPackage(packageName: String): Boolean {
-        if (ChinaPackageMatcher.isSkipped(packageName)) {
-            return false
-        }
-        if (ChinaPackageMatcher.matchesKnownPrefix(packageName)) {
-            return true
-        }
-
-        return runCatching {
-            val packageInfo = getPackageInfo(packageName)
-            packageInfo.componentNames().any(ChinaPackageMatcher::matchesKnownPrefix)
-        }.getOrDefault(false)
-    }
-
-    private fun getPackageInfo(packageName: String) = if (
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    ) {
-        packageManager.getPackageInfo(
-            packageName,
-            PackageManager.PackageInfoFlags.of(PACKAGE_INFO_FLAGS.toLong()),
-        )
-    } else {
-        @Suppress("DEPRECATION")
-        packageManager.getPackageInfo(packageName, PACKAGE_INFO_FLAGS)
-    }
-
-    private fun android.content.pm.PackageInfo.componentNames(): Sequence<String> = sequence {
-        yieldAll(services.orEmpty().asSequence().mapNotNull(ComponentInfo::name))
-        yieldAll(activities.orEmpty().asSequence().mapNotNull(ComponentInfo::name))
-        yieldAll(receivers.orEmpty().asSequence().mapNotNull(ComponentInfo::name))
-        yieldAll(providers.orEmpty().asSequence().mapNotNull(ComponentInfo::name))
-    }
+    private fun isChinaPackage(packageName: String): Boolean =
+        !ChinaPackageMatcher.isSkipped(packageName) && ChinaPackageMatcher.matchesKnownPrefix(packageName)
 
     private companion object {
         const val ANDROID_PACKAGE_NAME = "android"
-
-        val PACKAGE_INFO_FLAGS = PackageManager.GET_ACTIVITIES or
-            PackageManager.GET_SERVICES or
-            PackageManager.GET_RECEIVERS or
-            PackageManager.GET_PROVIDERS
     }
 }

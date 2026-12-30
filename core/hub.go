@@ -65,6 +65,9 @@ func handleInitClash(paramsString string) bool {
 		log.Warnln("[APP] refusing to change locked home dir from %s to %s", lockedHomeDir, cleaned)
 		return false
 	}
+	if params.PlayStore {
+		playStorePolicy.Store(true)
+	}
 	version.Store(int32(params.Version))
 	lockedHomeDir = cleaned
 	homeDirLocked.Store(true)
@@ -196,7 +199,10 @@ func handleValidateConfig(path string) string {
 	if err != nil {
 		return err.Error()
 	}
-	_, err = config.UnmarshalRawConfig(buf)
+	raw, err := config.UnmarshalRawConfig(buf)
+	if err == nil && playStorePolicy.Load() {
+		err = checkPlayProfile(raw)
+	}
 	if err != nil {
 		return err.Error()
 	}

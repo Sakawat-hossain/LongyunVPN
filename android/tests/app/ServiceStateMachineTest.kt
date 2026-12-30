@@ -127,6 +127,10 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
 
     override fun loadSharedState(): SharedState = storedSharedState
 
+    override var playDistribution = false
+    var consent = true
+    override fun hasVpnDisclosureConsent() = consent
+
     override fun isVpnPermissionGranted(): Boolean = vpnPermissionGranted
 
     override fun tile(): TileGateway? = tile
@@ -158,12 +162,22 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ServiceStateMachineTest {
+    @Test
+    fun missingConsentBlocksStartEvenAfterSystemPermission() = runTest {
+        val host = FakeHost(backgroundScope)
+        host.consent = false
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        assertFalse(machine.requestStart(forceVpn = true).await())
+        assertEquals(0, host.startCalls)
+    }
+
 
     @Test
     fun `initParams spells the keys the Go wrapper expects`() {
         val json = ServiceStateMachine.initParams("/files", 34)
 
-        assertEquals("""{"home-dir":"/files","version":34}""", json)
+        assertEquals("""{"home-dir":"/files","version":34,"play-store":false}""", json)
     }
 
     @Test

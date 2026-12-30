@@ -9,6 +9,27 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get androidTunnelNotice =>
+      '接続すると Android VpnService は対象アプリの通信と宛先を暗号化トンネルで選択した VPN サーバーに送ります。除外したアプリや直接接続には通常の回線を使います。端末数の制限と不正利用防止のため接続元 IP を一時的に使用し、送受信量をアカウントの通信枠に算入します。IP 確認時には接続地域の表示のため ipwho.is に回線または VPN の IP が伝わります。いつでも切断できます。';
+
+  @override
+  String get declineVpn => '拒否';
+
+  @override
+  String get allowVpn => 'VPN を許可';
+
+  @override
+  String get appListNotice =>
+      'VPN を使うアプリの選択のため、LongyunVPN はランチャーに表示されるアプリの一覧を読み取ります。一覧は端末内で経路設定に使用します。';
+
+  @override
+  String get showApps => 'アプリを表示';
+
+  @override
+  String get probeNotice =>
+      'このテストでは ipify と Google の DNS および STUN サービスに接続します。経路により、通常の IP または VPN の出口 IP が相手に伝わります。';
+
+  @override
   String get rule => 'ルール';
 
   @override

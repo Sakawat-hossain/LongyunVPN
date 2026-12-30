@@ -165,6 +165,47 @@ androidComponents {
     }
 }
 
+// QR profile import is direct-only. Compile the Play variant without the
+// scanner or its native ML Kit dependencies. Never edit Flutter's shared,
+// generated plugin registration file, which direct builds still need.
+configurations.configureEach {
+    if (name.startsWith("play", ignoreCase = true)) {
+        exclude(module = "mobile_scanner")
+    }
+}
+abstract class PlayPluginRegistry : DefaultTask() {
+    @get:InputFile abstract val original: RegularFileProperty
+    @get:OutputDirectory abstract val destination: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val output = destination.file("io/flutter/plugins/GeneratedPluginRegistrant.java").get().asFile
+        val lines = original.get().asFile.readLines()
+        check(lines.any { "SharedPreferencesPlugin" in it })
+        output.parentFile.mkdirs()
+        output.writeText(lines.filterNot { "mobile_scanner" in it }.joinToString("\n"))
+    }
+}
+val flutterRegistrant = file("src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java")
+androidComponents {
+    onVariants(selector().withFlavor("distribution" to "play")) { variant ->
+        val registry = tasks.register<PlayPluginRegistry>("${variant.name}PluginRegistry") {
+            original.set(flutterRegistrant)
+        }
+        variant.sources.java?.addGeneratedSourceDirectory(registry, PlayPluginRegistry::destination)
+    }
+}
+tasks.withType<JavaCompile>().configureEach {
+    if (name.startsWith("compilePlay") && name.endsWith("JavaWithJavac")) {
+        exclude { it.file == flutterRegistrant }
+        doFirst {
+            check(source.files.count { it.name == "GeneratedPluginRegistrant.java" } == 1) {
+                "The Play build must compile exactly one Flutter plugin registry"
+            }
+        }
+    }
+}
+
 // Automatically inject PLAY_STORE=true when building the `play` flavor (so
 // Android Studio's Generate Signed App Bundle -> playRelease gets the exact
 // Play-compliant Dart configuration even without CLI --dart-define flags).

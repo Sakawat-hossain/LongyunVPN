@@ -300,10 +300,7 @@ class RouteModeItem extends ConsumerWidget {
     return ListItem<RouteMode>.options(
       title: Text(appLocalizations.routeMode),
       subtitle: Text(
-        localizedMessageByKey(
-          appLocalizations,
-          'routeMode_${routeMode.name}',
-        ),
+        localizedMessageByKey(appLocalizations, 'routeMode_${routeMode.name}'),
       ),
       delegate: OptionsDelegate<RouteMode>(
         title: appLocalizations.routeMode,
@@ -353,8 +350,7 @@ class RouteAddressItem extends ConsumerWidget {
           title: appLocalizations.routeAddress,
           items: routeAddress,
           titleBuilder: (item) => Text(item),
-          validator: (value) =>
-              value != null && isValidCidr(value)
+          validator: (value) => value != null && isValidCidr(value)
               ? null
               : appLocalizations.invalidFormatTip,
         ),
@@ -380,7 +376,7 @@ class NetworkListView extends ConsumerWidget {
       vpnSettingProvider.select((state) => state.enable),
     );
     return generateListView([
-      if (system.isAndroid) const VPNItem(),
+      if (system.isAndroid && !isPlayStoreDistribution) const VPNItem(),
       if (system.isAndroid)
         ...generateSection(
           title: 'VPN',
