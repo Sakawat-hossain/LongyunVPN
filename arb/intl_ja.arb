@@ -131,6 +131,8 @@
   "addressTip": "有効なWebDAVアドレスを入力",
   "password": "パスワード",
   "checkUpdate": "更新を確認",
+  "rateUs": "アプリを評価する",
+  "googlePlayUnavailable": "Google Play を開けませんでした。もう一度お試しください。",
   "discoverNewVersion": "新バージョンを発見",
   "checkUpdateError": "アプリは最新版です",
   "checkUpdateFailed": "アップデートを確認できませんでした",

@@ -414,6 +414,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checkUpdate => 'Check for updates';
 
   @override
+  String get rateUs => 'Rate us';
+
+  @override
+  String get googlePlayUnavailable =>
+      'Couldn’t open Google Play. Please try again.';
+
+  @override
   String get discoverNewVersion => 'Discover the new version';
 
   @override

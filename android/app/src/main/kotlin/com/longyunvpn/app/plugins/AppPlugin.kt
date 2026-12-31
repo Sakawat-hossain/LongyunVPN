@@ -177,20 +177,8 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 result.success(openVpnSettings())
             }
 
-            "getAbi" -> {
-                result.success(getAbi())
-            }
-
-            "getSupportedAbis" -> {
-                result.success(getSupportedAbis())
-            }
-
-            "installApk" -> {
-                result.success(installApk(call.argument<String>("path")))
-            }
-
-            "installApkStatus" -> {
-                result.success(installApkStatus(call.argument<String>("path")))
+            "openGooglePlay" -> {
+                result.success(openGooglePlay())
             }
 
             "getLastExitInfo" -> {
@@ -305,65 +293,23 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         }
     }
 
-    private fun getAbi(): String = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
-
-    private fun getSupportedAbis(): List<String> = Build.SUPPORTED_ABIS.toList()
-
-    /**
-     * Hands a downloaded APK to the system installer.
-     *
-     * Returns false when the APK can't be offered: a missing file, or "install
-     * unknown apps" not granted for LongyunVPN. In the second case the user is
-     * sent to the screen that grants it, because the install intent would
-     * otherwise be refused with nothing shown.
-     *
-     * Nothing is installed from here. Android shows its own confirmation screen
-     * and the user approves there.
-     */
-    private fun installApk(path: String?): Boolean =
-        installApkStatus(path) == "launched"
-
-    private fun installApkStatus(path: String?): String {
-        if (BuildConfig.IS_PLAY_STORE) return "error"
-        if (path.isNullOrEmpty()) return "error"
-        val file = java.io.File(path)
-        if (!file.exists()) {
-            GlobalState.log("installApk: file missing at $path")
-            return "error"
-        }
-        val context = activity ?: GlobalState.application
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !GlobalState.application.packageManager.canRequestPackageInstalls()
-        ) {
-            // Send them to the toggle rather than failing silently.
-            return try {
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    "package:${GlobalState.application.packageName}".toUri(),
-                ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                context.startActivity(intent)
-                "permissionRequired"
-            } catch (e: Exception) {
-                GlobalState.log("installApk: cannot open unknown-sources settings: $e")
-                "error"
+    // Both update and rating actions open our own Play listing. Target the
+    // Play Store first, then offer the same HTTPS page on devices without it.
+    private fun openGooglePlay(): Boolean {
+        val activity = activity ?: return false
+        val listing = "https://play.google.com/store/apps/details?id=${activity.packageName}".toUri()
+        for (target in listOf("com.android.vending", null)) {
+            val intent = Intent(Intent.ACTION_VIEW, listing).apply { setPackage(target) }
+            try {
+                activity.startActivity(intent)
+                return true
+            } catch (_: android.content.ActivityNotFoundException) {
+                // The store or a browser may be missing.
+            } catch (_: SecurityException) {
+                // Device policy may restrict external activities.
             }
         }
-        return try {
-            val uri = androidx.core.content.FileProvider.getUriForFile(
-                GlobalState.application,
-                "${GlobalState.application.packageName}.updateprovider",
-                file,
-            )
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-            "launched"
-        } catch (e: Exception) {
-            GlobalState.log("installApk failed: $e")
-            "error"
-        }
+        return false
     }
 
     @Suppress("DEPRECATION")

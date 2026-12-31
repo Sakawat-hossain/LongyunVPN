@@ -131,6 +131,8 @@
   "addressTip": "অনুগ্রহ করে একটি বৈধ WebDAV ঠিকানা লিখুন",
   "password": "পাসওয়ার্ড",
   "checkUpdate": "আপডেট পরীক্ষা করুন",
+  "rateUs": "আমাদের রেটিং দিন",
+  "googlePlayUnavailable": "Google Play খোলা যায়নি। আবার চেষ্টা করুন।",
   "discoverNewVersion": "নতুন সংস্করণ পাওয়া গেছে",
   "checkUpdateError": "বর্তমান অ্যাপ্লিকেশনটি ইতিমধ্যেই সর্বশেষ সংস্করণে রয়েছে",
   "checkUpdateFailed": "আপডেট পরীক্ষা করা যায়নি",

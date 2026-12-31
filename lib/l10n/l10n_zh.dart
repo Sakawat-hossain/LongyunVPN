@@ -409,6 +409,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get checkUpdate => '检查更新';
 
   @override
+  String get rateUs => '给我们评分';
+
+  @override
+  String get googlePlayUnavailable => '无法打开 Google Play，请重试。';
+
+  @override
   String get discoverNewVersion => '发现新版本';
 
   @override
@@ -3235,6 +3241,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get checkUpdate => '检查更新';
 
   @override
+  String get rateUs => '给我们评分';
+
+  @override
+  String get googlePlayUnavailable => '无法打开 Google Play，请重试。';
+
+  @override
   String get discoverNewVersion => '发现新版本';
 
   @override
@@ -6059,6 +6071,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get checkUpdate => '檢查更新';
+
+  @override
+  String get rateUs => '為我們評分';
+
+  @override
+  String get googlePlayUnavailable => '無法開啟 Google Play，請再試一次。';
 
   @override
   String get discoverNewVersion => '發現新版本';

@@ -417,6 +417,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get checkUpdate => 'Проверить обновления';
 
   @override
+  String get rateUs => 'Оценить приложение';
+
+  @override
+  String get googlePlayUnavailable =>
+      'Не удалось открыть Google Play. Попробуйте ещё раз.';
+
+  @override
   String get discoverNewVersion => 'Обнаружена новая версия';
 
   @override

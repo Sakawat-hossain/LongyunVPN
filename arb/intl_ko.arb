@@ -131,6 +131,8 @@
   "addressTip": "유효한 WebDAV 주소를 입력해 주세요",
   "password": "비밀번호",
   "checkUpdate": "업데이트 확인",
+  "rateUs": "앱 평가하기",
+  "googlePlayUnavailable": "Google Play를 열 수 없습니다. 다시 시도해 주세요.",
   "discoverNewVersion": "새 버전이 발견되었습니다",
   "checkUpdateError": "현재 애플리케이션이 이미 최신 버전입니다",
   "checkUpdateFailed": "업데이트를 확인할 수 없습니다",

@@ -419,6 +419,13 @@ class AppLocalizationsBn extends AppLocalizations {
   String get checkUpdate => 'আপডেট পরীক্ষা করুন';
 
   @override
+  String get rateUs => 'আমাদের রেটিং দিন';
+
+  @override
+  String get googlePlayUnavailable =>
+      'Google Play খোলা যায়নি। আবার চেষ্টা করুন।';
+
+  @override
   String get discoverNewVersion => 'নতুন সংস্করণ পাওয়া গেছে';
 
   @override

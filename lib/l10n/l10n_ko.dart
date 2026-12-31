@@ -411,6 +411,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get checkUpdate => '업데이트 확인';
 
   @override
+  String get rateUs => '앱 평가하기';
+
+  @override
+  String get googlePlayUnavailable => 'Google Play를 열 수 없습니다. 다시 시도해 주세요.';
+
+  @override
   String get discoverNewVersion => '새 버전이 발견되었습니다';
 
   @override

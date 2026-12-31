@@ -131,6 +131,8 @@
   "addressTip": "Пожалуйста, введите действительный адрес WebDAV",
   "password": "Пароль",
   "checkUpdate": "Проверить обновления",
+  "rateUs": "Оценить приложение",
+  "googlePlayUnavailable": "Не удалось открыть Google Play. Попробуйте ещё раз.",
   "discoverNewVersion": "Обнаружена новая версия",
   "checkUpdateError": "Текущее приложение уже является последней версией",
   "checkUpdateFailed": "Не удалось проверить обновления",

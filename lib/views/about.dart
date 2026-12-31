@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:longyunvpn/common/common.dart';
+import 'package:longyunvpn/plugins/app.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
 import 'package:longyunvpn/widgets/widgets.dart';
@@ -267,6 +267,20 @@ class AboutLinks extends StatefulWidget {
 
 class _AboutLinksState extends State<AboutLinks> {
   bool _checkingUpdate = false;
+  bool _openingPlay = false;
+
+  Future<void> _openPlay() async {
+    if (_openingPlay) return;
+    _openingPlay = true;
+    try {
+      final opened = await App().openGooglePlay();
+      if (!opened && mounted) {
+        context.showNotifier(context.appLocalizations.googlePlayUnavailable);
+      }
+    } finally {
+      _openingPlay = false;
+    }
+  }
 
   Future<void> _checkUpdate(BuildContext context) async {
     if (_checkingUpdate) return;
@@ -295,24 +309,12 @@ class _AboutLinksState extends State<AboutLinks> {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final showLeadingIcons = widget.showLeadingIcons;
-    // Everywhere except iOS, which has no sideload path and so nothing it could
-    // do with an update it found.
-    if (isPlayStoreDistribution) {
-      return ListItem(
-        leading: showLeadingIcons ? const Icon(Icons.help_outline) : null,
-        title: Text('${appLocalizations.support} · Android'),
-        trailing: Icon(
-          showLeadingIcons ? Icons.open_in_new_rounded : Icons.launch,
-        ),
-        onTap: () => globalState.openUrl(appPlaySupportUrl),
-      );
-    }
-    final showUpdate = !Platform.isIOS;
+    final googlePlay = usesGooglePlayUpdates;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (showUpdate) ...[
+        if (googlePlay || usesDesktopUpdater) ...[
           ListItem(
             leading: showLeadingIcons
                 ? const Icon(Icons.update_rounded, size: 21)
@@ -325,31 +327,59 @@ class _AboutLinksState extends State<AboutLinks> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : Icon(showLeadingIcons ? Icons.chevron_right : Icons.update),
-            onTap: _checkingUpdate ? null : () => _checkUpdate(context),
+            onTap: googlePlay
+                ? _openPlay
+                : _checkingUpdate
+                ? null
+                : () => _checkUpdate(context),
           ),
           const Divider(height: 0),
         ],
-        ListItem(
-          leading: showLeadingIcons
-              ? const Icon(Icons.language_rounded, size: 21)
-              : null,
-          title: Text(appLocalizations.visitWebsite),
-          trailing: Icon(
-            showLeadingIcons ? Icons.open_in_new_rounded : Icons.launch,
+        if (googlePlay) ...[
+          ListItem(
+            leading: showLeadingIcons
+                ? const Icon(Icons.star_outline_rounded, size: 21)
+                : null,
+            title: Text(appLocalizations.rateUs),
+            trailing: Icon(
+              showLeadingIcons ? Icons.open_in_new_rounded : Icons.launch,
+            ),
+            onTap: _openPlay,
           ),
-          onTap: () => globalState.openUrl(appWebsiteUrl),
-        ),
-        const Divider(height: 0),
-        ListItem(
-          leading: showLeadingIcons
-              ? const Icon(Icons.send_rounded, size: 21)
-              : null,
-          title: const Text('Telegram'),
-          trailing: Icon(
-            showLeadingIcons ? Icons.open_in_new_rounded : Icons.launch,
+          const Divider(height: 0),
+        ],
+        if (isPlayStoreDistribution)
+          ListItem(
+            leading: showLeadingIcons ? const Icon(Icons.help_outline) : null,
+            title: Text('${appLocalizations.support} · Android'),
+            trailing: Icon(
+              showLeadingIcons ? Icons.open_in_new_rounded : Icons.launch,
+            ),
+            onTap: () => globalState.openUrl(appPlaySupportUrl),
+          )
+        else ...[
+          ListItem(
+            leading: showLeadingIcons
+                ? const Icon(Icons.language_rounded, size: 21)
+                : null,
+            title: Text(appLocalizations.visitWebsite),
+            trailing: Icon(
+              showLeadingIcons ? Icons.open_in_new_rounded : Icons.launch,
+            ),
+            onTap: () => globalState.openUrl(appWebsiteUrl),
           ),
-          onTap: () => globalState.openUrl('https://t.me/longyunvpn'),
-        ),
+          const Divider(height: 0),
+          ListItem(
+            leading: showLeadingIcons
+                ? const Icon(Icons.send_rounded, size: 21)
+                : null,
+            title: const Text('Telegram'),
+            trailing: Icon(
+              showLeadingIcons ? Icons.open_in_new_rounded : Icons.launch,
+            ),
+            onTap: () => globalState.openUrl('https://t.me/longyunvpn'),
+          ),
+        ],
       ],
     );
   }

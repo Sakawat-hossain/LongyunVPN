@@ -17,8 +17,14 @@ void main() {
     });
 
     test('orders pre-release versions per SemVer precedence', () {
-      expect(utils.compareVersions('1.6.5-beta.1', '1.6.5-beta.2'), lessThan(0));
-      expect(utils.compareVersions('1.6.5-beta.2', '1.6.5-beta.10'), lessThan(0));
+      expect(
+        utils.compareVersions('1.6.5-beta.1', '1.6.5-beta.2'),
+        lessThan(0),
+      );
+      expect(
+        utils.compareVersions('1.6.5-beta.2', '1.6.5-beta.10'),
+        lessThan(0),
+      );
       expect(utils.compareVersions('1.6.5-beta.10', '1.6.5-rc.1'), lessThan(0));
       expect(utils.compareVersions('1.6.5-rc.1', '1.6.5'), lessThan(0));
       expect(utils.compareVersions('1.6.5-1', '1.6.5-alpha'), lessThan(0));
@@ -116,7 +122,8 @@ void main() {
         'ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789';
 
     test('matches plain and binary-mode entries case-insensitively', () {
-      const content = '''
+      const content =
+          '''
 $hashA  LongyunVPN-1.6.5-windows-amd64-setup.exe
 $hashB *dist/LongyunVPN-arm64-v8a.apk
 short-hash  LongyunVPN-bad.apk
@@ -132,7 +139,10 @@ short-hash  LongyunVPN-bad.apk
         CommonAction.parseSha256Sums(content, 'LongyunVPN-arm64-v8a.apk'),
         hashB.toLowerCase(),
       );
-      expect(CommonAction.parseSha256Sums(content, 'LongyunVPN-bad.apk'), isNull);
+      expect(
+        CommonAction.parseSha256Sums(content, 'LongyunVPN-bad.apk'),
+        isNull,
+      );
       expect(CommonAction.parseSha256Sums(content, 'missing.exe'), isNull);
     });
   });
@@ -198,41 +208,20 @@ short-hash  LongyunVPN-bad.apk
       );
     });
 
-    test('Android checks supported ABIs in order and guards Play builds', () {
-      final apkAssets = [
-        {'name': 'LongyunVPN-armeabi-v7a.apk'},
-        {'name': 'LongyunVPN-x86_64.apk'},
-      ];
-      expect(
-        CommonAction.selectInstallerAsset(
-          apkAssets,
-          platform: 'android',
-          isPlayStore: true,
-          androidSupportedAbis: const ['armeabi-v7a'],
-        ),
-        isNull,
-      );
-      expect(
-        CommonAction.selectInstallerAsset(
-          apkAssets,
-          platform: 'android',
-          isPlayStore: false,
-          androidSupportedAbis: const ['arm64-v8a', 'armeabi-v7a'],
-        )?['name'],
-        'LongyunVPN-armeabi-v7a.apk',
-      );
-      expect(
-        CommonAction.selectInstallerAsset(
-          [
-            {'name': 'LongyunVPN-x86_64.apk'},
-          ],
-          platform: 'android',
-          isPlayStore: false,
-          androidSupportedAbis: const ['x86'],
-        ),
-        isNull,
-      );
-    });
+    test(
+      'Android cannot select a GitHub installer even with a matching APK',
+      () {
+        final assets = [
+          {'name': 'LongyunVPN-arm64-v8a.apk'},
+          {'name': 'LongyunVPN-Universal.apk'},
+          {'name': 'LongyunVPN-x86_64.apk'},
+        ];
+        expect(
+          CommonAction.selectInstallerAsset(assets, platform: 'android'),
+          isNull,
+        );
+      },
+    );
 
     test('Linux AppImage matches ABI and requires writable directory', () {
       final linuxAssets = [
@@ -349,7 +338,9 @@ short-hash  LongyunVPN-bad.apk
       expect(
         resolveAutoLaunchPath(
           isLinux: true,
-          environment: const {'APPIMAGE': '/home/alice/Apps/LongyunVPN.AppImage'},
+          environment: const {
+            'APPIMAGE': '/home/alice/Apps/LongyunVPN.AppImage',
+          },
           resolvedExecutable: '/tmp/.mount_xyz/LongyunVPN',
         ),
         '/home/alice/Apps/LongyunVPN.AppImage',
@@ -369,10 +360,7 @@ short-hash  LongyunVPN-bad.apk
         appName: 'LongyunVPN',
         appPath: '/home/alice/My Apps/LongyunVPN.AppImage',
       );
-      expect(
-        entry,
-        contains('Exec="/home/alice/My Apps/LongyunVPN.AppImage"'),
-      );
+      expect(entry, contains('Exec="/home/alice/My Apps/LongyunVPN.AppImage"'));
     });
   });
 }

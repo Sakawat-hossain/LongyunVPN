@@ -89,6 +89,12 @@ bool? debugPlayStoreDistributionOverride;
 
 bool get isPlayStoreDistribution =>
     debugPlayStoreDistributionOverride ?? isPlayStoreBuild;
+
+// Distribution controls purchases and support links. Both Android flavors
+// use Google Play for updates, including APKs installed directly.
+bool get usesGooglePlayUpdates => Platform.isAndroid || isPlayStoreDistribution;
+bool get usesDesktopUpdater => system.isDesktop && !usesGooglePlayUpdates;
+
 const appHelperService = 'LongyunVPNHelperService';
 // The pre-rebrand Windows service name. Kept only so upgrades can stop and delete
 // the old service (see Windows.registerService) — do not register anything under

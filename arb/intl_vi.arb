@@ -131,6 +131,8 @@
   "addressTip": "Vui lòng nhập địa chỉ WebDAV hợp lệ",
   "password": "Mật khẩu",
   "checkUpdate": "Kiểm tra cập nhật",
+  "rateUs": "Đánh giá ứng dụng",
+  "googlePlayUnavailable": "Không thể mở Google Play. Vui lòng thử lại.",
   "discoverNewVersion": "Phát hiện phiên bản mới",
   "checkUpdateError": "Ứng dụng hiện tại đã là phiên bản mới nhất",
   "checkUpdateFailed": "Không thể kiểm tra cập nhật",

@@ -416,6 +416,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get checkUpdate => 'Kiểm tra cập nhật';
 
   @override
+  String get rateUs => 'Đánh giá ứng dụng';
+
+  @override
+  String get googlePlayUnavailable =>
+      'Không thể mở Google Play. Vui lòng thử lại.';
+
+  @override
   String get discoverNewVersion => 'Phát hiện phiên bản mới';
 
   @override

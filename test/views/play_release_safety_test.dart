@@ -1,8 +1,13 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:longyunvpn/common/constant.dart';
 import 'package:longyunvpn/common/preferences.dart';
+import 'package:longyunvpn/common/request.dart';
 import 'package:longyunvpn/l10n/l10n.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
@@ -67,12 +72,110 @@ void main() {
     home: Scaffold(body: child),
   );
 
+  test(
+    'Play skips GitHub and panel checks even when automatic updates were enabled',
+    () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final actions = container.read(commonActionProvider.notifier);
+      expect(usesDesktopUpdater, isFalse);
+      expect(await request.checkForUpdate(), isNull);
+      await actions.autoCheckUpdate();
+      await actions.checkUpdateResultHandle(
+        data: {'tag_name': 'v99.0', 'assets': []},
+        isUser: true,
+      );
+    },
+  );
+
+  testWidgets(
+    'Desktop keeps the release checker and has no Play rating row',
+    (tester) async {
+      debugPlayStoreDistributionOverride = false;
+      expect(usesDesktopUpdater, isTrue);
+      await tester.pumpWidget(app(const AboutLinks()));
+      expect(find.text('Check for updates'), findsOneWidget);
+      expect(find.text('Rate us'), findsNothing);
+    },
+    skip: Platform.isAndroid || Platform.isIOS,
+  );
+
+  testWidgets(
+    'Both Play actions use the native listing and ignore duplicate taps',
+    (tester) async {
+      const channel = MethodChannel('$packageName/app');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final pending = Completer<bool>();
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        expect(call.arguments, isNull);
+        return calls.length == 1 ? pending.future : true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.pumpWidget(app(const AboutLinks(showLeadingIcons: true)));
+      final update = find.text('Check for updates');
+      final rate = find.text('Rate us');
+      expect(
+        tester.getCenter(rate).dy,
+        greaterThan(tester.getCenter(update).dy),
+      );
+      expect(find.byIcon(Icons.star_outline_rounded), findsOneWidget);
+      await tester.tap(update);
+      await tester.tap(rate);
+      expect(calls, ['openGooglePlay']);
+      pending.complete(true);
+      await tester.pumpAndSettle();
+      await tester.tap(rate);
+      await tester.pumpAndSettle();
+      expect(calls, ['openGooglePlay', 'openGooglePlay']);
+    },
+  );
+
+  testWidgets('Localized Play actions stay usable after a failed launch', (
+    tester,
+  ) async {
+    const channel = MethodChannel('$packageName/app');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var attempts = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'openGooglePlay');
+      attempts++;
+      if (attempts == 1) throw PlatformException(code: 'unavailable');
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final locale in AppLocalizations.supportedLocales) {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: AboutLinks()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final labels = AppLocalizations.of(
+        tester.element(find.byType(AboutLinks)),
+      );
+      expect(find.text(labels.checkUpdate), findsOneWidget);
+      await tester.tap(find.text(labels.rateUs));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+    expect(attempts, AppLocalizations.supportedLocales.length);
+  });
+
   testWidgets('Play About exposes support without the website or Telegram', (
     tester,
   ) async {
     await tester.pumpWidget(app(const AboutLinks()));
     await tester.pumpAndSettle();
     expect(find.text('Support · Android'), findsOneWidget);
+    expect(find.text('Check for updates'), findsOneWidget);
+    expect(find.text('Rate us'), findsOneWidget);
     expect(find.text('Telegram'), findsNothing);
     expect(find.text('Visit Website'), findsNothing);
   });

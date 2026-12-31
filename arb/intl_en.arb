@@ -131,6 +131,8 @@
   "addressTip": "Please enter a valid WebDAV address",
   "password": "Password",
   "checkUpdate": "Check for updates",
+  "rateUs": "Rate us",
+  "googlePlayUnavailable": "Couldn’t open Google Play. Please try again.",
   "discoverNewVersion": "Discover the new version",
   "checkUpdateError": "The current application is already the latest version",
   "checkUpdateFailed": "Could not check for updates",

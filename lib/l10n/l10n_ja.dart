@@ -410,6 +410,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get checkUpdate => '更新を確認';
 
   @override
+  String get rateUs => 'アプリを評価する';
+
+  @override
+  String get googlePlayUnavailable => 'Google Play を開けませんでした。もう一度お試しください。';
+
+  @override
   String get discoverNewVersion => '新バージョンを発見';
 
   @override

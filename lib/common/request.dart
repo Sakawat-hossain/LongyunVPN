@@ -492,6 +492,7 @@ class Request {
   /// direct routes and Xboard's `/client/app/getVersion` when GitHub is
   /// rate-limited or blocked on the current exit IP.
   Future<Map<String, dynamic>?> checkForUpdate() async {
+    if (!usesDesktopUpdater) return null;
     const githubUrl =
         'https://api.github.com/repos/$repository/releases/latest';
     final githubOptions = Options(

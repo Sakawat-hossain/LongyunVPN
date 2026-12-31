@@ -902,6 +902,18 @@ abstract class AppLocalizations {
   /// **'Check for updates'**
   String get checkUpdate;
 
+  /// No description provided for @rateUs.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate us'**
+  String get rateUs;
+
+  /// No description provided for @googlePlayUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open Google Play. Please try again.'**
+  String get googlePlayUnavailable;
+
   /// No description provided for @discoverNewVersion.
   ///
   /// In en, this message translates to:

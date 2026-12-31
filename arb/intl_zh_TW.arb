@@ -131,6 +131,8 @@
   "addressTip": "請輸入有效的 WebDAV 位址",
   "password": "密碼",
   "checkUpdate": "檢查更新",
+  "rateUs": "為我們評分",
+  "googlePlayUnavailable": "無法開啟 Google Play，請再試一次。",
   "discoverNewVersion": "發現新版本",
   "checkUpdateError": "目前的應用程式已是最新版本",
   "checkUpdateFailed": "無法檢查更新",

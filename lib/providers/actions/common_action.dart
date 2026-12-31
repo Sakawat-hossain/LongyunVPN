@@ -86,11 +86,7 @@ class CommonAction extends _$CommonAction {
   void resetTrafficBaseline() => _rateMeter.reset();
 
   Future<void> autoCheckUpdate() async {
-    // Play Store builds and iOS rely on their respective stores for app
-    // updates and must never self-update APKs out-of-band.
-    if (Platform.isIOS || (Platform.isAndroid && isPlayStoreDistribution)) {
-      return;
-    }
+    if (!usesDesktopUpdater) return;
     if (!ref.read(appSettingProvider).autoCheckUpdate) return;
     // checkForUpdate now throws when the check could not be made. An automatic
     // check is background work nobody asked for, so a failure is logged and
@@ -117,9 +113,7 @@ class CommonAction extends _$CommonAction {
   /// Sweeps leftover installers/partials from the private app data directory
   /// on startup once the app has started cleanly.
   Future<void> cleanStaleUpdateArtifacts() async {
-    if (Platform.isIOS || (Platform.isAndroid && isPlayStoreDistribution)) {
-      return;
-    }
+    if (!usesDesktopUpdater) return;
     try {
       await _cleanStaleDownloads(await appPath.homeDirPath, null);
     } catch (_) {
@@ -131,6 +125,7 @@ class CommonAction extends _$CommonAction {
     Map<String, dynamic>? data,
     bool isUser = false,
   }) async {
+    if (!usesDesktopUpdater) return;
     if (data != null) {
       final l = currentAppLocalizations;
       final tagName = data['tag_name']?.toString() ?? '';
@@ -280,9 +275,7 @@ class CommonAction extends _$CommonAction {
     required String platform,
     Abi? abi,
     Map<String, String>? environment,
-    bool isPlayStore = false,
     bool isWindowsInstalledBuild = true,
-    List<String> androidSupportedAbis = const [],
     bool isLinuxAppImageWritable = false,
   }) {
     if (assets is! List) return null;
@@ -327,26 +320,6 @@ class CommonAction extends _$CommonAction {
       return null;
     }
 
-    if (platform == 'android') {
-      if (isPlayStore) return null;
-      final apkAssets = candidates
-          .where((a) => nameOf(a).endsWith('.apk'))
-          .toList();
-      if (apkAssets.isEmpty) return null;
-      for (final rawAbi in androidSupportedAbis) {
-        final candidateAbi = rawAbi.trim().toLowerCase();
-        if (candidateAbi.isEmpty) continue;
-        // Bounded match so a 32-bit "x86" device doesn't claim "x86_64".
-        final abiPattern = RegExp(
-          '(^|[^a-z0-9])${RegExp.escape(candidateAbi)}([^a-z0-9_]|\$)',
-        );
-        for (final asset in apkAssets) {
-          if (abiPattern.hasMatch(nameOf(asset))) return asset;
-        }
-      }
-      return null;
-    }
-
     if (platform == 'linux') {
       if (!isLinuxAppImageWritable) return null;
       final images = candidates
@@ -386,8 +359,7 @@ class CommonAction extends _$CommonAction {
   }
 
   /// Picks the release asset that can update *this* build in place: the Windows
-  /// installed setup EXE, the APK for a supported Android ABI, a writable Linux
-  /// AppImage, or the arch-matched macOS DMG (downloaded, verified, and opened).
+  /// installed setup EXE, writable Linux AppImage or arch-matched macOS DMG.
   Future<Map<String, dynamic>?> _installerAssetFor(Object? assets) async {
     if (Platform.isWindows) {
       final hasUninstaller = File(
@@ -397,17 +369,6 @@ class CommonAction extends _$CommonAction {
         assets,
         platform: 'windows',
         isWindowsInstalledBuild: hasUninstaller,
-      );
-    }
-
-    if (Platform.isAndroid) {
-      if (isPlayStoreDistribution) return null;
-      final supportedAbis = await app?.getSupportedAbis() ?? const [];
-      return selectInstallerAsset(
-        assets,
-        platform: 'android',
-        isPlayStore: isPlayStoreDistribution,
-        androidSupportedAbis: supportedAbis,
       );
     }
 
@@ -463,10 +424,8 @@ class CommonAction extends _$CommonAction {
         if (keepPath != null && entity.path == keepPath) continue;
         final lower = entity.path.toLowerCase();
         if (lower.endsWith('.exe') ||
-            lower.endsWith('.apk') ||
             lower.endsWith('.dmg') ||
             lower.endsWith('.exe.part') ||
-            lower.endsWith('.apk.part') ||
             lower.endsWith('.dmg.part')) {
           await entity.safeDelete();
         }
@@ -704,17 +663,6 @@ class CommonAction extends _$CommonAction {
         _openReleasesPage(fallbackUrl);
         return;
       }
-    }
-
-    if (Platform.isAndroid) {
-      final status = await app!.installApkStatus(savePath);
-      if (status == InstallApkStatus.permissionRequired) {
-        globalState.showNotifier(l.installPermissionRequired);
-      } else if (status == InstallApkStatus.error) {
-        globalState.showNotifier(l.updateDownloadFailed);
-        _openReleasesPage(fallbackUrl);
-      }
-      return;
     }
 
     if (Platform.isMacOS) {
