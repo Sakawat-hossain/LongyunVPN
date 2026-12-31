@@ -1,3 +1,11 @@
+## v1.7.5
+
+- LongyunVPN can try a backup sign-in server in Japan if it cannot connect to the primary server. Account refreshes can also recover from temporary gateway errors.
+- If a LongyunVPN subscription download times out or is interrupted, the app can retry once through the backup server. Your saved subscription link stays the same.
+- Fixed a problem that could sign you out when a network gateway returned an HTML error page.
+- Cancelled downloads and TLS verification failures no longer trigger another download attempt.
+- On Android, leaving the Requests screen or putting the app in the background clears the displayed request history and pauses capture.
+
 ## v1.7.3
 
 - LongyunVPN now loads your subscription and available servers after sign-in. You still choose when to connect. Signing out or switching profiles cancels pending changes to your selection.
