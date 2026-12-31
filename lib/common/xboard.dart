@@ -15,9 +15,7 @@ class XboardApiException implements Exception {
   /// reached it (DNS failure, timeout, socket error, TLS failure).
   final int? statusCode;
 
-  /// True when there was no response at all, i.e. a transport-level failure
-  /// rather than a rejection by the panel. Callers use this to avoid treating
-  /// "the network is down" as "the session is invalid".
+  /// True when the panel could not be reached, including a gateway error page.
   final bool isNetworkError;
   final String? transportReason;
 
@@ -35,7 +33,8 @@ class XboardApiException implements Exception {
   });
 
   /// The panel rejected our credentials/token — the session really is dead.
-  bool get isAuthFailure => statusCode == 401 || statusCode == 403;
+  bool get isAuthFailure =>
+      !isNetworkError && (statusCode == 401 || statusCode == 403);
 
   @override
   String toString() => message;
@@ -1017,7 +1016,12 @@ class XboardApi {
   static List<String> _normalizeBaseUrls(List<String>? candidates) {
     final normalized = <String>[];
     final seen = <String>{};
-    for (final raw in candidates ?? buildXboardBaseUrls()) {
+    // Only add the gateway to the API client. It is not a browser checkout
+    // return URL and cannot be configured by an imported subscription.
+    final urls =
+        candidates ??
+        buildXboardBaseUrls(const [if (enableJapanBackup) japanApiUrl]);
+    for (final raw in urls) {
       final clean = raw.trim().replaceAll(RegExp(r'/+$'), '');
       if (clean.isNotEmpty && seen.add(clean)) {
         normalized.add(clean);
@@ -1075,6 +1079,9 @@ class XboardApi {
     );
     final authInterceptor = InterceptorsWrapper(
       onRequest: (options, handler) {
+        if (options.uri.host == Uri.parse(japanApiUrl).host) {
+          options.followRedirects = false;
+        }
         if (_token != null) {
           options.headers['Authorization'] = _token;
         }
@@ -1130,18 +1137,47 @@ class XboardApi {
   bool _isTransportError(Object error) =>
       error is DioException &&
       error.response == null &&
+      error.error is! TlsException &&
+      error.type != DioExceptionType.badCertificate &&
       error.type != DioExceptionType.cancel;
 
   bool _isPreTransmissionError(Object error) =>
       error is DioException &&
       error.response == null &&
+      error.error is! TlsException &&
       (error.type == DioExceptionType.connectionError ||
           error.type == DioExceptionType.connectionTimeout);
+
+  // A web gateway's HTML denial is not evidence of a revoked session.
+  // Still reject the request without retrying it or accepting any HTML data.
+  bool _isGatewayDenial(DioException error) {
+    final response = error.response;
+    if (response == null || response.statusCode != 403) return false;
+    final body = response.data;
+    return body is String &&
+        (response.headers[Headers.contentTypeHeader]?.any(
+                  (value) =>
+                      value.split(';').first.trim().toLowerCase() ==
+                      'text/html',
+                ) ==
+                true ||
+            RegExp(
+              r'^\s*<(?:!doctype\s+html|html)\b',
+              caseSensitive: false,
+            ).hasMatch(body));
+  }
+
+  bool _temporaryReadFailure(Object error) =>
+      error is DioException &&
+      error.type == DioExceptionType.badResponse &&
+      error.requestOptions.method == 'GET' &&
+      const {502, 503, 504}.contains(error.response?.statusCode);
 
   void _maybeNotifyUnauthorized(Object error, String path) {
     if (error is! DioException) return;
     final status = error.response?.statusCode;
     if (status != 401 && status != 403) return;
+    if (_isGatewayDenial(error)) return;
     final currentToken = _token;
     if (currentToken == null || currentToken.isEmpty) return;
     if (path.startsWith('/passport/auth/')) return;
@@ -1248,6 +1284,7 @@ class XboardApi {
 
     final mirrors = _orderedBaseUrls();
     Object? lastError;
+    final answered = <String>{};
 
     for (final baseUrl in mirrors) {
       try {
@@ -1257,6 +1294,10 @@ class XboardApi {
         return response;
       } catch (e) {
         lastError = e;
+        if (_temporaryReadFailure(e)) {
+          answered.add(baseUrl);
+          continue;
+        }
         if (!_isTransportError(e)) {
           _maybeNotifyUnauthorized(e, path);
           rethrow;
@@ -1265,6 +1306,7 @@ class XboardApi {
     }
 
     for (final baseUrl in mirrors) {
+      if (answered.contains(baseUrl)) continue;
       final uri = Uri.tryParse('$baseUrl$path');
       if (uri == null || _proxyResolver(uri) == 'DIRECT') continue;
       try {
@@ -1277,7 +1319,7 @@ class XboardApi {
         return response;
       } catch (e) {
         lastError = e;
-        if (!_isTransportError(e)) {
+        if (!_isTransportError(e) && !_temporaryReadFailure(e)) {
           _maybeNotifyUnauthorized(e, path);
           rethrow;
         }
@@ -1292,6 +1334,14 @@ class XboardApi {
   XboardApiException _toApiException(Object error) {
     if (error is XboardApiException) return error;
     if (error is DioException) {
+      if (_isGatewayDenial(error)) {
+        return XboardApiException(
+          'The gateway returned a web page. Please try again later.',
+          statusCode: error.response?.statusCode,
+          isNetworkError: true,
+          transportReason: 'gateway returned a web page',
+        );
+      }
       return XboardApiException(
         _extractErrorMessage(error),
         statusCode: error.response?.statusCode,

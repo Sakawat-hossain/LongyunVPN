@@ -253,7 +253,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             fail(request)
             return false
         }
-        val options = if (forceVpn || host.playDistribution) baseOptions.copy(enable = true) else baseOptions
+        val options = if (forceVpn) baseOptions.copy(enable = true) else baseOptions
         if (!prepareVpn(options)) {
             if (host.app() == null && isCurrent(request)) {
                 host.showToast(VPN_PERMISSION_MESSAGE)

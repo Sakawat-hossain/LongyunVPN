@@ -364,11 +364,9 @@ class AppSidebarContainer extends ConsumerWidget {
                         itemBuilder: (_, index) {
                           final item = mainItems[index];
                           final selected = item.label == currentPageLabel;
-                          final labelText =
-                              (isPlayStoreDistribution &&
-                                  item.label == PageLabel.premium)
-                              ? l.planLabel
-                              : localizedMessageByKey(l, item.label.name);
+                          final labelText = localizedMessageByKey(
+                            l, item.label.name,
+                          );
                           return _SidebarNavItem(
                             icon: item.icon,
                             label: labelText,

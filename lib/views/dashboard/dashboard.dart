@@ -119,12 +119,11 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
         const _ToolbarSystemProxyToggle(),
         const SizedBox(width: 4),
       ],
-      if (!isPlayStoreDistribution)
-        _ToolbarIconButton(
-          tooltip: l.giftCardTitle,
-          icon: Icons.redeem_rounded,
-          onTap: () => _pushPage(const GiftCardView()),
-        ),
+      _ToolbarIconButton(
+        tooltip: l.giftCardTitle,
+        icon: Icons.redeem_rounded,
+        onTap: () => _pushPage(const GiftCardView()),
+      ),
       _ToolbarIconButton(
         tooltip: l.theme,
         icon: Icons.palette_outlined,

@@ -68,9 +68,6 @@ class TUNButton extends StatelessWidget {
                       (state) => state.tun.enable,
                     ),
                   );
-                  if (isPlayStoreDistribution) {
-                    return const Icon(Icons.vpn_lock);
-                  }
                   return Switch(
                     value: enable,
                     onChanged: (value) {
@@ -174,10 +171,10 @@ class VpnButton extends StatelessWidget {
               return AdaptiveSheetScaffold(
                 body: generateListView(
                   generateSection(
-                    items: [
-                      if (!isPlayStoreDistribution) const VPNItem(),
-                      const VpnSystemProxyItem(),
-                      const TunStackItem(),
+                    items: const [
+                      VPNItem(),
+                      VpnSystemProxyItem(),
+                      TunStackItem(),
                     ],
                   ),
                 ),

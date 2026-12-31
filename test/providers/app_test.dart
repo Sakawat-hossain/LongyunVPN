@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:longyunvpn/common/constant.dart';
+import 'package:longyunvpn/common/fixed.dart';
 import 'package:longyunvpn/common/request.dart';
 import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/models.dart';
@@ -31,6 +32,29 @@ void main() {
       container.read(realTunEnableProvider.notifier).update((_) => true);
       expect(container.read(realTunEnableProvider), true);
     });
+  });
+
+  test('ending request capture discards history and late core events', () async {
+    final history = container.read(requestsProvider.notifier);
+    history.value = FixedList<TrackerInfo>(10);
+    final request = TrackerInfo(
+      id: '1',
+      start: DateTime.now(),
+      metadata: const Metadata(host: 'example.org'),
+      chains: const [],
+      rule: 'MATCH',
+      rulePayload: '',
+    );
+    history.beginCapture();
+    history.addRequest(request);
+    expect(history.value.length, 1);
+    history.endCapture();
+    await Future<void>.delayed(Duration.zero);
+    history.addRequest(request);
+    expect(history.value.length, 0);
+    history.beginCapture();
+    history.addRequest(request);
+    expect(history.value.length, 1);
   });
 
   group('Packages provider', () {

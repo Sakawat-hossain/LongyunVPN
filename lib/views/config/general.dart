@@ -414,7 +414,7 @@ class TcpConcurrentItem extends ConsumerWidget {
 }
 
 final generalItems = <Widget>[
-  const LogLevelItem(),
+  if (!system.isAndroid) const LogLevelItem(),
   if (system.isDesktop) const KeepAliveIntervalItem(),
   const TestUrlItem(),
   const PortItem(),
@@ -479,8 +479,8 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
             mixedPort: 7890,
             port: 0,
             socksPort: 0,
-            redirPort: 0,
-            tproxyPort: 0,
+            redirPort: system.isAndroid ? state.redirPort : 0,
+            tproxyPort: system.isAndroid ? state.tproxyPort : 0,
           ),
         );
     if (mounted) {
@@ -488,7 +488,7 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
     }
   }
 
-  bool get _showLinuxPorts => system.isLinux || system.isAndroid;
+  bool get _showLinuxPorts => system.isLinux;
 
   void _handleUpdate() {
     if (_formKey.currentState?.validate() != true) return;
@@ -515,8 +515,8 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
             mixedPort: mixedPort,
             port: port,
             socksPort: socksPort,
-            redirPort: redirPort,
-            tproxyPort: tproxyPort,
+            redirPort: system.isAndroid ? state.redirPort : redirPort,
+            tproxyPort: system.isAndroid ? state.tproxyPort : tproxyPort,
           ),
         );
     Navigator.of(context).pop();

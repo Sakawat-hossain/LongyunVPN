@@ -230,13 +230,8 @@ class _FloatingMobileNavBar extends StatelessWidget {
     return switch (item.label) {
       PageLabel.dashboard =>
         selected ? Icons.home_rounded : Icons.home_outlined,
-      PageLabel.premium => isPlayStoreDistribution
-          ? (selected
-                ? Icons.workspace_premium_rounded
-                : Icons.workspace_premium_outlined)
-          : (selected
-                ? Icons.shopping_cart_rounded
-                : Icons.shopping_cart_outlined),
+      PageLabel.premium =>
+        selected ? Icons.shopping_cart_rounded : Icons.shopping_cart_outlined,
       PageLabel.proxies => selected ? Icons.dns_rounded : Icons.dns_outlined,
       PageLabel.account =>
         selected ? Icons.person_rounded : Icons.person_outline_rounded,
@@ -286,10 +281,7 @@ class _FloatingMobileNavBar extends StatelessWidget {
                     items[i],
                     selected: i == currentIndex,
                   ),
-                  label: (isPlayStoreDistribution &&
-                          items[i].label == PageLabel.premium)
-                      ? l.planLabel
-                      : localizedMessageByKey(l, items[i].label.name),
+                  label: localizedMessageByKey(l, items[i].label.name),
                   selected: i == currentIndex,
                   isLight: isLight,
                   onTap: () => onSelected(i),

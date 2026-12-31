@@ -14,7 +14,4 @@
         tools:node="remove" />
     <uses-feature android:name="android.hardware.camera" tools:node="remove" />
     <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
-    <application>
-        <service android:name="com.longyunvpn.app.service.ProxyService" tools:node="remove" />
-    </application>
 </manifest>

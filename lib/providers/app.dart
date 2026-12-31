@@ -60,7 +60,21 @@ class Requests extends _$Requests with AutoDisposeNotifierMixin {
     return FixedList(0);
   }
 
+  // Android request details belong to the open diagnostics screen only.
+  bool _capturing = !system.isAndroid;
+
+  void beginCapture() => _capturing = true;
+
+  void endCapture() {
+    _capturing = false;
+    // A screen can be disposed while Riverpod is still building the widget tree.
+    scheduleMicrotask(() {
+      if (ref.mounted && !_capturing) clear();
+    });
+  }
+
   void addRequest(TrackerInfo value) {
+    if (!_capturing) return;
     this.value = state.copyWith()..add(value);
   }
 

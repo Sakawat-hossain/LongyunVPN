@@ -253,7 +253,7 @@ class _SubscriptionStatusCardState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isPlayStoreDistribution ? l.planLabel : l.premium,
+                      l.premium,
                       style: theme.textTheme.titleMedium,
                     ),
                     if (planName != null && planName.isNotEmpty)
@@ -339,42 +339,40 @@ class _SubscriptionStatusCardState
                 ),
               ],
             ],
-            if (!isPlayStoreDistribution) ...[
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  if (lowTraffic) ...[
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).maybePop();
-                          ref
-                              .read(currentPageLabelProvider.notifier)
-                              .toPage(PageLabel.premium);
-                        },
-                        icon: const Icon(Icons.restart_alt, size: 20),
-                        label: Text(l.resetData),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                if (lowTraffic) ...[
                   Expanded(
-                    child: FilledButton.icon(
+                    child: OutlinedButton.icon(
                       onPressed: () {
                         Navigator.of(context).maybePop();
                         ref
                             .read(currentPageLabelProvider.notifier)
                             .toPage(PageLabel.premium);
                       },
-                      icon: const Icon(Icons.bolt, size: 20),
-                      label: Text(
-                        expired || !paidPlan ? l.renewNow : l.managePlan,
-                      ),
+                      icon: const Icon(Icons.restart_alt, size: 20),
+                      label: Text(l.resetData),
                     ),
                   ),
+                  const SizedBox(width: 10),
                 ],
-              ),
-            ],
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).maybePop();
+                      ref
+                          .read(currentPageLabelProvider.notifier)
+                          .toPage(PageLabel.premium);
+                    },
+                    icon: const Icon(Icons.bolt, size: 20),
+                    label: Text(
+                      expired || !paidPlan ? l.renewNow : l.managePlan,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),

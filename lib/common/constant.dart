@@ -29,6 +29,13 @@ const appBrandName = '龙云 LongyunVPN';
 const appBrandColor = Color(0xFFEC1B23);
 const xboardBaseUrl = 'https://admin.jsssbd.com/api/v1';
 const xboardPanelUrl = 'https://admin.jsssbd.com/';
+// These are fixed company endpoints. A downloaded profile cannot add one.
+const enableJapanBackup = bool.fromEnvironment(
+  'LONGYUN_JP_BACKUP',
+  defaultValue: true,
+);
+const japanApiUrl = 'https://api.solionvpn.com/api/v1';
+const japanSubscriptionHost = 'sub02.solionvpn.com';
 
 /// Optional comma-separated mirror API base URLs supplied at build time via
 /// `--dart-define=XBOARD_MIRRORS=https://mirror1.example.com/api/v1,...`.

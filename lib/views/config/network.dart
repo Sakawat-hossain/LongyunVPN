@@ -376,7 +376,7 @@ class NetworkListView extends ConsumerWidget {
       vpnSettingProvider.select((state) => state.enable),
     );
     return generateListView([
-      if (system.isAndroid && !isPlayStoreDistribution) const VPNItem(),
+      if (system.isAndroid) const VPNItem(),
       if (system.isAndroid)
         ...generateSection(
           title: 'VPN',

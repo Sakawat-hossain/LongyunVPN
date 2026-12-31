@@ -23,6 +23,20 @@ class _RequestsViewState extends ConsumerState<RequestsView> {
   );
   List<TrackerInfo> _requests = [];
   late final ScrollController _scrollController;
+  AppLifecycleListener? _lifecycle;
+  Requests? _androidRequests;
+
+  void _resumeCapture() {
+    _androidRequests?.beginCapture();
+    coreController.startRequests();
+  }
+
+  void _pauseCapture() {
+    _androidRequests?.endCapture();
+    coreController.stopRequests();
+    _requests = [];
+    _requestsStateNotifier.value = const TrackerInfosState();
+  }
 
   void _onSearch(String value) {
     _requestsStateNotifier.value = _requestsStateNotifier.value.copyWith(
@@ -39,7 +53,14 @@ class _RequestsViewState extends ConsumerState<RequestsView> {
   @override
   void initState() {
     super.initState();
-    coreController.startRequests();
+    if (system.isAndroid) {
+      _androidRequests = ref.read(requestsProvider.notifier);
+      _lifecycle = AppLifecycleListener(
+        onHide: _pauseCapture,
+        onShow: _resumeCapture,
+      );
+    }
+    _resumeCapture();
     _requests = ref.read(requestsProvider).list;
     _scrollController = ScrollController(initialScrollOffset: double.maxFinite);
     _requestsStateNotifier.value = _requestsStateNotifier.value.copyWith(
@@ -56,6 +77,8 @@ class _RequestsViewState extends ConsumerState<RequestsView> {
 
   @override
   void dispose() {
+    _lifecycle?.dispose();
+    _androidRequests?.endCapture();
     coreController.stopRequests();
     _requestsStateNotifier.dispose();
     _scrollController.dispose();

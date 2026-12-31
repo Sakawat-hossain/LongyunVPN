@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/config.dart';
+import 'package:longyunvpn/providers/state.dart';
 import 'package:mocktail/mocktail.dart' show Mock, when;
 import 'package:riverpod/riverpod.dart';
 
@@ -59,6 +60,22 @@ void main() {
   );
 
   for (final play in [false, true]) {
+    test('Android preserves proxy-only mode and switching back (Play = $play)', () {
+      debugPlayStoreDistributionOverride = play;
+      addTearDown(() => debugPlayStoreDistributionOverride = null);
+      for (final tun in [false, true]) {
+        final config = const Config(themeProps: defaultThemeProps)
+            .copyWith.vpnProps(enable: tun);
+        final container = ProviderContainer(overrides: [
+          ...buildConfigOverrides(config),
+          currentProfileProvider.overrideWith((_) => null),
+        ]);
+        addTearDown(container.dispose);
+        expect(container.read(vpnSettingProvider).enable, tun);
+        expect(container.read(sharedStateProvider).vpnOptions?.enable, tun);
+      }
+    });
+
     test('Android proxy is optional and persists (Play = $play)', () {
       final android = _TestSystem();
       when(() => android.isAndroid).thenReturn(true);

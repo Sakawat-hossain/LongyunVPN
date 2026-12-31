@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:longyunvpn/common/common.dart';
-import 'package:longyunvpn/enum/enum.dart';
 import 'package:longyunvpn/models/models.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:longyunvpn/state.dart';
@@ -77,14 +76,7 @@ class SettingsView extends ConsumerWidget {
     final developerMode = ref.watch(
       appSettingProvider.select((state) => state.developerMode),
     );
-    final moreItems = ref
-        .watch(moreToolsSelectorStateProvider)
-        .navigationItems
-        .where(
-          (item) =>
-              !(isPlayStoreDistribution && item.label == PageLabel.invite),
-        )
-        .toList();
+    final moreItems = ref.watch(moreToolsSelectorStateProvider).navigationItems;
 
     final auth = ref.watch(authProvider);
     final isMobileView = ref.watch(isMobileViewProvider);

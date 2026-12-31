@@ -96,10 +96,6 @@ NavigationItemsState currentNavigationItemsState(Ref ref) {
   return NavigationItemsState(
     value: navigationItemsState.value
         .where((element) => element.modes.contains(navigationItemMode))
-        .where(
-          (element) =>
-              !(isPlayStoreDistribution && element.label == PageLabel.invite),
-        )
         .toList(),
   );
 }
@@ -724,7 +720,7 @@ SharedState sharedState(Ref ref) {
       blockQuic: blockQuic,
     ),
     vpnOptions: VpnOptions(
-      enable: isPlayStoreDistribution || vpnSetting.enable,
+      enable: vpnSetting.enable,
       stack: stack,
       systemProxy: vpnSetting.systemProxy,
       port: port,

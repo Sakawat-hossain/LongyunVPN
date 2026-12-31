@@ -215,21 +215,19 @@ class _NoSubscriptionViewState extends ConsumerState<NoSubscriptionView> {
                 ),
               ),
               const SizedBox(height: 28),
-              if (!isPlayStoreDistribution) ...[
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () => ref
-                        .read(currentPageLabelProvider.notifier)
-                        .toPage(PageLabel.premium),
-                    icon: const Icon(Icons.bolt),
-                    label: Text(
-                      widget.trafficExhausted ? l.managePlan : l.buyPremium,
-                    ),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => ref
+                      .read(currentPageLabelProvider.notifier)
+                      .toPage(PageLabel.premium),
+                  icon: const Icon(Icons.bolt),
+                  label: Text(
+                    widget.trafficExhausted ? l.managePlan : l.buyPremium,
                   ),
                 ),
-                const SizedBox(height: 12),
-              ],
+              ),
+              const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(

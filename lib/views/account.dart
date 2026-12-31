@@ -419,22 +419,20 @@ class _AccountSummaryState extends ConsumerState<AccountSummary> {
         const SizedBox(height: 14),
 
         // 4. Primary Actions
-        if (!isPlayStoreDistribution) ...[
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
             ),
-            onPressed: () => ref
-                .read(currentPageLabelProvider.notifier)
-                .toPage(PageLabel.premium),
-            icon: const Icon(Icons.bolt, size: 20),
-            label: Text(paidPlan ? l.renewUpgrade : l.getAPlan),
           ),
-          const SizedBox(height: 10),
-        ],
+          onPressed: () => ref
+              .read(currentPageLabelProvider.notifier)
+              .toPage(PageLabel.premium),
+          icon: const Icon(Icons.bolt, size: 20),
+          label: Text(paidPlan ? l.renewUpgrade : l.getAPlan),
+        ),
+        const SizedBox(height: 10),
         if (isMobile)
           Row(
             children: [

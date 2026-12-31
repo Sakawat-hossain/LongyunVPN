@@ -145,7 +145,7 @@ class Request {
   /// asking again by another route would not change that.
   @visibleForTesting
   static bool shouldRetryDirect(DioException e, {required bool wasProxied}) {
-    if (!wasProxied) return false;
+    if (!wasProxied || e.error is TlsException) return false;
     return switch (e.type) {
       DioExceptionType.connectionError ||
       DioExceptionType.connectionTimeout ||
@@ -190,7 +190,9 @@ class Request {
       validateStatus: etag == null
           ? null
           : (code) => code == 200 || code == 304,
-      followRedirects: !isPlayStoreDistribution,
+      followRedirects:
+          !isPlayStoreDistribution &&
+          Uri.tryParse(url)?.host != japanSubscriptionHost,
     );
     final wasProxied = _isProxiedUrl(url);
     try {
@@ -210,6 +212,58 @@ class Request {
 
   static const maxProfileBytes = 4 * 1024 * 1024;
 
+  static final _companyProfile = RegExp(
+    r'^https://sub01\.longyunvpn\.com(?::443)?/baidu/[a-zA-Z0-9_-]{16,128}(?:\?[^#\s]*)?$',
+  );
+
+  // Only retry a failed download, never a denied request, invalid file,
+  // cancellation or certificate error. The profile's stored URL stays intact.
+  static bool _canRetryProfile(Object error) {
+    if (error is DioException) {
+      if (error.error is TlsException ||
+          error.type == DioExceptionType.cancel ||
+          error.type == DioExceptionType.badCertificate) {
+        return false;
+      }
+      if (error.response != null) {
+        return const {502, 503, 504}.contains(error.response!.statusCode);
+      }
+      return switch (error.type) {
+        DioExceptionType.connectionError ||
+        DioExceptionType.connectionTimeout ||
+        DioExceptionType.receiveTimeout ||
+        DioExceptionType.sendTimeout => true,
+        DioExceptionType.unknown =>
+          error.error is SocketException ||
+              error.error is HttpException ||
+              error.error is TimeoutException,
+        _ => false,
+      };
+    }
+    return error is SocketException ||
+        error is HttpException ||
+        error is TimeoutException;
+  }
+
+  @visibleForTesting
+  static Future<T> withProfileFallback<T>(
+    String url,
+    Future<T> Function(String) fetch, {
+    bool enabled = enableJapanBackup,
+  }) async {
+    try {
+      return await fetch(url);
+    } catch (error) {
+      if (!enabled ||
+          !_companyProfile.hasMatch(url) ||
+          !_canRetryProfile(error)) {
+        rethrow;
+      }
+      final mirror = Uri.parse(url).replace(host: japanSubscriptionHost);
+      return fetch(mirror.toString());
+    }
+  }
+
   static Future<Uint8List> readProfileBytes(Stream<Uint8List> chunks) async {
     final data = BytesBuilder(copy: false);
     await for (final chunk in chunks.timeout(_receiveTimeout)) {
@@ -225,9 +279,9 @@ class Request {
     String url, {
     String? etag,
   }) async {
-    try {
+    Future<Response<Uint8List>> download(String target) async {
       final response = await _getWithDirectFallback<ResponseBody>(
-        url,
+        target,
         responseType: ResponseType.stream,
         etag: etag,
       );
@@ -238,6 +292,10 @@ class Request {
         headers: response.headers,
         data: bytes,
       );
+    }
+
+    try {
+      return await withProfileFallback(url, download);
     } on FormatException {
       rethrow;
     } catch (e) {

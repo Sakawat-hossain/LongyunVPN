@@ -104,6 +104,7 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
     val crashlytics = mutableListOf<Boolean>()
     var setupCalls = 0
     var startCalls = 0
+    var lastOptions: VpnOptions? = null
     var stopCalls = 0
     var stopError: Exception? = null
     var lastInitParams: String? = null
@@ -146,6 +147,7 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
 
     override suspend fun startService(options: VpnOptions): Long {
         startCalls++
+        lastOptions = options
         beforeStartService?.invoke()
         runTimeMillis = startResult
         return startResult
@@ -284,6 +286,41 @@ class ServiceStateMachineTest {
 
         assertTrue(machine.requestStart().await())
         assertEquals(1, host.startCalls)
+    }
+
+    @Test
+    fun `Play starts proxy only when selected and restores the tunnel on next start`() = runTest {
+        val host = FakeHost(backgroundScope).apply {
+            playDistribution = true
+            vpnPermissionGranted = false
+        }
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState(enable = false))
+        assertTrue(machine.requestStart().await())
+        assertEquals(false, host.lastOptions?.enable)
+        assertTrue(machine.requestStop().await())
+        machine.syncSharedState(configuredState(enable = true))
+        assertFalse(machine.requestStart().await())
+        assertEquals(1, host.startCalls)
+        host.vpnPermissionGranted = true
+        assertTrue(machine.requestStart().await())
+        assertEquals(true, host.lastOptions?.enable)
+    }
+
+    @Test
+    fun `Play always-on start still forces VPN and requires consent`() = runTest {
+        val host = FakeHost(backgroundScope).apply {
+            playDistribution = true
+            consent = false
+        }
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState(enable = false))
+        assertFalse(machine.requestStart().await())
+        assertFalse(machine.requestStart(forceVpn = true).await())
+        assertEquals(0, host.startCalls)
+        host.consent = true
+        assertTrue(machine.requestStart(forceVpn = true).await())
+        assertEquals(true, host.lastOptions?.enable)
     }
 
     @Test

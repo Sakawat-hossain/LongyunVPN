@@ -52,6 +52,10 @@ class _StubPremiumNotifier extends PremiumNotifier {
   Future<void> loadPlans() async {}
 
   @override
+  Future<List<XboardPaymentMethod>> loadPaymentMethods() async =>
+      [XboardPaymentMethod(id: 1, name: 'Test gateway')];
+
+  @override
   Future<void> loadOrders({bool reconcileCompleted = true}) async {}
 
   @override
@@ -198,7 +202,7 @@ void main() {
     );
   });
 
-  testWidgets('AccountSummary renders clean cards, Reset Access Key, and obeys Play Store flag', (
+  testWidgets('AccountSummary retains Renew and Reset Access Key in both builds', (
     tester,
   ) async {
     final activeAuth = _activeAuthState();
@@ -267,7 +271,7 @@ void main() {
     expect(find.text('SEC'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // Play Store companion mode hides Renew / Upgrade.
+    // The Play build must retain the same account actions.
     debugPlayStoreDistributionOverride = true;
     await tester.pumpWidget(
       KeyedSubtree(
@@ -285,7 +289,7 @@ void main() {
 
     expect(find.text('Subscription Countdown'), findsNothing);
     expect(find.text('Web Panel (1-Click Login)'), findsNothing);
-    expect(find.text('Renew / Upgrade'), findsNothing);
+    expect(find.text('Renew / Upgrade'), findsOneWidget);
     expect(find.text('Reset Access Key'), findsOneWidget);
     expect(find.text('Log out'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -331,10 +335,11 @@ void main() {
     expect(find.textContaining('Renew'), findsWidgets);
     expect(tester.takeException(), isNull);
 
-    // Play Store mode: companion Subscription Status view with zero purchase CTAs.
+    // Mount a new Play screen, with the same plans, periods and pending order.
     debugPlayStoreDistributionOverride = true;
     await tester.pumpWidget(
       ProviderScope(
+        key: const ValueKey('play_plans'),
         overrides: [
           authProvider.overrideWith(() => _StubAuthNotifier(activeAuth)),
           premiumProvider.overrideWith(() => _StubPremiumNotifier(samplePremium)),
@@ -355,13 +360,26 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Subscription Status'), findsWidgets);
-    expect(find.text('Pay Now'), findsNothing);
-    expect(find.textContaining('Buy'), findsNothing);
+    expect(find.text('VIP Pro'), findsOneWidget);
+    expect(find.text('Monthly'), findsOneWidget);
+    expect(find.text('Yearly'), findsOneWidget);
+    expect(find.textContaining('Renew'), findsWidgets);
+    final renew = find.textContaining('Renew ·');
+    await tester.ensureVisible(renew);
+    await tester.tap(renew);
+    await tester.pumpAndSettle();
+    expect(find.text('Payment method'), findsOneWidget);
+    expect(find.text('Test gateway'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Payment method'))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Order history'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pay now'), findsOneWidget);
+    expect(find.text('Cancel order'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('SettingsView exposes Account & Security, hides Backup & Invite on Play builds, and hides Profiles', (
+  testWidgets('Play Settings keeps Account & Security and Invite, hides Backup and Profiles', (
     tester,
   ) async {
     final activeAuth = _activeAuthState();
@@ -438,7 +456,7 @@ void main() {
     expect(find.text('Diagnostics'), findsNothing);
     expect(find.text('Leak test'), findsOneWidget);
     expect(find.text('Support'), findsOneWidget);
-    expect(find.text('Invite & Earn'), findsNothing);
+    expect(find.text('Invite & Earn'), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('Legal & Privacy'), 250);
     await tester.pumpAndSettle();

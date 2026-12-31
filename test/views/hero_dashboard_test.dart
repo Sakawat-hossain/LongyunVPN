@@ -422,6 +422,8 @@ void main() {
   testWidgets(
     'phone layout places Download and Upload speed cards side by side near bottom',
     (tester) async {
+      debugPlayStoreDistributionOverride = true;
+      addTearDown(() => debugPlayStoreDistributionOverride = null);
       await tester.binding.setSurfaceSize(const Size(390, 780));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -453,6 +455,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(tester.takeException(), isNull);
 
+      expect(find.byTooltip('Gift Card'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(HeroModeBar), matching: find.byType(Switch)),
+        findsOneWidget,
+      );
       final downRect = tester.getRect(find.text('Download Speed'));
       final upRect = tester.getRect(find.text('Upload Speed'));
       expect(downRect.top, closeTo(upRect.top, 2.0));
@@ -1018,8 +1025,13 @@ void main() {
     expect(find.text(appName), findsOneWidget);
     expect(find.text('v${globalState.packageInfo.version}'), findsOneWidget);
     expect(find.text('Check for updates'), findsOneWidget);
-    expect(find.text('Visit our website'), findsOneWidget);
-    expect(find.text('Telegram'), findsOneWidget);
+    final websiteLinks = isPlayStoreDistribution ? findsNothing : findsOneWidget;
+    expect(find.text('Visit our website'), websiteLinks);
+    expect(find.text('Telegram'), websiteLinks);
+    expect(
+      find.text('Support · Android'),
+      isPlayStoreDistribution ? findsOneWidget : findsNothing,
+    );
   });
 
   testWidgets(
@@ -1043,7 +1055,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Telegram'), findsNothing);
+      final aboutLink = find.text(
+        isPlayStoreDistribution ? 'Support · Android' : 'Telegram',
+      );
+      expect(aboutLink, findsNothing);
 
       await tester.binding.setSurfaceSize(const Size(390, 844));
       await tester.pumpWidget(
@@ -1063,8 +1078,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Telegram'), 300);
-      expect(find.text('Telegram'), findsOneWidget);
+      await tester.scrollUntilVisible(aboutLink, 300);
+      expect(aboutLink, findsOneWidget);
     },
   );
 

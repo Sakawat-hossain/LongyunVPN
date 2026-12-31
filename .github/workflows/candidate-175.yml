@@ -1,0 +1,74 @@
+name: LongyunVPN 1.7.5 build checks
+
+on:
+  push:
+    branches: ['test/longyun-1.7.5']
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-15, target: macos-arm64, platform: macos}
+          - {os: macos-15-intel, target: macos-amd64, platform: macos}
+          - {os: ubuntu-22.04, target: linux-amd64, platform: linux}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.5'
+          cache-dependency-path: core/go.sum
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.44.9'
+          cache: true
+      - if: runner.os == 'macOS'
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+          flutter config --no-enable-swift-package-manager
+      - name: Resolve Flutter packages
+        run: |
+          for attempt in 1 2 3; do
+            if flutter pub get; then exit 0; fi
+            sleep 15
+          done
+          exit 1
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: dart setup.dart ${{ matrix.platform }} --env stable -v
+      - name: Check package set
+        shell: bash
+        run: |
+          set -euo pipefail
+          formats=(dmg)
+          if [[ "$RUNNER_OS" == Linux ]]; then formats=(deb rpm AppImage); fi
+          for ext in "${formats[@]}"; do
+            file=$(find dist -type f -name "*1.7.5*${{ matrix.target }}*.$ext" -print -quit)
+            test -s "$file"
+            if [[ "$ext" == dmg ]]; then hdiutil verify "$file"; fi
+            if [[ "$ext" == deb ]]; then dpkg-deb --info "$file"; fi
+            if [[ "$ext" == rpm ]]; then rpm -K --nosignature "$file"; fi
+            shasum -a 256 "$file"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LongyunVPN-1.7.5-${{ matrix.target }}
+          path: |
+            dist/**/*.dmg
+            dist/**/*.deb
+            dist/**/*.rpm
+            dist/**/*.AppImage
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

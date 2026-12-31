@@ -53,9 +53,7 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
     super.initState();
     Future(() {
       if (!mounted) return;
-      if (!isPlayStoreDistribution) {
-        ref.read(premiumProvider.notifier).loadPlans();
-      }
+      ref.read(premiumProvider.notifier).loadPlans();
       ref.read(premiumProvider.notifier).loadOrders();
     });
   }
@@ -265,20 +263,6 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
     final auth = ref.watch(authProvider);
     final l = context.appLocalizations;
 
-    if (isPlayStoreDistribution) {
-      return CommonScaffold(
-        title: l.subscriptionStatusTitle,
-        actions: [
-          IconButton(
-            tooltip: l.refresh,
-            onPressed: state.isPurchasing ? null : _onRefresh,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-        body: _buildPlayStoreCompanionBody(context, state, auth),
-      );
-    }
-
     return CommonScaffold(
       title: l.premium,
       actions: [
@@ -289,115 +273,6 @@ class _PremiumViewState extends ConsumerState<PremiumView> {
         ),
       ],
       body: _buildBody(state, auth),
-    );
-  }
-
-  Widget _buildPlayStoreCompanionBody(
-    BuildContext context,
-    PremiumState state,
-    AuthState auth,
-  ) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final l = context.appLocalizations;
-    final isLight = theme.brightness == Brightness.light;
-    final cardBg = isLight ? Colors.white : colors.surfaceContainerLow;
-    final cardBorder = colors.outlineVariant.withValues(
-      alpha: isLight ? 0.55 : 0.35,
-    );
-
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        36 + MobileFloatingNavScope.insetOf(context),
-      ),
-      children: [
-        _StatusBanner(auth: auth),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: cardBorder),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: colors.primary.withValues(
-                        alpha: isLight ? 0.12 : 0.22,
-                      ),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.info_outline_rounded,
-                      size: 18,
-                      color: colors.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      l.subscriptionStatusTitle,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                l.playStorePlanManagementHint,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.tonalIcon(
-                  onPressed: state.isPurchasing ? null : _onRefresh,
-                  icon: const Icon(Icons.refresh, size: 18),
-                  label: Text(l.refresh),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (state.orders.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text(
-              l.orderHistory,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ),
-          for (final order in state.orders) ...[
-            _OrderTile(
-              order: order,
-              formatPrice: _formatPrice,
-              showActions: false,
-              onPay: _onPayOrder,
-              onCancel: _onCancelOrder,
-            ),
-            const SizedBox(height: 8),
-          ],
-        ],
-      ],
     );
   }
 
@@ -683,14 +558,12 @@ class _EmptyOrders extends StatelessWidget {
 class _OrderTile extends StatelessWidget {
   final XboardOrder order;
   final String Function(int cents) formatPrice;
-  final bool showActions;
   final Future<void> Function(XboardOrder order) onPay;
   final Future<void> Function(XboardOrder order) onCancel;
 
   const _OrderTile({
     required this.order,
     required this.formatPrice,
-    this.showActions = true,
     required this.onPay,
     required this.onCancel,
   });
@@ -784,7 +657,7 @@ class _OrderTile extends StatelessWidget {
                 ),
               ],
             ),
-            if (showActions && order.isPayable) ...[
+            if (order.isPayable) ...[
               const SizedBox(height: 6),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -852,9 +725,7 @@ class _StatusBanner extends StatelessWidget {
       }
     } else {
       title = auth.isExpired ? l.statusExpired : l.noSubscription;
-      subtitle = isPlayStoreDistribution
-          ? l.playStorePlanManagementHint
-          : l.noActivePlanChoose;
+      subtitle = l.noActivePlanChoose;
     }
     final statusColor = healthy ? const Color(0xFF16A34A) : colors.error;
     final cardBg = isLight ? Colors.white : colors.surfaceContainerLow;
