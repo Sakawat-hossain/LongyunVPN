@@ -82,6 +82,14 @@ class AuthState {
   /// unexpired plan AND remaining traffic quota (matching panel UserService).
   bool get hasActiveSubscription => hasPaidPlan && !isTrafficExhausted;
 
+  String? get activeProfileUrl {
+    if (status != AuthStatus.loggedIn || isOffline || !hasActiveSubscription) {
+      return null;
+    }
+    final url = subscribeInfo?.subscribeUrl;
+    return url == null || url.trim().isEmpty ? null : url;
+  }
+
   AuthState copyWith({
     AuthStatus? status,
     String? email,
@@ -107,6 +115,8 @@ class AuthState {
 
 class AuthNotifier extends Notifier<AuthState> {
   int _sessionEpoch = 0;
+  // Changes immediately on logout, before asynchronous storage cleanup.
+  int get sessionEpoch => _sessionEpoch;
   bool _rememberSession = true;
   Future<void>? _logoutFuture;
   Future<void> _pendingSessionWrites = Future.value();

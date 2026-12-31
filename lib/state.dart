@@ -6,6 +6,7 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:longyunvpn/common/theme.dart';
 import 'package:longyunvpn/widgets/dialog.dart';
 import 'package:longyunvpn/widgets/list.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,10 +21,22 @@ import 'enum/enum.dart';
 import 'models/models.dart';
 import 'providers/providers.dart';
 
+// Android Studio, Flutter CLI and the Play pipeline can supply different
+// APP_ENV values. Never mark an Android release as a preview on screen.
+bool showBuildBanner({
+  required bool android,
+  required bool release,
+  required String environment,
+}) => !(android && release) && environment != 'stable';
+
 class GlobalState {
   static GlobalState? _instance;
   final navigatorKey = GlobalKey<NavigatorState>();
-  bool isPre = true;
+  final bool isPre = showBuildBanner(
+    android: Platform.isAndroid,
+    release: kReleaseMode,
+    environment: const String.fromEnvironment('APP_ENV'),
+  );
   late final String coreSHA256;
   late final PackageInfo packageInfo;
   Function? updateCurrentDelayDebounce;
@@ -65,7 +78,6 @@ class GlobalState {
   }) async {
     launchedFromAutostart = launchArgs.contains(kSilentLaunchArg);
     coreSHA256 = const String.fromEnvironment('CORE_SHA256');
-    isPre = const String.fromEnvironment('APP_ENV') != 'stable';
     await _initDynamicColor();
     return _initData(version);
   }
@@ -658,14 +670,64 @@ final globalState = GlobalState();
 class AndroidVpnNotice extends StatelessWidget {
   const AndroidVpnNotice({super.key});
 
+  // Keep the closing Chinese phrase together, even when the phone's font
+  // metrics change. Word joiners are for display only, never screen readers.
+  static String _keepEndingTogether(String text) {
+    if (!text.endsWith('。') || text.length < 5) return text;
+    final end = text.substring(text.length - 5);
+    if (!RegExp(r'^[\u4e00-\u9fff]{4}。$').hasMatch(end)) return text;
+    return text.substring(0, text.length - 5) + end.split('').join('\u2060');
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
+    final paragraphs = l.androidTunnelNotice.split('\n\n');
+    final theme = Theme.of(context);
+    const inset = EdgeInsets.symmetric(horizontal: 20, vertical: 24);
+    const padding = EdgeInsets.fromLTRB(22, 16, 22, 14);
+    final body = theme.textTheme.bodyMedium?.copyWith(height: 1.45);
+    final fontSize = MediaQuery.textScalerOf(context).scale(body?.fontSize ?? 14);
+    final width = MediaQuery.sizeOf(context).width - inset.horizontal - padding.horizontal;
+    // Avoid stretching just two or three words across a large-text line.
+    final alignment = width >= 18 * fontSize ? TextAlign.justify : TextAlign.start;
+    final chinese = Localizations.localeOf(context).languageCode == 'zh';
     return AlertDialog(
       scrollable: true,
-      icon: const Icon(Icons.vpn_lock_outlined),
-      title: Text(l.vpnDisclosureTitle),
-      content: Text(l.androidTunnelNotice),
+      insetPadding: inset,
+      iconPadding: const EdgeInsets.only(top: 22, bottom: 10),
+      icon: Image.asset(
+        'assets/images/icon.png',
+        width: 46,
+        height: 46,
+        excludeFromSemantics: true,
+      ),
+      titlePadding: const EdgeInsets.symmetric(horizontal: 18),
+      title: Text(
+        l.androidVpnTitle,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+      ),
+      contentPadding: padding,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < paragraphs.length; i++) ...[
+            if (i != 0) const SizedBox(height: 12),
+            Text(
+              chinese ? _keepEndingTogether(paragraphs[i]) : paragraphs[i],
+              semanticsLabel: paragraphs[i],
+              textAlign: alignment,
+              style: body,
+            ),
+          ],
+        ],
+      ),
+      actionsAlignment: MainAxisAlignment.spaceEvenly,
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      actionsOverflowAlignment: OverflowBarAlignment.center,
+      actionsOverflowButtonSpacing: 4,
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),

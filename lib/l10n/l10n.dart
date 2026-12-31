@@ -110,10 +110,16 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @androidVpnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN privacy notice'**
+  String get androidVpnTitle;
+
   /// No description provided for @androidTunnelNotice.
   ///
   /// In en, this message translates to:
-  /// **'When you connect, Android VpnService routes included apps’ traffic and destination addresses through an encrypted tunnel to your chosen VPN server. Excluded apps and direct routes use your regular network. Our servers temporarily use your connection IP to enforce device limits and prevent abuse. We count uploaded and downloaded bytes against your account’s allowance. IP checks send your network or VPN address to ipwho.is to show your connection location. You can disconnect at any time.'**
+  /// **'LongyunVPN uses Android’s VpnService to send selected apps’ traffic and destination addresses through an encrypted tunnel to your chosen VPN server. Excluded apps and direct routes use your regular network.\n\nWe temporarily use your IP address to enforce device limits and prevent abuse. We count uploaded and downloaded bytes toward your data allowance.\n\nTo show your connection location, we share your network or VPN IP address with ipwho.is during each IP check. You can disconnect at any time.'**
   String get androidTunnelNotice;
 
   /// No description provided for @declineVpn.

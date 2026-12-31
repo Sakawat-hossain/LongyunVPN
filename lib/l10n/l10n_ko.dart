@@ -9,8 +9,11 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get androidVpnTitle => 'VPN 개인정보 안내';
+
+  @override
   String get androidTunnelNotice =>
-      '연결하면 Android VpnService가 선택한 앱의 트래픽과 목적지 주소를 암호화된 터널을 통해 선택한 VPN 서버로 보냅니다. 제외된 앱과 직접 연결은 일반 네트워크를 사용합니다. 기기 수 제한과 악용 방지를 위해 연결 IP를 일시적으로 사용하며 업로드 및 다운로드 양을 계정 한도에 반영합니다. IP 확인 시 연결 위치 표시를 위해 네트워크 또는 VPN IP가 ipwho.is에 전달됩니다. 언제든 연결을 해제할 수 있습니다.';
+      'LongyunVPN은 Android의 VpnService를 사용해 선택한 앱의 트래픽과 목적지 주소를 암호화된 터널을 통해 선택한 VPN 서버로 전송합니다. 제외된 앱과 직접 연결에는 기존 네트워크를 사용합니다.\n\n연결 기기 수를 제한하고 부정 사용을 방지하기 위해 IP 주소를 일시적으로 사용합니다. 업로드 및 다운로드한 데이터는 모두 사용량에 포함됩니다.\n\nIP 확인 시 연결 위치를 표시하기 위해 네트워크 또는 VPN의 IP 주소를 ipwho.is에 전송합니다. 언제든지 연결을 해제할 수 있습니다.';
 
   @override
   String get declineVpn => '거부';

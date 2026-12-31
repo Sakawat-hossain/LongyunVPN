@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,28 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => debugPlayStoreDistributionOverride = true);
   tearDown(() => debugPlayStoreDistributionOverride = null);
+
+  test('Android release builds never display the preview ribbon', () {
+    for (final env in ['', 'pre', 'stable']) {
+      expect(
+        showBuildBanner(android: true, release: true, environment: env),
+        isFalse,
+        reason: env,
+      );
+    }
+    expect(
+      showBuildBanner(android: true, release: false, environment: 'pre'),
+      isTrue,
+    );
+    expect(
+      showBuildBanner(android: false, release: true, environment: 'pre'),
+      isTrue,
+    );
+    expect(
+      showBuildBanner(android: false, release: true, environment: 'stable'),
+      isFalse,
+    );
+  });
 
   test(
     'a general disclaimer or obsolete notice never grants VPN consent',
@@ -179,6 +202,85 @@ void main() {
     expect(find.text('Telegram'), findsNothing);
     expect(find.text('Visit Website'), findsNothing);
   });
+  testWidgets('VPN notice aligns its logo and text in every language', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final width in [360.0, 390.0, 412.0, 320.0]) {
+      await tester.binding.setSurfaceSize(
+        Size(width, width == 320 ? 540 : 806),
+      );
+      for (final locale in AppLocalizations.supportedLocales) {
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: locale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: Size(width, width == 320 ? 540 : 806),
+                textScaler: TextScaler.linear(width == 320 ? 1.6 : 1.0),
+              ),
+              child: const Scaffold(body: AndroidVpnNotice()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final labels = AppLocalizations.of(
+          tester.element(find.byType(AndroidVpnNotice)),
+        );
+        final logo = find.image(const AssetImage('assets/images/icon.png'));
+        expect(logo, findsOneWidget);
+        expect(tester.getCenter(logo).dx, closeTo(width / 2, 1));
+        expect(
+          tester.getCenter(find.text(labels.androidVpnTitle)).dx,
+          closeTo(width / 2, 1),
+        );
+        final lines = labels.androidTunnelNotice.split('\n\n');
+        expect(lines, hasLength(3));
+        expect(lines.first, contains('VpnService'));
+        expect(lines.last, contains('ipwho.is'));
+        Finder paragraph(String line) => find.byWidgetPredicate(
+          (widget) => widget is Text && widget.semanticsLabel == line,
+        );
+        final start = tester.getTopLeft(paragraph(lines.first)).dx;
+        for (final line in lines) {
+          final target = paragraph(line);
+          expect(tester.getTopLeft(target).dx, closeTo(start, 1));
+          final text = tester.widget<Text>(target);
+          expect(
+            text.textAlign,
+            width == 320 ? TextAlign.start : TextAlign.justify,
+          );
+          expect(text.data!.replaceAll('\u2060', ''), line);
+          if (locale.languageCode == 'zh') {
+            // Check the actual line positions of the closing four characters
+            // and punctuation. Matching paragraph margins alone missed this.
+            final render = tester.renderObject<RenderParagraph>(
+              find.descendant(of: target, matching: find.byType(RichText)),
+            );
+            final content = text.data!;
+            final boxes = render.getBoxesForSelection(
+              TextSelection(
+                baseOffset: line.length - 5,
+                extentOffset: content.length,
+              ),
+            );
+            expect(boxes, isNotEmpty);
+            expect(
+              boxes.map((box) => box.top).toSet(),
+              hasLength(1),
+              reason: '$locale at $width should keep the final phrase intact',
+            );
+          }
+        }
+        expect(find.text(labels.allowVpn).hitTestable(), findsOneWidget);
+        expect(find.text(labels.declineVpn).hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: '$locale at $width');
+      }
+    }
+  });
+
   testWidgets(
     'the standalone notice offers refusal, retry and affirmative consent',
     (tester) async {

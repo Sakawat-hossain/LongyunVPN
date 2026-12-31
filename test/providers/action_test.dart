@@ -1,6 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show SizedBox;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show UncontrolledProviderScope;
+import 'package:longyunvpn/manager/core_manager.dart';
+import 'package:longyunvpn/common/xboard.dart';
+import 'package:longyunvpn/enum/enum.dart';
+import 'package:longyunvpn/providers/app.dart';
+import 'package:longyunvpn/providers/login_sync.dart';
+import 'package:longyunvpn/providers/state.dart';
 import 'package:longyunvpn/core/controller.dart';
 import 'package:longyunvpn/core/interface.dart';
 import 'package:longyunvpn/providers/auth.dart';
@@ -14,6 +23,220 @@ import 'package:riverpod/riverpod.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  group('Android login profile sync', () {
+    const url = 'https://example.invalid/sub';
+    final saved = Profile.normal(label: 'Saved', url: url);
+    final manual = Profile.normal(label: 'Manual');
+    late _LoginAuth auth;
+    late _LoginDownloads downloads;
+    late _DelayedSetupAction setup;
+    late ProviderContainer container;
+
+    AuthState account({
+      bool paid = true,
+      bool offline = false,
+      String link = url,
+      int used = 0,
+    }) => AuthState(
+      status: AuthStatus.loggedIn,
+      isOffline: offline,
+      userInfo: XboardUserInfo(
+        email: 'demo@example.invalid',
+        balance: 0,
+        transferEnable: 100,
+        planId: paid ? 1 : null,
+      ),
+      subscribeInfo: XboardSubscribeInfo(
+        subscribeUrl: link,
+        transferEnable: 100,
+        d: used,
+      ),
+    );
+
+    void start({
+      List<Profile> profiles = const [],
+      int? selected,
+      bool ready = true,
+      AuthState? restored,
+    }) {
+      auth = _LoginAuth(restored);
+      downloads = _LoginDownloads();
+      setup = _DelayedSetupAction()..applied.complete(true);
+      container = ProviderContainer(
+        overrides: [
+          currentProfileIdProvider.overrideWithBuild((_, _) => selected),
+          profilesProvider.overrideWith(() => _TestProfiles(profiles)),
+          profilesActionProvider.overrideWith(() => downloads),
+          coreProfileReloadKeyProvider.overrideWith((_) => 0),
+          setupActionProvider.overrideWith(() => setup),
+          authProvider.overrideWith(() => auth),
+          initProvider.overrideWithBuild((_, _) => ready),
+          coreStatusProvider.overrideWithBuild(
+            (_, _) => ready ? CoreStatus.connected : CoreStatus.disconnected,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(currentProfileIdProvider, (_, _) {});
+      container.listen(isStartProvider, (_, _) {});
+      container.listen(loginSyncProvider, (_, _) {});
+    }
+
+    testWidgets(
+      'new login waits for startup, imports once without connecting',
+      (tester) async {
+        start(ready: false);
+        final core = _SelectionCore();
+        when(() => core.stopLog()).thenAnswer((_) async {});
+        CoreController.setTestInstance(CoreController.test(core));
+        addTearDown(CoreController.resetInstance);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const CoreManager(child: SizedBox()),
+          ),
+        );
+        auth.emit(account());
+        await tester.pump();
+        expect(downloads.count, 0);
+        container.read(initProvider.notifier).value = true;
+        await tester.pump();
+        expect(downloads.count, 0);
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+        await tester.pump();
+        expect(downloads.count, 1);
+        downloads.done.complete();
+        await tester.pump(const Duration(milliseconds: 10));
+        await tester.pump(const Duration(milliseconds: 10));
+        expect(setup.count, 1);
+        final profile = container.read(profilesProvider).single;
+        expect(profile.url, url);
+        expect(container.read(currentProfileIdProvider), profile.id);
+        expect(container.read(isStartProvider), isFalse);
+        auth.emit(account(used: 10));
+        await tester.pump();
+        expect(downloads.count, 1);
+      },
+    );
+
+    testWidgets(
+      'saved URL still downloads and reapplies nodes, preserving choices',
+      (tester) async {
+        start(profiles: [saved], selected: saved.id);
+        auth.emit(account());
+        await tester.pump();
+        final edited = saved.copyWith(selectedMap: {'GLOBAL': 'chosen'});
+        container.read(profilesProvider.notifier).put(edited);
+        downloads.done.complete();
+        await tester.pump();
+        expect(setup.count, 1);
+        expect(
+          container.read(profilesProvider).single.selectedMap,
+          edited.selectedMap,
+        );
+        expect(
+          container.read(profilesProvider).single.lastUpdateDate,
+          isNotNull,
+        );
+      },
+    );
+
+    testWidgets(
+      'missing plan or URL is rechecked once and late activation loads the nodes',
+      (tester) async {
+        start();
+        auth.emit(account(paid: false, link: ''));
+        await tester.pump(const Duration(seconds: 2));
+        expect(auth.rechecks, 1);
+        expect(downloads.count, 0);
+        auth.emit(account(link: ''));
+        await tester.pump();
+        expect(downloads.count, 0);
+        auth.emit(account());
+        downloads.done.complete();
+        await tester.pump(const Duration(seconds: 5));
+        expect(downloads.count, 1);
+        expect(auth.rechecks, 1);
+        expect(container.read(profilesProvider).single.url, url);
+      },
+    );
+
+    testWidgets(
+      'offline and exhausted accounts do not download until eligible',
+      (tester) async {
+        start();
+        auth.emit(account(offline: true));
+        await tester.pump();
+        auth.emit(account(used: 100));
+        await tester.pump();
+        expect(downloads.count, 0);
+        auth.emit(account());
+        downloads.done.complete();
+        await tester.pump();
+        expect(downloads.count, 1);
+      },
+    );
+
+    testWidgets(
+      'restore respects an unrelated profile, fresh login selects its own',
+      (tester) async {
+        start(
+          profiles: [saved, manual],
+          selected: manual.id,
+          restored: account(),
+        );
+        await tester.pump();
+        expect(downloads.count, 0);
+        auth.emit(const AuthState(status: AuthStatus.loggedOut));
+        auth.emit(account());
+        downloads.done.complete();
+        await tester.pump();
+        expect(container.read(currentProfileIdProvider), saved.id);
+        expect(container.read(profilesProvider), hasLength(2));
+      },
+    );
+
+    for (final change in ['logout', 'switch', 'replace URL', 'session ended']) {
+      testWidgets('drops a late account download after $change', (
+        tester,
+      ) async {
+        start(profiles: [manual]);
+        auth.emit(account());
+        await tester.pump();
+        expect(downloads.count, 1);
+        switch (change) {
+          case 'logout':
+            auth.emit(const AuthState(status: AuthStatus.loggedOut));
+          case 'switch':
+            container.read(currentProfileIdProvider.notifier).value = manual.id;
+          case 'replace URL':
+            auth.emit(account(link: 'https://example.invalid/new'));
+          case 'session ended':
+            auth.generation++;
+        }
+        downloads.done.complete();
+        await tester.pump();
+        expect(downloads.maySave, isFalse);
+        expect(container.read(profilesProvider), [manual]);
+        expect(setup.count, 0);
+      });
+    }
+    testWidgets(
+      'temporary network failure retries once without duplicate nodes',
+      (tester) async {
+        start();
+        downloads.failOnce = true;
+        auth.emit(account());
+        await tester.pump();
+        expect(downloads.count, 1);
+        downloads.done.complete();
+        await tester.pump(const Duration(seconds: 1));
+        expect(downloads.count, 2);
+        expect(container.read(profilesProvider).single.url, url);
+      },
+    );
+  });
   group('Confirmed selections', () {
     late ProviderContainer container;
     late _SelectionCore core;
@@ -226,7 +449,7 @@ class _DelayedProfilesAction extends ProfilesAction {
   final download = Completer<Profile>();
   int count = 0;
   @override
-  Future<Profile> downloadProfile(Profile profile) {
+  Future<Profile> downloadProfile(Profile profile, {bool Function()? canSave}) {
     count++;
     return download.future;
   }
@@ -249,4 +472,39 @@ class _DelayedSetupAction extends SetupAction {
 class _EmptyAuth extends AuthNotifier {
   @override
   AuthState build() => const AuthState();
+}
+
+class _LoginAuth extends AuthNotifier {
+  _LoginAuth(this.initial);
+  final AuthState? initial;
+  int rechecks = 0;
+  int generation = 0;
+  @override
+  int get sessionEpoch => generation;
+  @override
+  AuthState build() => initial ?? const AuthState(status: AuthStatus.loggedOut);
+  void emit(AuthState next) => state = next;
+  @override
+  Future<bool> refresh() async {
+    rechecks++;
+    return true;
+  }
+}
+
+class _LoginDownloads extends ProfilesAction {
+  final done = Completer<void>();
+  int count = 0;
+  bool maySave = false;
+  bool failOnce = false;
+  @override
+  Future<Profile> downloadProfile(
+    Profile profile, {
+    bool Function()? canSave,
+  }) async {
+    count++;
+    if (failOnce && count == 1) throw StateError('offline');
+    await done.future;
+    maySave = canSave?.call() ?? true;
+    return profile.copyWith(lastUpdateDate: DateTime.now());
+  }
 }

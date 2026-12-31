@@ -102,7 +102,92 @@ class ProfilesAction extends _$ProfilesAction {
   }
 
   @protected
-  Future<Profile> downloadProfile(Profile profile) => profile.update();
+  Future<Profile> downloadProfile(
+    Profile profile, {
+    bool Function()? canSave,
+  }) => profile.update(canSave: canSave);
+
+  /// Fetch and apply account nodes silently. Unlike an interactive import this
+  /// must never pop a route, change tabs or start the VPN.
+  Future<void> syncLoginProfile({required bool freshLogin}) async {
+    final url = ref.read(authProvider).activeProfileUrl;
+    if (url == null) return;
+    final session = ref.read(authProvider.notifier).sessionEpoch;
+    final selection = ref.read(currentProfileIdProvider);
+    bool current() =>
+        ref.mounted &&
+        ref.read(authProvider.notifier).sessionEpoch == session &&
+        ref.read(authProvider).activeProfileUrl == url &&
+        ref.read(currentProfileIdProvider) == selection &&
+        !ref.read(premiumProvider).isSyncingAccess;
+
+    // An empty initial stream snapshot is not proof the account is new.
+    ref.read(profilesProvider);
+    if (ref.exists(profilesStreamProvider)) {
+      await ref.read(profilesStreamProvider.future);
+    }
+    if (!current()) return;
+    final profiles = ref.read(profilesProvider);
+    final selected = selection == null ? null : profiles.getProfile(selection);
+    if (!freshLogin &&
+        selected != null &&
+        (selected.url != url || ref.read(groupsProvider).isNotEmpty)) {
+      return; // Keep a deliberate manual selection on app restart.
+    }
+    Profile? match() =>
+        ref.read(profilesProvider).where((p) => p.url == url).firstOrNull;
+    final existing = match();
+    final profile = existing ?? Profile.normal(url: url);
+    bool canSave() => current() && match()?.id == existing?.id;
+
+    if (_updatingProfiles.containsKey(profile.id)) {
+      if (selection == profile.id) {
+        // Promote a scheduled download to an immediate apply.
+        await updateProfile(profile, applyImmediately: true);
+      } else {
+        await _updatingProfiles[profile.id];
+        if (canSave()) {
+          ref.read(currentProfileIdProvider.notifier).value = profile.id;
+        }
+      }
+      return;
+    }
+    late Profile result;
+    try {
+      result = await downloadProfile(profile, canSave: canSave);
+    } catch (_) {
+      if (!canSave()) return;
+      await Future<void>.delayed(const Duration(seconds: 1));
+      if (!canSave()) return;
+      result = await downloadProfile(profile, canSave: canSave);
+    }
+    if (!canSave()) return;
+    final latest = match();
+    ref
+        .read(profilesProvider.notifier)
+        .put(
+          latest == null
+              ? result
+              : latest.copyWith(
+                  label: latest.label.isEmpty ? result.label : latest.label,
+                  subscriptionInfo: result.subscriptionInfo,
+                  lastUpdateDate: result.lastUpdateDate,
+                ),
+        );
+    if (selection != profile.id) {
+      // CoreManager runs fullSetup on a changed selection.
+      ref.read(currentProfileIdProvider.notifier).value = profile.id;
+    } else {
+      // No ID change means no listener. Apply even for an unchanged file so
+      // both the node groups and providers are populated after login.
+      debouncer.cancel(FunctionTag.applyProfile);
+      if (!await ref
+          .read(setupActionProvider.notifier)
+          .applyProfile(silence: true)) {
+        throw StateError('Unable to apply the login subscription');
+      }
+    }
+  }
 
   Future<void> _runUpdateProfile(
     Profile profile, {

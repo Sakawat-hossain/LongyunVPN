@@ -444,7 +444,7 @@ class _DisclaimerItem extends ConsumerWidget {
           : const Icon(Icons.gavel),
       title: Text(
         system.isAndroid
-            ? context.appLocalizations.vpnDisclosureTitle
+            ? context.appLocalizations.androidVpnTitle
             : context.appLocalizations.disclaimer,
       ),
       onTap: () async {

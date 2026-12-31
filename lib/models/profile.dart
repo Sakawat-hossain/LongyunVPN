@@ -208,7 +208,7 @@ extension ProfileExtension on Profile {
     return _getFile();
   }
 
-  Future<Profile> update() async {
+  Future<Profile> update({bool Function()? canSave}) async {
     if (isPlayStoreDistribution &&
         Uri.tryParse(url)?.isScheme('https') != true) {
       throw const FormatException('A secure subscription URL is required.');
@@ -250,7 +250,7 @@ extension ProfileExtension on Profile {
         id.toString(),
       ]),
       subscriptionInfo: SubscriptionInfo.formHString(userinfo),
-    ).saveFile(response.data ?? Uint8List.fromList([]));
+    ).saveFile(response.data ?? Uint8List.fromList([]), canSave: canSave);
     _validators.remove(id);
     final tag = response.headers.value('etag');
     if (tag != null && tag.isNotEmpty && tag.length <= 512) {
@@ -266,7 +266,7 @@ extension ProfileExtension on Profile {
     return saved;
   }
 
-  Future<Profile> saveFile(Uint8List bytes) async {
+  Future<Profile> saveFile(Uint8List bytes, {bool Function()? canSave}) async {
     validateRawConfigBytes(bytes);
     final path = await appPath.coreTempFilePath;
     final tempFile = File(path);
@@ -278,6 +278,9 @@ extension ProfileExtension on Profile {
       }
       final mFile = await _getFile(false);
       await mFile.parent.create(recursive: true);
+      if (canSave != null && !canSave()) {
+        throw StateError('Subscription request superseded');
+      }
       await tempFile.rename(mFile.path);
       _validators.remove(id);
       return copyWith(lastUpdateDate: DateTime.now());

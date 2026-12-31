@@ -1,5 +1,6 @@
 import 'package:longyunvpn/common/common.dart';
 import 'package:longyunvpn/enum/enum.dart';
+import 'package:longyunvpn/providers/login_sync.dart';
 import 'package:longyunvpn/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,6 +36,8 @@ class _AuthGateState extends ConsumerState<AuthGate> {
     ref.read(premiumProvider.notifier).restorePendingOrder();
     ref.read(premiumProvider.notifier).loadOrders();
     if (next.hasPaidPlan) {
+      // Android handles both immediate and delayed activation in loginSyncProvider.
+      if (system.isAndroid) return;
       if (!ref.read(initProvider)) {
         _pendingProfileAdoption = true;
         return;
@@ -78,6 +81,7 @@ class _AuthGateState extends ConsumerState<AuthGate> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
+    if (system.isAndroid) ref.watch(loginSyncProvider);
 
     ref.listen(authProvider, (previous, next) {
       if (next.status == AuthStatus.loggedOut) {
@@ -150,10 +154,7 @@ class _OfflineSessionBanner extends StatelessWidget {
   final int? snapshotSavedAtMs;
   final VoidCallback onRetry;
 
-  const _OfflineSessionBanner({
-    this.snapshotSavedAtMs,
-    required this.onRetry,
-  });
+  const _OfflineSessionBanner({this.snapshotSavedAtMs, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {

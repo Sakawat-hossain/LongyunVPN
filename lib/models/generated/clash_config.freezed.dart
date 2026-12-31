@@ -2058,10 +2058,8 @@ as bool?,
 /// @nodoc
 mixin _$Tun {
 
- bool get enable; String get device;@JsonKey(name: 'auto-route') bool get autoRoute;@JsonKey(name: 'auto-detect-interface') bool get autoDetectInterface; TunStack get stack;@JsonKey(name: 'dns-hijack') List<String> get dnsHijack;@JsonKey(name: 'route-address') List<String> get routeAddress;@JsonKey(name: 'route-exclude-address') List<String> get routeExcludeAddress;// Kill switch: when true the core installs strict routing/firewall rules so
-// no traffic can escape outside the tunnel while connected. Managed by the
-// core, so it's torn down automatically when TUN stops — no external
-// firewall state that could strand the user's network.
+ bool get enable; String get device;@JsonKey(name: 'auto-route') bool get autoRoute;@JsonKey(name: 'auto-detect-interface') bool get autoDetectInterface; TunStack get stack;@JsonKey(name: 'dns-hijack') List<String> get dnsHijack;@JsonKey(name: 'route-address') List<String> get routeAddress;@JsonKey(name: 'route-exclude-address') List<String> get routeExcludeAddress;// Remember the user's choice even when TUN is temporarily disabled.
+// The core only applies strict routing while the interface is active.
 @JsonKey(name: 'strict-route') bool get strictRoute;
 /// Create a copy of Tun
 /// with the given fields replaced by the non-null parameter values.
@@ -2293,10 +2291,8 @@ class _Tun implements Tun {
   return EqualUnmodifiableListView(_routeExcludeAddress);
 }
 
-// Kill switch: when true the core installs strict routing/firewall rules so
-// no traffic can escape outside the tunnel while connected. Managed by the
-// core, so it's torn down automatically when TUN stops — no external
-// firewall state that could strand the user's network.
+// Remember the user's choice even when TUN is temporarily disabled.
+// The core only applies strict routing while the interface is active.
 @override@JsonKey(name: 'strict-route') final  bool strictRoute;
 
 /// Create a copy of Tun

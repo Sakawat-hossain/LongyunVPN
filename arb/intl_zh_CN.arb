@@ -1,5 +1,6 @@
 {
-  "androidTunnelNotice": "连接时，Android VpnService 通过加密隧道将所选应用的流量和目标地址发送至您选择的 VPN 服务器。排除的应用和直连流量使用原有网络。我们临时使用连接 IP 来执行设备数量限制并防止滥用，上传和下载的字节数计入您的账户流量配额。检查 IP 时，ipwho.is 会收到您的网络或 VPN 出口 IP，以显示连接位置。您可随时断开连接。",
+  "androidVpnTitle": "VPN 隐私说明",
+  "androidTunnelNotice": "LongyunVPN 使用 Android VpnService，通过加密隧道将所选应用的流量和目标地址发送至您选择的 VPN 服务器。排除的应用和直连流量使用原有网络。\n\n我们会临时使用您的 IP 地址来限制连接设备数量并防止滥用。上传和下载的字节数均计入您的流量额度。\n\n检查 IP 时，我们会将您的网络或 VPN 出口 IP 地址发送给 ipwho.is，用于显示您的连接位置。您可以随时断开连接。",
   "declineVpn": "拒绝",
   "allowVpn": "允许 VPN",
   "appListNotice": "为了让您选择哪些应用使用 VPN，LongyunVPN 会读取设备启动器中可见的应用列表。该列表在本机处理，用于分流。",

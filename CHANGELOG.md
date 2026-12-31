@@ -1,3 +1,11 @@
+## v1.7.3
+
+- LongyunVPN now loads your subscription and available servers after sign-in. You still choose when to connect. Signing out or switching profiles cancels pending changes to your selection.
+- Android update checks and ratings now open Google Play. New Android installations start with TUN enabled and the extra system HTTP proxy off. Existing preferences are preserved.
+- Improved the Android VPN privacy notice, removed the PRE ribbon from release builds and restored the idle power button effect.
+- Improved desktop startup error reporting and limited subscription downloads to 4 MiB. Compatible servers can skip downloads when the profile hasn't changed.
+- Updated Longyun-Core to 1.0.6 to preserve numeric-looking REALITY short IDs, recover from closed AnyTLS sessions and handle concurrent TUIC v5 transfers.
+
 ## v1.6.9
 
 - Fixed Windows Hysteria 2 sessions reusing a stale socket when TUN starts, stops or changes network interfaces.

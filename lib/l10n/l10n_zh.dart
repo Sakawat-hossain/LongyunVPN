@@ -9,8 +9,11 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get androidVpnTitle => 'VPN 隐私说明';
+
+  @override
   String get androidTunnelNotice =>
-      '连接时，Android VpnService 通过加密隧道将所选应用的流量和目标地址发送至您选择的 VPN 服务器。排除的应用和直连流量使用原有网络。我们临时使用连接 IP 来执行设备数量限制并防止滥用，上传和下载的字节数计入您的账户流量配额。检查 IP 时，ipwho.is 会收到您的网络或 VPN 出口 IP，以显示连接位置。您可随时断开连接。';
+      'LongyunVPN 使用 Android VpnService，通过加密隧道将所选应用的流量和目标地址发送至您选择的 VPN 服务器。排除的应用和直连流量使用原有网络。\n\n我们会临时使用您的 IP 地址来限制连接设备数量并防止滥用。上传和下载的字节数均计入您的流量额度。\n\n检查 IP 时，我们会将您的网络或 VPN 出口 IP 地址发送给 ipwho.is，用于显示您的连接位置。您可以随时断开连接。';
 
   @override
   String get declineVpn => '拒绝';
@@ -2841,8 +2844,11 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   AppLocalizationsZhCn() : super('zh_CN');
 
   @override
+  String get androidVpnTitle => 'VPN 隐私说明';
+
+  @override
   String get androidTunnelNotice =>
-      '连接时，Android VpnService 通过加密隧道将所选应用的流量和目标地址发送至您选择的 VPN 服务器。排除的应用和直连流量使用原有网络。我们临时使用连接 IP 来执行设备数量限制并防止滥用，上传和下载的字节数计入您的账户流量配额。检查 IP 时，ipwho.is 会收到您的网络或 VPN 出口 IP，以显示连接位置。您可随时断开连接。';
+      'LongyunVPN 使用 Android VpnService，通过加密隧道将所选应用的流量和目标地址发送至您选择的 VPN 服务器。排除的应用和直连流量使用原有网络。\n\n我们会临时使用您的 IP 地址来限制连接设备数量并防止滥用。上传和下载的字节数均计入您的流量额度。\n\n检查 IP 时，我们会将您的网络或 VPN 出口 IP 地址发送给 ipwho.is，用于显示您的连接位置。您可以随时断开连接。';
 
   @override
   String get declineVpn => '拒绝';
@@ -5673,8 +5679,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   AppLocalizationsZhTw() : super('zh_TW');
 
   @override
+  String get androidVpnTitle => 'VPN 隱私說明';
+
+  @override
   String get androidTunnelNotice =>
-      '連線時，Android VpnService 透過加密通道將所選應用程式的流量與目的位址傳送到您選擇的 VPN 伺服器。排除的應用程式與直連流量使用原有網路。我們暫時使用連線 IP 來執行裝置數量限制並防止濫用，上傳與下載的位元組數計入帳戶流量配額。檢查 IP 時，ipwho.is 會收到您的網路或 VPN 出口 IP，以顯示連線位置。您可隨時中斷連線。';
+      'LongyunVPN 使用 Android VpnService，透過加密通道將所選應用程式的流量和目的位址傳送到您選擇的 VPN 伺服器。排除的應用程式和直連流量仍使用原有網路。\n\n我們會暫時使用您的 IP 位址來限制連線裝置數量並防止濫用。上傳和下載的位元組數都會計入您的流量額度。\n\n檢查 IP 時，我們會將您的網路或 VPN 出口 IP 位址傳送給 ipwho.is，以顯示連線位置。您可以隨時中斷連線。';
 
   @override
   String get declineVpn => '拒絕';
