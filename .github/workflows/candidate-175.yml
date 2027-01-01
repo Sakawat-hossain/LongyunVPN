@@ -61,7 +61,7 @@ jobs:
             if [[ "$ext" == rpm ]]; then rpm -K --nosignature "$file"; fi
             shasum -a 256 "$file"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: LongyunVPN-1.7.5-${{ matrix.target }}
           path: |
